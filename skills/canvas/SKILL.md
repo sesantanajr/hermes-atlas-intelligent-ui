@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "Answer with an interactive Atlas canvas (charts, tables, forms, checklists, Gantt charts, calendars, priority matrices, trees, maps, boards, calculators) when a reply is easier to explore than to read. Covers when to use one, how to build, show and update it."
-version: 1.1.2
+version: 1.1.3
 author: sesantanajr
 license: MIT
 metadata:

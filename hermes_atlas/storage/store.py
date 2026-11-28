@@ -100,6 +100,10 @@ class Store:
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout=5000")
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=NORMAL")
+        db.execute("PRAGMA temp_store=MEMORY")
         db.create_function("atlas_casefold", 1, str.casefold, deterministic=True)
         db.create_function("atlas_next_run_stamp", 1, _next_run_stamp)
         return db

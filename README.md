@@ -3,7 +3,7 @@
 # Atlas Intelligent UI
 
 [![Verificações](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.1.2-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.1.3-0b7a5c)
 ![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21-1f2937)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-informational)
 

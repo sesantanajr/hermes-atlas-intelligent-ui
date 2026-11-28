@@ -3,6 +3,12 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.1.3] - 2026-11-28
+
+### Corrigido
+
+- **SQLite otimizado para concorrência (WAL):** conexões com `atlas.db` agora aplicam `PRAGMA journal_mode=WAL`, `busy_timeout=5000`, `synchronous=NORMAL` e `temp_store=MEMORY`, eliminando contenção de escrita entre o agente, o RPC de plugins e o portal Atlas.
+
 ## [1.1.2] - 2026-11-25
 
 Uma versão grande: o canvas fica vivo dentro de qualquer conversa que o enquadre (o portal Atlas
