@@ -32,7 +32,7 @@ with TestClient(app, base_url="http://127.0.0.1") as client:
     assets = [name for name in __import__("re").findall(r'(?:src|href)="(/assets/[^"]+)"', page.text)]
     assert assets and all(client.get(name).status_code == 200 for name in assets), assets
     entries = client.get(base + "/components").json()
-    assert len({entry["type"] for entry in entries}) == 73
+    assert len({entry["type"] for entry in entries}) == 77
     for entry in entries:
         example = client.get(base + "/components/" + entry["type"]).json()["example"]
         Canvas.model_validate({"id": "sample", "title": entry["label"], "blocks": [example]})

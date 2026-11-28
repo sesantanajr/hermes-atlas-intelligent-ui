@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import threading
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
@@ -13,6 +14,8 @@ from ..runtime import data_dir
 from .identity import bind_workspace
 
 CANVAS_LIMIT_BYTES = 256_000
+_WAL_LOCK = threading.Lock()
+_WAL_READY: set[str] = set()
 
 
 def _next_run_stamp(previous):
@@ -98,10 +101,22 @@ class Store:
         return self._scope
 
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA busy_timeout=5000")
-        db.execute("PRAGMA journal_mode=WAL")
+        key = os.path.abspath(self.path)
+        if key not in _WAL_READY:
+            with _WAL_LOCK:
+                db = sqlite3.connect(self.path, timeout=10)
+                db.row_factory = sqlite3.Row
+                db.execute("PRAGMA busy_timeout=5000")
+                try:
+                    mode = str(db.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower()
+                    if mode == "wal":
+                        _WAL_READY.add(key)
+                except sqlite3.OperationalError:
+                    pass
+        else:
+            db = sqlite3.connect(self.path, timeout=10)
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA busy_timeout=5000")
         db.execute("PRAGMA synchronous=NORMAL")
         db.execute("PRAGMA temp_store=MEMORY")
         db.create_function("atlas_casefold", 1, str.casefold, deterministic=True)
