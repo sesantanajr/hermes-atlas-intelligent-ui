@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "Answer with an interactive Atlas canvas (charts, tables, forms, checklists, Gantt charts, calendars, priority matrices, trees, maps, boards, calculators) when a reply is easier to explore than to read. Covers when to use one, how to build, show and update it."
-version: 1.1.3
+version: 1.2.0
 author: sesantanajr
 license: MIT
 metadata:
@@ -71,10 +71,14 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
 ## What the user did
 
 - `atlas_get` returns `state` per block: ticked items, form answers, chosen options, edited
-  text, moved cards. `unsaved_user_changes` means they are still working on it.
-- The user can rearrange a canvas: block order (the `blocks` list), `width` (`half` or `full`)
-  and `collapsed` in a block's state, and table cells they edited in `cells`
-  (`"<row>:<column>"` over the original rows). Respect that layout when you update the canvas.
+  text, moved cards, personal block notes (`note`), rows appended to tables (`added_rows`) and
+  task progress adjusted on Gantt schedules (`progress`). `unsaved_user_changes` means they are
+  still working on it.
+- The user can rearrange and annotate a canvas: block order (the `blocks` list), `width` (`half`
+  or `full`), `collapsed` and `note` in a block's state, table cells edited in `cells`
+  (`"<row>:<column>"` over the original rows) plus `added_rows`, and `progress` (`{taskId: 0..100}`)
+  on `gantt` blocks. Respect those annotations, rows, progress values and layout when you update
+  the canvas.
 - In chat apps without a server-side draft (the Atlas portal), the user sends their changes as a
   message that starts with "Atualizei o canvas" / "I updated the canvas" and lists them. Treat
   that list as the current state, and update the canvas with `atlas_update` if they ask.

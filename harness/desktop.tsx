@@ -46,7 +46,7 @@ async function harnessCanvas(): Promise<Target> {
   const found = items.find((item: { title: string }) => item.title === TITLE);
   if (found) return found;
   const blocks = [];
-  for (const kind of ["checklist", "metric", "series", "form"]) {
+  for (const kind of ["metric", "gantt", "table", "checklist", "form"]) {
     const { example } = await json(`/components/${kind}`);
     blocks.push({ ...example, id: `${kind}-1` });
   }

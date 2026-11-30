@@ -93,6 +93,12 @@ export type Interaction = SeriesState &
     collapsed?: boolean;
     /** 1.1.2: table cells the person edited, keyed "<row>:<column>" over the original rows. */
     cells?: { [key: string]: string };
+    /** 1.2.0: personal note attached to the block by the person. */
+    note?: string;
+    /** 1.2.0: rows appended to a table block by the person. */
+    added_rows?: string[][];
+    /** 1.2.0: task progress (0..100) adjusted by the person on a Gantt chart. */
+    progress?: { [key: string]: number };
   };
 export type Canvas = {
   schema_version: "1.0";

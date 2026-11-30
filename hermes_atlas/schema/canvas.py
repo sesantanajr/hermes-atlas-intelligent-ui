@@ -9,7 +9,7 @@ from .controls import ControlBlocks, Control
 from .analytics import AnalyticsBlocks, validate_analytics_values
 from .editorial import EditorialBlocks, validate_editorial_state
 from .experience import ExperienceBlocks, validate_experience_state
-from .planning import PlanningBlocks, validate_planning_state
+from .planning import Gantt, PlanningBlocks, validate_planning_state
 
 
 class TextBlock(Block):
@@ -174,6 +174,10 @@ class Interaction(Strict):
     # 1.1.2: table cells the person edited, keyed "<row>:<column>" over the block's original rows.
     cells: Annotated[dict[Annotated[str, Field(pattern=r"^\d{1,3}:\d{1,2}$")], Annotated[str, Field(max_length=2000)]],
                      Field(max_length=400)] = {}
+    # 1.2.0: personal note on any block, rows added to a table, and task progress adjusted on a Gantt chart.
+    note: Annotated[str, Field(max_length=1000)] = ""
+    added_rows: Annotated[list[list[Annotated[str, Field(max_length=2000)]]], Field(max_length=50)] = []
+    progress: Annotated[dict[Identifier, Annotated[int, Field(strict=True, ge=0, le=100)]], Field(max_length=60)] = {}
 
 
 Component = Annotated[TextBlock | Metric | Chart | Table | Checklist | Comparison | Calculator | Form |
@@ -245,4 +249,14 @@ class Canvas(Strict):
                     row, column = (int(part) for part in key.split(":"))
                     if row >= len(block.rows) or column >= len(block.columns):
                         raise ValueError("Edited cell outside the table")
+            if interaction.added_rows:
+                if not isinstance(block, Table):
+                    raise ValueError("Added rows must belong to a table")
+                if any(len(row) != len(block.columns) for row in interaction.added_rows):
+                    raise ValueError("Every added row must match the column count")
+            if interaction.progress:
+                if not isinstance(block, Gantt):
+                    raise ValueError("Task progress must belong to a gantt block")
+                if not set(interaction.progress) <= {task.id for task in block.tasks}:
+                    raise ValueError("Task progress must reference tasks of this gantt block")
         return self

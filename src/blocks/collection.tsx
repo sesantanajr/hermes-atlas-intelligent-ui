@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { Block, CollectionItem, Interaction } from "../types";
 import "./collection.css";
+import cinema from "./cinema.webp";
 import { CanvasLink } from "./CanvasLink";
 import { formatNumber, intlLocale, t } from "../i18n";
 
@@ -58,8 +59,11 @@ function Cover({ item }: { item: CollectionItem }) {
       </div>
     );
   }
+  const coverStyle = item.illustration
+    ? ({ ["--cover-image" as string]: `url("${cinema}")` } as React.CSSProperties)
+    : undefined;
   return (
-    <div className="collection-cover" data-illustration={item.illustration || undefined}>
+    <div className="collection-cover" data-illustration={item.illustration || undefined} style={coverStyle}>
       {!item.illustration && <span className="collection-monogram" aria-hidden="true">
         {initials}
       </span>}

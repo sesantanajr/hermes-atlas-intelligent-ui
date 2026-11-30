@@ -11,13 +11,22 @@ import { getLocale, t } from "../i18n";
 
 export type Tabular = { columns: string[]; rows: string[][] };
 
-/** The rows of a table block with the person's edits applied, each with its original index. */
-export function tableRows(block: Extract<Block, { type: "table" }>, state: Interaction) {
+export type TableRowEntry = { index: number; cells: string[]; added?: boolean; addedIndex?: number };
+
+/** The rows of a table block with the person's edits and added rows applied. */
+export function tableRows(block: Extract<Block, { type: "table" }>, state: Interaction): TableRowEntry[] {
   const cells = state.cells ?? {};
-  return block.rows.map((row, index) => ({
+  const base: TableRowEntry[] = block.rows.map((row, index) => ({
     index,
     cells: row.map((value, column) => cells[`${index}:${column}`] ?? value),
   }));
+  const extra: TableRowEntry[] = (state.added_rows ?? []).map((row, addedIndex) => ({
+    index: block.rows.length + addedIndex,
+    added: true,
+    addedIndex,
+    cells: block.columns.map((_, column) => row[column] ?? ""),
+  }));
+  return [...base, ...extra];
 }
 
 /**
@@ -133,7 +142,14 @@ export function blockTable(block: Block, state: Interaction = {}): Tabular | nul
     case "gantt":
       return {
         columns: [t("Tarefa"), t("Fase"), t("Início"), t("Fim"), t("Progresso"), t("Responsável")],
-        rows: block.tasks.map((task) => [task.label, task.group ?? "", task.start, task.end, `${task.progress ?? 0}%`, task.owner ?? ""]),
+        rows: block.tasks.map((task) => [
+          task.label,
+          task.group ?? "",
+          task.start,
+          task.end,
+          `${state.progress?.[task.id] ?? task.progress ?? 0}%`,
+          task.owner ?? "",
+        ]),
       };
     case "calendar":
       return {

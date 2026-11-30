@@ -3,6 +3,45 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-11-30
+
+Canvases mais vivos na ida e volta com o agente — notas pessoais em qualquer bloco, busca ao vivo
+entre blocos, tabelas com adição de linhas e navegação por `Tab`, progresso editável direto no
+cronograma (`gantt`) — e extensão do Hermes Desktop enxugada para **abaixo de 512 KB**, eliminando a
+barreira de carregamento em shells antigos do Desktop e reduzindo todos os bundles em cerca de 38%.
+
+### Novo
+
+- **Notas por bloco (`state.note`):** qualquer bloco de um canvas editável aceita uma anotação da
+  pessoa pela barra do bloco (**Adicionar nota** / **Editar nota**, `Ctrl+Enter` grava). A nota fica
+  visível no próprio cartão (inclusive recolhido e nas exportações), entra em `atlas_get` (JSON e
+  Markdown) e vai resumida em **Enviar alterações ao Atlas**.
+- **Barra rápida do canvas:** canvases editáveis com quatro ou mais blocos ganham filtro ao vivo
+  insensível a acentos (**Filtrar blocos…**, pesquisando títulos, notas, células e textos) e botão
+  para **Recolher tudo** / **Expandir tudo** de uma vez.
+- **Tabela com novas linhas e `Tab` (`state.added_rows`):** botão **+ Nova linha** acrescenta linhas
+  editáveis sem tocar nas linhas originais do agente, somando nos totais automáticos, na ordenação e
+  no CSV; durante a edição de uma célula, `Tab` e `Shift+Tab` gravam e avançam ou voltam entre
+  células. **Restaurar original** desfaz edições e linhas adicionadas.
+- **Progresso interativo no cronograma (`state.progress`):** abrir uma tarefa num bloco `gantt`
+  permite ajustar a porcentagem concluída (`0%`–`100%`) ou clicar em **Marcar concluída** /
+  **Reabrir tarefa**, atualizando na hora a barra, o contador de concluídas, o CSV, o `atlas_get` e o
+  resumo de alterações.
+
+### Melhorado
+
+- **Extensão do Desktop abaixo de 512 KB (`765 KB` → `465 KB`):** shells do Hermes Desktop sem a
+  ponte `readPluginSource` leem no máximo 512 KB de um plugin; `desktop/plugin.js` agora passa com
+  folga abaixo desse teto e sem avisos em `scripts/check-bundles.mjs`.
+- **Renderizador GFM próprio e seguro (`SafeMarkdown`):** substitui `react-markdown` e `remark-gfm`
+  por um renderizador nativo sem dependências externas (tabelas GFM com alinhamento, listas de
+  tarefas, citações, código cercado, links verificados, imagens como rótulos inertes e HTML bruto
+  descartado).
+- **Bundles e exportações ~34%–40% menores:** deduplicação de ilustrações entre JS e CSS, compressão
+  WebP das mídias de exemplo e mapa-múndi (`worldLand.ts`) em coordenadas SVG relativas reduzem
+  `dashboard/dist/index.js` (`598 KB` → `356 KB`), `dashboard/dist/index.css` (`144 KB` → `87 KB`) e
+  cada página exportada `viewer.html` (`863 KB` → `571 KB`).
+
 ## [1.1.3] - 2026-11-28
 
 ### Corrigido

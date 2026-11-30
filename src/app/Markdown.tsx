@@ -1,6 +1,5 @@
 import React from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { SafeMarkdown } from "../blocks/SafeMarkdown";
 import { t } from "../i18n";
 
 /**
@@ -10,23 +9,24 @@ import { t } from "../i18n";
 export const Markdown = React.memo(function Markdown({ text }: { text: string }) {
   return (
     <div className="markdown">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ children, href }) => (
+      <SafeMarkdown
+        renderLink={(href, children) =>
+          href ? (
             <a href={href} target="_blank" rel="noreferrer">
               {children}
             </a>
-          ),
-          img: ({ alt }) => (
-            <span>
-              [{t("Imagem")}: {alt || t("anexo")}]
-            </span>
-          ),
-        }}
+          ) : (
+            <span>{children}</span>
+          )
+        }
+        renderImage={(alt) => (
+          <span>
+            [{t("Imagem")}: {alt || t("anexo")}]
+          </span>
+        )}
       >
         {text}
-      </ReactMarkdown>
+      </SafeMarkdown>
     </div>
   );
 });

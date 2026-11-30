@@ -1,6 +1,5 @@
 import React, { useId, useRef } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { SafeMarkdown } from "./SafeMarkdown";
 import { CanvasLink } from "./CanvasLink";
 import type { Interaction } from "../types";
 import { intlLocale, msg, t } from "../i18n";
@@ -261,18 +260,14 @@ export function EditorialView({ block, state, change, onAction }: Props) {
     case "markdown":
       return (
         <div className="ae-markdown">
-          <ReactMarkdown
-            skipHtml
-            remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ href, children }) => (
-                <ReferenceLink url={href}>{children}</ReferenceLink>
-              ),
-              img: ({ alt }) => <span>{alt}</span>,
-            }}
+          <SafeMarkdown
+            renderLink={(href, children) => (
+              <ReferenceLink url={href}>{children}</ReferenceLink>
+            )}
+            renderImage={(alt) => <span>{alt}</span>}
           >
             {block.body}
-          </ReactMarkdown>
+          </SafeMarkdown>
         </div>
       );
     case "equation":

@@ -1,17 +1,19 @@
 # Compatibilidade com o Hermes Agent
 
-O Atlas Intelligent UI 1.1.2 (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"`.
+O Atlas Intelligent UI 1.2.0 (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"`.
 Tudo o que surgiu depois disso é detectado em tempo de execução: num Hermes mais antigo, o recurso
 correspondente simplesmente não aparece, e o resto funciona.
 
 O contrato abaixo foi conferido no código-fonte do Hermes Agent v0.23.3 (commit `caafe538`, a
 versão estável de 20/11/2026), no `main` de 20/11/2026 para o Desktop e o dashboard, e com o
-`hermes plugins doctor` de uma instalação real v0.23.3 (Linux, Python 3.14). A 1.1.2 foi conferida
-no código do Hermes Agent v0.23.4 (`8fc03744`, 25/11/2026): `gateway/session_policy.py`
-(`source: gui` → superfície `desktop`), `hermes_cli/plugin_session.py` (`turn_client`),
-`hermes_cli/plugin_rpc.py` e `gateway/session_plugin_rpc.py` (RPC de plugins),
+`hermes plugins doctor` de uma instalação real v0.23.3 (Linux, Python 3.14). Desde a 1.1.2 o
+contrato foi conferido também no código do Hermes Agent v0.23.4 (`8fc03744`, 25/11/2026):
+`gateway/session_policy.py` (`source: gui` → superfície `desktop`), `hermes_cli/plugin_session.py`
+(`turn_client`), `hermes_cli/plugin_rpc.py` e `gateway/session_plugin_rpc.py` (RPC de plugins),
 `hermes_cli/web_server_plugin_profiles.py` (PLG-3), e com `hermes plugins validate` e
-`hermes plugins doctor --ci` dessa instalação.
+`hermes plugins doctor --ci` dessa instalação. Na 1.2.0, `desktop/plugin.js` foi reduzido para
+abaixo de **512 KB** (`465 KB`), o que garante o carregamento inclusive em shells do Hermes Desktop
+sem a ponte `readPluginSource` (`runtime-loader.ts`).
 
 **Nome do plugin.** O Hermes deriva do campo `name` do `plugin.yaml` a pasta de instalação, a
 chave em `plugins.enabled`, as opções em `plugins.entries.<nome>`, o nome do módulo

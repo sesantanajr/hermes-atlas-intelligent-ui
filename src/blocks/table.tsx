@@ -1,17 +1,18 @@
 /**
- * The table block (1.1.2): filter, sort by any column, edit a cell in place, totals for numeric
+ * The table block (1.1.2, expanded in 1.2.0): filter, sort by any column, edit cells in place
+ * (with Tab / Shift+Tab navigation), append or remove rows (`added_rows`), totals for numeric
  * columns and the rows as CSV.
  *
- * Edits never change the block the agent wrote: they are kept in the block's state (`cells`,
- * keyed by the row and column of the original data), so sorting and filtering keep working, the
- * person can restore the original, and the agent sees exactly which cells changed.
+ * Edits never change the block the agent wrote: original cell edits live in `cells` (keyed by
+ * original row and column) and appended rows live in `added_rows`, so sorting and filtering keep
+ * working, the person can restore the original, and the agent sees every change.
  */
 import React, { useContext, useState } from "react";
-import { Download, RotateCcw, Search } from "lucide-react";
+import { Download, Plus, RotateCcw, Search, X } from "lucide-react";
 import type { Block, Interaction } from "../types";
 import { formatNumber, getLocale, intlLocale, t } from "../i18n";
 import { PreviewContext } from "./CanvasLink";
-import { columnTotals, parseNumber, tableRows, toCsv } from "./tabular";
+import { columnTotals, parseNumber, tableRows, type TableRowEntry, toCsv } from "./tabular";
 import { downloadTextFile, safeName } from "./exporters";
 
 type TableBlock = Extract<Block, { type: "table" }>;
@@ -29,6 +30,7 @@ export function TableView({
   const [editing, setEditing] = useState<{ row: number; column: number; value: string } | null>(null);
   const query = state.query || "";
   const cells = state.cells ?? {};
+  const addedRows = state.added_rows ?? [];
   const locale = getLocale();
   const all = tableRows(block, state);
   const visible = all
@@ -41,17 +43,70 @@ export function TableView({
   const totals = columnTotals(visible.map((row) => row.cells), block.columns.length, locale);
   const numeric = totals.map((total) => total !== null);
   const anyTotal = numeric.some(Boolean) && visible.length > 1;
-  const edited = Object.keys(cells).length;
-  const commit = () => {
-    if (!editing) return;
-    const key = `${editing.row}:${editing.column}`;
-    const original = block.rows[editing.row]?.[editing.column] ?? "";
+  const totalChanges = Object.keys(cells).length + addedRows.length;
+
+  const writeCell = (target: TableRowEntry | undefined, rowIndex: number, column: number, rawValue: string) => {
+    const clean = rawValue.slice(0, 2000);
+    if (target?.added && target.addedIndex !== undefined) {
+      const nextAdded = addedRows.map((r, idx) =>
+        idx === target.addedIndex ? block.columns.map((_, c) => (c === column ? clean : (r[c] ?? ""))) : r,
+      );
+      set({ added_rows: nextAdded });
+      return nextAdded;
+    }
+    const key = `${rowIndex}:${column}`;
+    const original = block.rows[rowIndex]?.[column] ?? "";
     const next = { ...cells };
-    if (editing.value === original) delete next[key];
-    else next[key] = editing.value.slice(0, 2000);
-    setEditing(null);
+    if (clean === original) delete next[key];
+    else next[key] = clean;
     set({ cells: next });
+    return undefined;
   };
+
+  const commit = (moveDelta?: number) => {
+    if (!editing) return;
+    const target = all.find((r) => r.index === editing.row);
+    const nextAdded = writeCell(target, editing.row, editing.column, editing.value);
+    if (!moveDelta) {
+      setEditing(null);
+      return;
+    }
+    const pos = visible.findIndex((r) => r.index === editing.row);
+    if (pos < 0) {
+      setEditing(null);
+      return;
+    }
+    const flat = pos * block.columns.length + editing.column + moveDelta;
+    if (flat < 0 || flat >= visible.length * block.columns.length) {
+      setEditing(null);
+      return;
+    }
+    const nextRow = visible[Math.floor(flat / block.columns.length)];
+    const nextCol = flat % block.columns.length;
+    const nextValue =
+      nextRow.added && nextAdded && nextRow.addedIndex !== undefined
+        ? (nextAdded[nextRow.addedIndex]?.[nextCol] ?? "")
+        : nextRow.index === editing.row && nextCol === editing.column
+          ? editing.value
+          : (nextRow.cells[nextCol] ?? "");
+    setEditing({ row: nextRow.index, column: nextCol, value: nextValue });
+  };
+
+  const addRow = () => {
+    if (preview || addedRows.length >= 50) return;
+    const blank = block.columns.map(() => "");
+    const nextAdded = [...addedRows, blank];
+    const newRowIndex = block.rows.length + addedRows.length;
+    set({ added_rows: nextAdded, ...(query ? { query: "" } : {}) });
+    setEditing({ row: newRowIndex, column: 0, value: "" });
+  };
+
+  const removeAddedRow = (addedIndex: number) => {
+    const nextAdded = addedRows.filter((_, idx) => idx !== addedIndex);
+    setEditing(null);
+    set({ added_rows: nextAdded });
+  };
+
   const csv = () =>
     downloadTextFile(
       `${safeName(block.title, "tabela")}.csv`,
@@ -72,19 +127,24 @@ export function TableView({
         </label>
         <span className="chip" aria-live="polite">
           {query
-            ? t("{n} de {total} linhas", { n: visible.length, total: block.rows.length })
-            : t("{n} linhas", { n: block.rows.length })}
+            ? t("{n} de {total} linhas", { n: visible.length, total: all.length })
+            : t("{n} linhas", { n: all.length })}
         </span>
-        {edited > 0 && !preview && (
-          <button className="btn small ghost" onClick={() => set({ cells: {} })}>
-            <RotateCcw size={14} /> {t("Restaurar original ({n})", { n: edited })}
+        {!preview && addedRows.length < 50 && (
+          <button className="btn small ghost" onClick={addRow} title={t("Adicionar linha à tabela")}>
+            <Plus size={14} /> {t("Nova linha")}
+          </button>
+        )}
+        {totalChanges > 0 && !preview && (
+          <button className="btn small ghost" onClick={() => set({ cells: {}, added_rows: [] })}>
+            <RotateCcw size={14} /> {t("Restaurar original ({n})", { n: totalChanges })}
           </button>
         )}
         <button className="btn small ghost" onClick={csv} disabled={preview} title={t("Baixar dados (CSV)")}>
           <Download size={14} /> CSV
         </button>
       </div>
-      <div className={`table-scroll${block.rows.length > 12 ? " tall" : ""}`}>
+      <div className={`table-scroll${all.length > 12 ? " tall" : ""}`}>
         <table>
           <thead>
             <tr>
@@ -112,10 +172,10 @@ export function TableView({
           </thead>
           <tbody>
             {visible.map((row) => (
-              <tr key={row.index}>
+              <tr key={row.index} className={row.added ? "added-row" : undefined}>
                 {row.cells.map((value, column) => {
                   const key = `${row.index}:${column}`;
-                  const changed = key in cells;
+                  const changed = row.added ? true : key in cells;
                   const isEditing = editing?.row === row.index && editing.column === column;
                   return (
                     <td
@@ -128,11 +188,13 @@ export function TableView({
                         .filter(Boolean)
                         .join(" ")}
                       title={
-                        changed
-                          ? t("Editado. Original: {text}", { text: block.rows[row.index][column] || "—" })
-                          : preview
-                            ? undefined
-                            : t("Clique duas vezes para editar")
+                        row.added
+                          ? t("Linha adicionada por você")
+                          : changed
+                            ? t("Editado. Original: {text}", { text: block.rows[row.index]?.[column] || "—" })
+                            : preview
+                              ? undefined
+                              : t("Clique duas vezes para editar")
                       }
                       tabIndex={preview ? undefined : 0}
                       onDoubleClick={() => !preview && setEditing({ row: row.index, column, value })}
@@ -151,11 +213,14 @@ export function TableView({
                           aria-label={t("Editar {column}", { column: block.columns[column] })}
                           value={editing.value}
                           onChange={(e) => setEditing({ ...editing, value: e.target.value })}
-                          onBlur={commit}
+                          onBlur={() => commit()}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
                               event.preventDefault();
                               commit();
+                            } else if (event.key === "Tab") {
+                              event.preventDefault();
+                              commit(event.shiftKey ? -1 : 1);
                             } else if (event.key === "Escape") {
                               event.preventDefault();
                               setEditing(null);
@@ -163,7 +228,24 @@ export function TableView({
                           }}
                         />
                       ) : (
-                        value
+                        <>
+                          {value}
+                          {row.added && column === block.columns.length - 1 && !preview && row.addedIndex !== undefined && (
+                            <button
+                              type="button"
+                              className="row-remove"
+                              data-export-skip
+                              aria-label={t("Remover linha adicionada")}
+                              title={t("Remover linha adicionada")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeAddedRow(row.addedIndex!);
+                              }}
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                        </>
                       )}
                     </td>
                   );
@@ -197,7 +279,7 @@ export function TableView({
       </div>
       {!preview && (
         <p className="table-note">
-          {t("Clique duas vezes numa célula para editar. As edições ficam no canvas e o Atlas consegue lê-las.")}
+          {t("Clique duas vezes numa célula para editar (Tab avança). As edições e linhas ficam no canvas e o Atlas consegue lê-las.")}
         </p>
       )}
     </>

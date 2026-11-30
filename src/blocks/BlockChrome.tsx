@@ -1,10 +1,12 @@
 /**
- * The controls on each block of an editable canvas (1.1.2): drag to reorder, half or full width,
- * fold, and a menu with moves, the block's data as CSV and a question to the agent about it.
+ * The controls on each block of an editable canvas (1.1.2, expanded in 1.2.0): drag to reorder,
+ * half or full width, personal note, fold, and a menu with moves, note, CSV and a question to the
+ * agent about the block.
  *
  * Everything is reachable from the keyboard: the handle moves the block with the arrow keys and
- * the menu repeats every action. Layout changes are kept in the canvas state (`width`,
- * `collapsed`) or in the block order, so the agent sees how the person arranged the canvas.
+ * the menu repeats every action. Layout changes and notes are kept in the canvas state (`width`,
+ * `collapsed`, `note`) or in the block order, so the agent sees how the person arranged and
+ * annotated the canvas.
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -18,6 +20,7 @@ import {
   MessageSquarePlus,
   MoreHorizontal,
   RectangleHorizontal,
+  StickyNote,
 } from "lucide-react";
 import { t } from "../i18n";
 
@@ -27,9 +30,11 @@ export type BlockToolsProps = {
   count: number;
   half: boolean;
   collapsed: boolean;
+  hasNote?: boolean;
   onMove: (delta: number) => void;
   onWidth: () => void;
   onCollapse: () => void;
+  onNote?: () => void;
   onCsv?: () => void;
   onAsk?: () => void;
   onDragHandle: (active: boolean) => void;
@@ -41,9 +46,11 @@ export function BlockTools({
   count,
   half,
   collapsed,
+  hasNote = false,
   onMove,
   onWidth,
   onCollapse,
+  onNote,
   onCsv,
   onAsk,
   onDragHandle,
@@ -67,6 +74,7 @@ export function BlockTools({
     setOpen(false);
     action?.();
   };
+  const noteLabel = hasNote ? t("Editar nota") : t("Adicionar nota");
   return (
     <div className="block-tools" data-export-skip role="toolbar" aria-label={t("Ações do bloco {title}", { title })}>
       <button
@@ -87,6 +95,16 @@ export function BlockTools({
       >
         <GripVertical size={15} />
       </button>
+      {onNote && (
+        <button
+          className={`block-tool${hasNote ? " active" : ""}`}
+          aria-label={noteLabel}
+          title={noteLabel}
+          onClick={onNote}
+        >
+          <StickyNote size={15} />
+        </button>
+      )}
       <button
         className="block-tool"
         aria-label={half ? t("Usar largura total") : t("Usar meia largura")}
@@ -122,6 +140,11 @@ export function BlockTools({
             <button role="menuitem" disabled={index >= count - 1} onClick={run(() => onMove(1))}>
               <ArrowDown size={15} /> {t("Mover para baixo")}
             </button>
+            {onNote && (
+              <button role="menuitem" onClick={run(onNote)}>
+                <StickyNote size={15} /> {noteLabel}
+              </button>
+            )}
             {onCsv && (
               <button role="menuitem" onClick={run(onCsv)}>
                 <Download size={15} /> {t("Baixar dados (CSV)")}

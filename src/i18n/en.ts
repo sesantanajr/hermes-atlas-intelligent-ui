@@ -350,4 +350,9 @@ export const en: Record<string, string> = {
   "Enviar alterações ao chat": "Send changes to the chat",
   "Tela cheia": "Full screen",
   "Feito com Atlas Intelligent UI {version}": "Made with Atlas Intelligent UI {version}",
+  "Anotei em {block}: “{note}”.": "I noted on {block}: “{note}”.",
+  "Removi a nota de {block}.": "I removed the note from {block}.",
+  "nova linha ({values})": "new row ({values})",
+  "Em {block}, atualizei o progresso: {updates}.": "In {block}, I updated progress: {updates}.",
+  "Em {block}, restaurei o progresso original.": "In {block}, I restored the original progress.",
 };

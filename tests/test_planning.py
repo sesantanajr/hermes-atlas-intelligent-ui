@@ -78,3 +78,25 @@ def test_layout_and_edited_cells_are_part_of_the_state():
         canvas(TABLE, MATRIX, state={"m": {"cells": {"0:0": "não é tabela"}}})
     with pytest.raises(ValidationError):
         canvas(TABLE, state={"tb": {"width": "triple"}})
+
+
+def test_notes_added_rows_and_gantt_progress_validate_and_render():
+    ok = canvas(TABLE, GANTT, state={
+        "tb": {"added_rows": [["C", "R$ 4,00"]], "note": "Conferido com compras."},
+        "g": {"progress": {"b": 100}, "note": "Janela noturna confirmada."},
+    })
+    text = render_canvas(ok.model_dump(mode="json"))
+    assert "| C (adicionado) | R$ 4,00 |" in text
+    assert "> **Nota:** Conferido com compras." in text
+    assert "| Go-live |  | 2026-12-10 | 100% (editado) |" in text
+    assert "> **Nota:** Janela noturna confirmada." in text
+    with pytest.raises(ValidationError):
+        canvas(TABLE, state={"tb": {"added_rows": [["só uma coluna"]]}})
+    with pytest.raises(ValidationError):
+        canvas(MATRIX, state={"m": {"added_rows": [["a", "b"]]}})
+    with pytest.raises(ValidationError):
+        canvas(GANTT, state={"g": {"progress": {"inexistente": 50}}})
+    with pytest.raises(ValidationError):
+        canvas(GANTT, state={"g": {"progress": {"a": 120}}})
+    with pytest.raises(ValidationError):
+        canvas(TABLE, state={"tb": {"progress": {"a": 50}}})

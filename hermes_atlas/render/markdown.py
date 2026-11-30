@@ -22,6 +22,7 @@ _WORDS = {
         "from": "de", "to": "até", "seconds": "s", "by": "por", "draft": "rascunho",
         "task": "Tarefa", "progress": "Progresso", "owner": "Responsável", "milestone": "marco",
         "depends": "depende de", "folded": "recolhido", "edited": "editado", "no_items": "nenhum item",
+        "note": "Nota", "added": "adicionado",
     },
     "en": {
         "sources": "Sources", "result": "Result", "undefined": "undefined", "done": "done",
@@ -35,6 +36,7 @@ _WORDS = {
         "from": "from", "to": "to", "seconds": "s", "by": "by", "draft": "draft",
         "task": "Task", "progress": "Progress", "owner": "Owner", "milestone": "milestone",
         "depends": "depends on", "folded": "folded", "edited": "edited", "no_items": "no items",
+        "note": "Note", "added": "added",
     },
 }
 _CURRENCY = {"BRL": "R$", "EUR": "€", "USD": "$", "GBP": "£"}
@@ -187,6 +189,12 @@ def _block(w, block, state):
                 rows[row][column] = f"{text} ({w.t('edited')})"
             except (ValueError, IndexError):
                 continue
+        added = state.get("added_rows") if isinstance(state.get("added_rows"), list) else []
+        for extra in added:
+            if isinstance(extra, list) and extra:
+                tagged = list(extra)
+                tagged[0] = f"{tagged[0]} ({w.t('added')})".strip()
+                rows.append(tagged)
         w.table(_strings(block, "columns"), rows)
     elif kind == "checklist":
         checked = set(state.get("checked") or [])
@@ -430,13 +438,17 @@ def _block(w, block, state):
     elif kind == "gantt":
         tasks = _items(block, "tasks")
         labels = {task.get("id"): task.get("label", "") for task in tasks}
+        progress_map = state.get("progress") if isinstance(state.get("progress"), dict) else {}
         rows = []
         for task in tasks:
+            tid = task.get("id")
+            pct = progress_map.get(tid, task.get("progress", 0))
+            shown_pct = f"{pct}% ({w.t('edited')})" if tid in progress_map and pct != task.get("progress", 0) else f"{pct}%"
             period = task.get("start", "") if task.get("milestone") else f"{task.get('start', '')} → {task.get('end', '')}"
             note = [w.t("milestone")] if task.get("milestone") else []
             if task.get("depends_on"):
                 note.append(f"{w.t('depends')} " + ", ".join(labels.get(d, d) for d in task["depends_on"]))
-            rows.append([task.get("label", ""), task.get("group", ""), period, f"{task.get('progress', 0)}%",
+            rows.append([task.get("label", ""), task.get("group", ""), period, shown_pct,
                          task.get("owner", ""), "; ".join(note)])
         w.table([w.t("task"), "", w.t("period"), w.t("progress"), w.t("owner"), ""], rows)
     elif kind == "calendar":
@@ -477,10 +489,14 @@ def render_block(block, state=None, *, locale="pt", tables=True, level=2):
     kind = block.get("type", "")
     depth = min(6, max(1, block.get("level", 3) if kind == "heading" else level))
     w.add("#" * depth + " " + title if title else "")
+    clean_state = state if isinstance(state, dict) else {}
     try:
-        _block(w, block, state if isinstance(state, dict) else {})
+        _block(w, block, clean_state)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
         pass  # a malformed stored block still shows its title
+    user_note = str(clean_state.get("note") or "").strip()
+    if user_note:
+        w.add(f"> **{w.t('note')}:** {_cell(user_note)}")
     return "\n".join(line for line in w.lines if line is not None).strip()
 
 

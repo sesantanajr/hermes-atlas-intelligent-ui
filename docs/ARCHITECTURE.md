@@ -1,4 +1,4 @@
-# Arquitetura do Atlas Intelligent UI 1.1.2
+# Arquitetura do Atlas Intelligent UI 1.2.0
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
 (`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do
@@ -116,7 +116,11 @@ Um único código React, quatro compilações (`scripts/build.mjs` e Vite):
 `scripts/check-bundles.mjs` aplica, a cada compilação, as regras que o Hermes impõe: imports
 permitidos e ausência de `eval`, `import()` dinâmico, injeção de `<script>` e acesso ao DOM do
 aplicativo no `plugin.js` (a mesma análise do `hermes plugins validate`); nenhum React próprio
-nos bundles; arquivos abaixo de 1 MiB (limite da varredura de instalação); versões coerentes.
+nos bundles; arquivos abaixo de 1 MiB (limite da varredura de instalação); `desktop/plugin.js`
+abaixo de **512 KiB** (465 KB na 1.2.0, para carregar também em shells do Hermes Desktop
+sem a ponte `readPluginSource`); e versões coerentes. O Markdown dos blocos e do chat usa um
+renderizador GFM próprio (`src/blocks/SafeMarkdown.tsx`), sem dependências externas e sem aceitar
+HTML bruto.
 
 **Tema.** As cores vêm de tokens (`src/theme/tokens.css`). Dentro do Hermes, os tokens apontam
 para as variáveis do tema do host (`--color-card`, `--ui-bg-card`…), então qualquer tema do
@@ -142,7 +146,8 @@ ao lado. Na extensão do Desktop, a conversa é a do próprio Desktop.
 
 ## Dados
 
-`<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db`, um SQLite por perfil:
+`<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db`, um SQLite por perfil (modo `WAL`,
+`busy_timeout=5000`, `synchronous=NORMAL` desde a 1.1.3):
 
 - `owned_canvases`: cada revisão de cada canvas, imutável, limitada a 256 KB.
 - `documents`: rascunhos (`canvas_draft`), vínculos canvas–sessão (`canvas_link`), o que cada
@@ -150,7 +155,7 @@ ao lado. Na extensão do Desktop, a conversa é a do próprio Desktop.
 - O espaço de trabalho é identificado pelo perfil e pelo gateway; perfis diferentes não
   compartilham bibliotecas, mesmo com `ATLAS_DATA_DIR` em comum.
 
-As exportações ficam em `exports/` (as 60 mais recentes, cerca de 0,8 MB cada página HTML).
+As exportações ficam em `exports/` (as 60 mais recentes, cerca de 0,56 MB cada página HTML na 1.2.0).
 
 ## O canvas enquadrado por outro app
 
@@ -164,7 +169,7 @@ cookies, armazenamento nem o DOM do app. Desde a 1.1.2 os dois lados conversam p
 | --- | --- | --- |
 | canvas → app | `ready {id, revision, title, atlas}` | A página está desenhada e escutando. |
 | canvas → app | `height {height}` | A altura de que precisa: o app ajusta o quadro e não sobra barra de rolagem. |
-| canvas → app | `state {canvas, changes, changed}` | O que a pessoa fez (estado, células, ordem, largura) e um resumo legível; o app guarda e oferece "Enviar alterações". |
+| canvas → app | `state {canvas, changes, changed}` | O que a pessoa fez (estado, células, linhas adicionadas, notas, progresso, ordem, largura) e um resumo legível; o app guarda e oferece "Enviar alterações". |
 | canvas → app | `action {text}` | Texto de um botão "perguntar no chat" para a caixa de mensagem; nunca enviado sozinho. |
 | canvas → app | `fullscreen {}` | A pessoa pediu para ampliar. |
 | app → canvas | `hello {theme, state, locale}` | Tema claro ou escuro do app e o estado guardado da última vez. |
@@ -180,14 +185,23 @@ conteúdo dos blocos vem sempre da própria página. Uma página de uma versão 
 fala o protocolo, e o app a mostra como antes. O lado do app no portal Atlas é
 `atlas-canvas-1273.js` (repositório do portal).
 
-## Reorganizar, editar e exportar (1.1.2)
+## Reorganizar, anotar, editar e exportar (1.1.2 e 1.2.0)
 
-- **Layout**: cada bloco de um canvas editável ganha controles (`src/blocks/BlockChrome.tsx`):
-  alça de arrastar (as setas movem pelo teclado), meia largura ou largura total, recolher e um menu.
-  A ordem fica na lista `blocks`; `width` e `collapsed` no estado do bloco.
+- **Barra rápida do canvas (1.2.0)**: canvases editáveis com quatro ou mais blocos exibem busca ao
+  vivo insensível a acentos (**Filtrar blocos…**) sobre títulos, notas e dados dos blocos, além de
+  **Recolher tudo** / **Expandir tudo**.
+- **Layout e notas por bloco**: cada bloco de um canvas editável ganha controles
+  (`src/blocks/BlockChrome.tsx`): alça de arrastar (as setas movem pelo teclado), **nota pessoal**
+  (`state.note`, 1.2.0), meia largura ou largura total, recolher e um menu. A ordem fica na lista
+  `blocks`; `width`, `collapsed` e `note` ficam no estado do bloco e entram em `atlas_get` e nas
+  exportações.
 - **Tabela**: células editadas ficam em `state.cells` (`"<linha>:<coluna>"` sobre as linhas
-  originais), então ordenar e filtrar continuam valendo e o agente vê o que mudou. Totais saem de
-  `src/blocks/tabular.ts`, que também dá a leitura em tabela de cada bloco para o CSV.
+  originais) e novas linhas criadas pela pessoa ficam em `state.added_rows` (1.2.0), com navegação
+  por `Tab` / `Shift+Tab` entre células; ordenar, filtrar e somar colunas continuam valendo e o
+  agente vê o que mudou. Totais saem de `src/blocks/tabular.ts`, que também dá a leitura em tabela
+  de cada bloco para o CSV.
+- **Cronograma interativo (1.2.0)**: abrir uma tarefa no `gantt` (`src/blocks/planning.tsx`) permite
+  ajustar o progresso (`0%`–`100%`) ou concluí-la/reabri-la, guardado em `state.progress`.
 - **Exportação** (`src/blocks/exporters.ts`): PNG é o canvas desenhado por um `foreignObject` SVG
   num `<canvas>`; PDF embrulha fatias JPEG desse desenho em páginas A4, sem biblioteca. As duas
   funcionam no quadro isolado, onde imprimir não é permitido.

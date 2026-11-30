@@ -212,7 +212,7 @@
   letter-spacing: -0.06em;
 }
 .atlas-app .collection-cover[data-illustration] {
-  background-image: url("./cinema.webp");
+  background-image: var(--cover-image);
   background-size: 400% auto;
   background-position: 0% 50%;
   background-repeat: no-repeat;

@@ -50,6 +50,11 @@ it("lays tasks on a time axis, switches scale and opens a task", () => {
   expect(screen.getByText(/Depende de: Licenças e grupos/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Discutir no chat/ }));
   expect(action).toHaveBeenCalledWith(expect.stringContaining("Piloto com 10 usuários"));
+  fireEvent.click(screen.getByRole("button", { name: /Marcar concluída/ }));
+  expect(last().progress).toEqual({ piloto: 100 });
+  expect(screen.getByText("2 de 5 concluídas")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Reabrir tarefa/ }));
+  expect(last().progress).toEqual({});
 });
 
 it("shows the month, moves between months and opens an event", () => {

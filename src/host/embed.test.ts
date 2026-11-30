@@ -81,5 +81,32 @@ describe("frame protocol", () => {
     const browsed: Canvas = { ...ORIGINAL, state: { t: { query: "hotel", sort_column: 1 } } };
     expect(describeChanges(ORIGINAL, browsed)).toEqual([]);
     expect(changesMessage(changed, [])).toBe("");
+
+    // 1.2.0: block notes, added table rows and Gantt task progress.
+    const withGantt: Canvas = {
+      ...ORIGINAL,
+      blocks: [
+        ...ORIGINAL.blocks,
+        {
+          type: "gantt",
+          id: "g",
+          title: "Cronograma",
+          tasks: [{ id: "p", label: "Piloto", start: "2026-12-01", end: "2026-12-05", progress: 40 }],
+        },
+      ],
+    };
+    const evolved: Canvas = {
+      ...withGantt,
+      state: {
+        l: { note: "Revisar validade." },
+        t: { added_rows: [["Trem", "35"]] },
+        g: { progress: { p: 100 } },
+      },
+    };
+    expect(describeChanges(withGantt, evolved)).toEqual([
+      "Anotei em “Lista”: “Revisar validade.”.",
+      "Editei a tabela “Custos”: nova linha (Item: “Trem”, Valor: “35”).",
+      "Em “Cronograma”, atualizei o progresso: Piloto: 100%.",
+    ]);
   });
 });

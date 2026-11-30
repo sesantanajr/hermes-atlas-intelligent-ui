@@ -430,7 +430,7 @@ export const enBlocks: Record<string, string> = {
   "Recolher tudo": "Collapse all",
   "Sobre a estrutura “{title}”: ": "About the structure “{title}”: ",
 
-  // table.tsx (1.1.2)
+  // table.tsx (1.1.2, 1.2.0)
   "{n} de {total} linhas": "{n} of {total} rows",
   "{n} linhas": "{n} rows",
   "Restaurar original ({n})": "Restore original ({n})",
@@ -440,8 +440,33 @@ export const enBlocks: Record<string, string> = {
   Soma: "Sum",
   Média: "Average",
   "Total ({n} linhas)": "Total ({n} rows)",
-  "Clique duas vezes numa célula para editar. As edições ficam no canvas e o Atlas consegue lê-las.":
-    "Double-click a cell to edit it. Edits stay on the canvas and Atlas can read them.",
+  "Clique duas vezes numa célula para editar (Tab avança). As edições e linhas ficam no canvas e o Atlas consegue lê-las.":
+    "Double-click a cell to edit it (Tab advances). Edits and added rows stay on the canvas and Atlas can read them.",
+  "Adicionar linha à tabela": "Add row to table",
+  "Nova linha": "New row",
+  "Linha adicionada por você": "Row added by you",
+  "Remover linha adicionada": "Remove added row",
+
+  // BlockChrome.tsx, Canvas.tsx and planning.tsx (1.2.0)
+  "Adicionar nota": "Add note",
+  "Editar nota": "Edit note",
+  "Nota em {title}": "Note on {title}",
+  "Escreva uma anotação neste bloco para você e para o Atlas…":
+    "Write a note on this block for yourself and for Atlas…",
+  "Guardar nota": "Save note",
+  "Remover nota": "Remove note",
+  Cancelar: "Cancel",
+  "Clique para editar a nota": "Click to edit note",
+  "Filtrar blocos do canvas": "Filter canvas blocks",
+  "Filtrar blocos...": "Filter blocks...",
+  "Limpar filtro": "Clear filter",
+  "{n} blocos": "{n} blocks",
+  "{n} de {total} blocos": "{n} of {total} blocks",
+  "Nenhum bloco corresponde a “{query}”.": "No block matches “{query}”.",
+  "Restaurar progresso": "Restore progress",
+  "Progresso de {task}": "Progress of {task}",
+  "Marcar concluída": "Mark done",
+  "Reabrir tarefa": "Reopen task",
 
   // tabular.ts (1.1.2)
   sim: "yes",

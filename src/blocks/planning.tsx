@@ -5,9 +5,10 @@
  * block's `values`: the task or event they opened, the zoom of the Gantt, the month on screen, the
  * quadrant each card was dragged to and the branches they folded. The agent reads those back.
  */
-import React, { useMemo, useRef, useState } from "react";
+import React, { useContext, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,7 +17,9 @@ import {
   Diamond,
   GripVertical,
   MessageSquarePlus,
+  RotateCcw,
 } from "lucide-react";
+import { PreviewContext } from "./CanvasLink";
 import type { Interaction } from "../types";
 import { intlLocale, t } from "../i18n";
 import "./planning.css";
@@ -133,7 +136,17 @@ function ticks(first: number, last: number, scale: Scale) {
 }
 
 function GanttView({ block, state, change, onAction }: Props & { block: Extract<PlanningBlock, { type: "gantt" }> }) {
+  const preview = useContext(PreviewContext);
   const values = state.values ?? {};
+  const progressMap = state.progress ?? {};
+  const pctOf = (task: GanttTask) => progressMap[task.id] ?? task.progress ?? 0;
+  const setProgress = (task: GanttTask, nextPct: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(nextPct)));
+    const next = { ...progressMap };
+    if (clamped === (task.progress ?? 0)) delete next[task.id];
+    else next[task.id] = clamped;
+    change({ progress: next });
+  };
   const frame = useMemo(() => ganttFrame(block.tasks), [block.tasks]);
   const scale = (["day", "week", "month"] as Scale[]).includes(values.scale as Scale)
     ? (values.scale as Scale)
@@ -157,13 +170,18 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
   // Positions as a share of the span: the chart fills the block and, zoomed in, scrolls sideways.
   const pct = (days: number) => `${(days / frame.days) * 100}%`;
   const left = (iso: string) => pct(dayNumber(iso) - frame.first);
-  const done = block.tasks.filter((task) => (task.progress ?? 0) >= 100).length;
+  const done = block.tasks.filter((task) => pctOf(task) >= 100).length;
   return (
     <div className="plan-gantt">
       <div className="plan-toolbar">
         <span className="chip">
           {t("{n} de {total} concluídas", { n: done, total: block.tasks.length })}
         </span>
+        {Object.keys(progressMap).length > 0 && !preview && (
+          <button className="btn small ghost" onClick={() => change({ progress: {} })}>
+            <RotateCcw size={14} /> {t("Restaurar progresso")}
+          </button>
+        )}
         <div className="atlas-segmented" role="group" aria-label={t("Escala do cronograma")}>
           {(["day", "week", "month"] as Scale[]).map((option) => (
             <button
@@ -203,11 +221,11 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
                   <button
                     className={`gantt-bar${row.task.milestone ? " milestone" : ""}${
                       selected?.id === row.task.id ? " active" : ""
-                    }${(row.task.progress ?? 0) >= 100 ? " done" : ""}`}
+                    }${pctOf(row.task) >= 100 ? " done" : ""}`}
                     style={{
                       left: left(row.task.start),
                       width: row.task.milestone ? undefined : pct(dayNumber(row.task.end) - dayNumber(row.task.start) + 1),
-                      ["--progress" as string]: `${row.task.progress ?? 0}%`,
+                      ["--progress" as string]: `${pctOf(row.task)}%`,
                       animationDelay: `${Math.min(index, 12) * 35}ms`,
                     }}
                     aria-pressed={selected?.id === row.task.id}
@@ -215,7 +233,7 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
                       task: row.task.label,
                       start: formatDay(row.task.start),
                       end: formatDay(row.task.end),
-                      progress: row.task.progress ?? 0,
+                      progress: pctOf(row.task),
                     })}
                     onClick={() => set("task", row.task.id)}
                   >
@@ -239,7 +257,33 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
                   days: dayNumber(selected.end) - dayNumber(selected.start) + 1,
                 })}
           </span>
-          <span>{t("{progress}% concluído", { progress: selected.progress ?? 0 })}</span>
+          <span>{t("{progress}% concluído", { progress: pctOf(selected) })}</span>
+          {!preview && (
+            <div className="gantt-progress-row" data-export-skip>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                aria-label={t("Progresso de {task}", { task: selected.label })}
+                value={pctOf(selected)}
+                onChange={(e) => setProgress(selected, Number(e.target.value))}
+              />
+              {pctOf(selected) < 100 ? (
+                <button type="button" className="btn small ghost" onClick={() => setProgress(selected, 100)}>
+                  <Check size={14} /> {t("Marcar concluída")}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  onClick={() => setProgress(selected, selected.progress != null && selected.progress < 100 ? selected.progress : 0)}
+                >
+                  <RotateCcw size={14} /> {t("Reabrir tarefa")}
+                </button>
+              )}
+            </div>
+          )}
           {selected.owner && <span>{t("Responsável: {owner}", { owner: selected.owner })}</span>}
           {!!selected.depends_on?.length && (
             <span>

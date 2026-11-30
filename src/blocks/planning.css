@@ -50,6 +50,18 @@
   justify-self: start;
   margin-top: 4px;
 }
+.atlas-app .gantt-progress-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 2px;
+}
+.atlas-app .gantt-progress-row input[type="range"] {
+  flex: 1 1 10rem;
+  max-width: 15rem;
+  accent-color: var(--atlas-accent);
+}
 
 /* Gantt ----------------------------------------------------------------------------------- */
 .atlas-app .gantt-scroll {

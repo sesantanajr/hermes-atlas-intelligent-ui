@@ -99,10 +99,11 @@ Lê um canvas com o estado atual do usuário.
 | `blocks` | lista | Só estes blocos. |
 
 Se o usuário mexeu no canvas e ainda não salvou uma versão, a resposta traz o estado do rascunho
-e `unsaved_user_changes`. Desde a 1.1.2 o estado de cada bloco também diz como a pessoa arrumou o
-canvas: `width` (`auto`, `half` ou `full`), `collapsed`, e `cells` numa tabela
-(`{"1:2": "R$ 4.900,00"}`: linha e coluna das linhas originais); a ordem dos blocos é a da lista
-`blocks`. Um canvas grande demais para a resposta volta como esboço, com
+e `unsaved_user_changes`. O estado de cada bloco também diz como a pessoa arrumou, anotou e editou
+o canvas: `width` (`auto`, `half` ou `full`), `collapsed`, `note` (anotação pessoal no bloco,
+1.2.0), `cells` (`{"1:2": "R$ 4.900,00"}` sobre as linhas originais) e `added_rows` (novas linhas,
+1.2.0) numa tabela, e `progress` (`{"piloto": 100}`, 1.2.0) num `gantt`; a ordem dos blocos é a da
+lista `blocks`. Um canvas grande demais para a resposta volta como esboço, com
 `too_large: true`; peça blocos específicos.
 
 ```json

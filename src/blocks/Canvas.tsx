@@ -1,5 +1,5 @@
 import React, { useContext, useLayoutEffect, useRef, useState } from "react";
-import { Check, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, Search, SlidersHorizontal, StickyNote, Trash2, X } from "lucide-react";
 import { Block, Canvas as CanvasData, Interaction } from "../types";
 import { CollectionView } from "./collection";
 import { SeriesView } from "./series";
@@ -53,6 +53,114 @@ export function barGeometry(values: number[], value: number) {
   };
 }
 const number = (value: number) => formatNumber(value, 2);
+
+const foldAccents = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Searchable text of a block (title, user note, tabular rows and narrative strings). */
+export function blockSearchText(block: Block, state: Interaction = {}): string {
+  const parts: string[] = [block.title, state.note ?? ""];
+  const tabular = blockTable(block, state);
+  if (tabular) {
+    parts.push(...tabular.columns);
+    for (const row of tabular.rows) parts.push(...row);
+  }
+  const record = block as Record<string, unknown>;
+  for (const key of ["text", "value", "detail", "body", "quote", "attribution", "subtitle", "summary", "name", "category", "code", "description"]) {
+    if (typeof record[key] === "string") parts.push(record[key] as string);
+  }
+  for (const key of ["items", "sections", "columns", "slides", "steps", "entries", "fields", "questions", "cards"]) {
+    const list = record[key];
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        if (typeof entry === "string") parts.push(entry);
+        else if (entry && typeof entry === "object") {
+          for (const v of Object.values(entry as Record<string, unknown>)) {
+            if (typeof v === "string") parts.push(v);
+          }
+        }
+      }
+    }
+  }
+  return foldAccents(parts.join(" "));
+}
+
+function BlockNote({
+  title,
+  note,
+  editing,
+  editable,
+  onEdit,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  note?: string;
+  editing: boolean;
+  editable: boolean;
+  onEdit: () => void;
+  onSave: (next: string) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(note ?? "");
+  React.useEffect(() => {
+    if (editing) setDraft(note ?? "");
+  }, [editing, note]);
+
+  if (editing && editable) {
+    return (
+      <div className="block-note-editor" data-export-skip>
+        <textarea
+          rows={2}
+          autoFocus
+          maxLength={1000}
+          aria-label={t("Nota em {title}", { title })}
+          placeholder={t("Escreva uma anotação neste bloco para você e para o Atlas…")}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              e.preventDefault();
+              onSave(draft);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              onClose();
+            }
+          }}
+        />
+        <div className="block-note-actions">
+          <button type="button" className="btn small primary" onClick={() => onSave(draft)}>
+            {t("Guardar nota")}
+          </button>
+          {note && (
+            <button type="button" className="btn small ghost" onClick={() => onSave("")}>
+              <Trash2 size={14} /> {t("Remover nota")}
+            </button>
+          )}
+          <button type="button" className="btn small ghost" onClick={onClose}>
+            {t("Cancelar")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (!note) return null;
+  return (
+    <aside
+      className={`block-note${editable ? " interactive" : ""}`}
+      aria-label={t("Nota em {title}", { title })}
+      onClick={editable ? onEdit : undefined}
+      title={editable ? t("Clique para editar a nota") : undefined}
+    >
+      <StickyNote size={14} aria-hidden="true" />
+      <span>{note}</span>
+    </aside>
+  );
+}
+
 type Props = {
   block: Block;
   state: Interaction;
@@ -62,6 +170,7 @@ type Props = {
 type Frame = {
   index: number;
   chrome?: React.ReactNode;
+  noteNode?: React.ReactNode;
   sectionProps?: React.HTMLAttributes<HTMLElement> & { draggable?: boolean };
   extraClass?: string;
 };
@@ -75,7 +184,7 @@ function layoutClass(state: Interaction, editable: boolean) {
     .filter(Boolean)
     .join(" ");
 }
-function Component({ block, state, change, onAction, index, chrome, sectionProps, extraClass }: Props & Frame) {
+function Component({ block, state, change, onAction, index, chrome, noteNode, sectionProps, extraClass }: Props & Frame) {
   const set = (patch: Partial<Interaction>) =>
     change(block, { ...state, ...patch });
   const checked = state.checked || [];
@@ -92,6 +201,7 @@ function Component({ block, state, change, onAction, index, chrome, sectionProps
             <span>{block.detail}</span>
           </>
         )}
+        {noteNode}
       </section>
     );
   if (state.collapsed)
@@ -100,6 +210,7 @@ function Component({ block, state, change, onAction, index, chrome, sectionProps
         {chrome}
         <h3>{block.title}</h3>
         <p className="block-folded">{t("Bloco recolhido. Expanda para ver o conteúdo.")}</p>
+        {noteNode}
       </section>
     );
   return (
@@ -329,6 +440,7 @@ function Component({ block, state, change, onAction, index, chrome, sectionProps
           onAction={onAction}
         />
       )}
+      {noteNode}
     </section>
   );
 }
@@ -343,7 +455,8 @@ export function moveBlock<T>(blocks: T[], from: number, to: number): T[] {
 
 /**
  * The blocks of a canvas. With `onChange` the canvas is editable: every block gets its controls
- * (1.1.2) and what the person does is handed back as a new canvas (state, edits, order).
+ * (1.1.2, expanded in 1.2.0 with personal notes and live block search) and what the person does is
+ * handed back as a new canvas (state, edits, notes, order).
  */
 export function Canvas({
   canvas,
@@ -362,6 +475,8 @@ export function Canvas({
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
   const [said, setSaid] = useState("");
   const [landed, setLanded] = useState<string | null>(null);
+  const [noteBlockId, setNoteBlockId] = useState<string | null>(null);
+  const [blockFilter, setBlockFilter] = useState("");
   // Positions before a reorder, so blocks glide to their new place (FLIP) instead of jumping.
   const before = useRef<Map<string, DOMRect> | null>(null);
   const order = canvas.blocks.map((b) => b.id).join("|");
@@ -405,18 +520,77 @@ export function Canvas({
     setLanded(moved.id);
     setTimeout(() => setLanded((current) => (current === moved.id ? null : current)), 800);
   };
-  const setState = (block: Block, patch: Partial<Interaction>) =>
+  const setState = (block: Block, patch: Partial<Interaction>) => {
+    const merged: Record<string, unknown> = { ...(canvas.state?.[block.id] || {}), ...patch };
+    for (const [k, v] of Object.entries(merged)) if (v === undefined) delete merged[k];
     onChange?.({
       ...canvas,
-      state: { ...canvas.state, [block.id]: { ...(canvas.state?.[block.id] || {}), ...patch } },
+      state: { ...canvas.state, [block.id]: merged as Interaction },
     });
+  };
+  const needle = foldAccents(blockFilter.trim());
+  const visibleEntries = canvas.blocks
+    .map((block, index) => ({ block, index }))
+    .filter(({ block }) => !needle || blockSearchText(block, canvas.state?.[block.id] || {}).includes(needle));
+  const allCollapsed = canvas.blocks.length > 0 && canvas.blocks.every((b) => canvas.state?.[b.id]?.collapsed);
+  const toggleAllCollapsed = () => {
+    if (!onChange) return;
+    const nextCollapsed = !allCollapsed;
+    const nextState: { [key: string]: Interaction } = { ...(canvas.state || {}) };
+    for (const block of canvas.blocks) {
+      nextState[block.id] = { ...(nextState[block.id] || {}), collapsed: nextCollapsed };
+    }
+    onChange({ ...canvas, state: nextState });
+  };
   return (
     <>
+      {editable && canvas.blocks.length >= 4 && (
+        <div className="canvas-toolbar" data-export-skip>
+          <label className="canvas-filter">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={t("Filtrar blocos do canvas")}
+              placeholder={t("Filtrar blocos...")}
+              value={blockFilter}
+              onChange={(e) => setBlockFilter(e.target.value)}
+            />
+            {blockFilter && (
+              <button
+                type="button"
+                className="filter-clear"
+                aria-label={t("Limpar filtro")}
+                onClick={() => setBlockFilter("")}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </label>
+          <span className="chip" aria-live="polite">
+            {needle
+              ? t("{n} de {total} blocos", { n: visibleEntries.length, total: canvas.blocks.length })
+              : t("{n} blocos", { n: canvas.blocks.length })}
+          </span>
+          <button type="button" className="btn small ghost" onClick={toggleAllCollapsed}>
+            {allCollapsed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />}
+            {allCollapsed ? t("Expandir tudo") : t("Recolher tudo")}
+          </button>
+        </div>
+      )}
+      {needle && visibleEntries.length === 0 && (
+        <div className="canvas-empty-filter" data-export-skip>
+          <p>{t("Nenhum bloco corresponde a “{query}”.", { query: blockFilter.trim() })}</p>
+          <button type="button" className="btn small ghost" onClick={() => setBlockFilter("")}>
+            {t("Limpar filtro")}
+          </button>
+        </div>
+      )}
       <div className="canvas-grid" ref={grid}>
-        {canvas.blocks.map((block, index) => {
+        {visibleEntries.map(({ block, index }) => {
           const state = canvas.state?.[block.id] || {};
           const half = state.width === "half" || (state.width !== "full" && block.type === "metric");
           const table = editable ? blockTable(block, state) : null;
+          const hasNote = !!state.note?.trim();
           const chrome = editable ? (
             <BlockTools
               title={block.title}
@@ -424,9 +598,11 @@ export function Canvas({
               count={canvas.blocks.length}
               half={half}
               collapsed={!!state.collapsed}
+              hasNote={hasNote}
               onMove={(delta) => reorder(index, index + delta)}
               onWidth={() => setState(block, { width: half ? "full" : "half" })}
               onCollapse={() => setState(block, { collapsed: !state.collapsed })}
+              onNote={() => setNoteBlockId(noteBlockId === block.id ? null : block.id)}
               onCsv={
                 table && table.rows.length
                   ? () =>
@@ -445,6 +621,21 @@ export function Canvas({
               onDragHandle={(active) => setGrabbed(active ? block.id : null)}
             />
           ) : undefined;
+          const noteNode = (
+            <BlockNote
+              title={block.title}
+              note={state.note}
+              editing={noteBlockId === block.id}
+              editable={editable}
+              onEdit={() => setNoteBlockId(block.id)}
+              onSave={(val) => {
+                const trimmed = val.trim().slice(0, 1000);
+                setState(block, { note: trimmed ? trimmed : undefined });
+                setNoteBlockId(null);
+              }}
+              onClose={() => setNoteBlockId(null)}
+            />
+          );
           const sectionProps = editable
             ? {
                 draggable: grabbed === block.id,
@@ -496,6 +687,7 @@ export function Canvas({
               state={state}
               index={index}
               chrome={chrome}
+              noteNode={noteNode}
               sectionProps={sectionProps}
               extraClass={extraClass}
               onAction={onAction}

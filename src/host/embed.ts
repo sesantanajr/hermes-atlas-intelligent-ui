@@ -117,6 +117,13 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
           ? t("Deixei o bloco {block} em meia largura.", { block: name })
           : t("Deixei o bloco {block} em largura total.", { block: name }),
       );
+    if ((now.note ?? "") !== (was.note ?? "")) {
+      lines.push(
+        now.note
+          ? t("Anotei em {block}: “{note}”.", { block: name, note: now.note })
+          : t("Removi a nota de {block}.", { block: name }),
+      );
+    }
     if (block.type === "checklist" && JSON.stringify(now.checked ?? []) !== JSON.stringify(was.checked ?? [])) {
       const done = (now.checked ?? []).map((i) => block.items[i]).filter(Boolean);
       lines.push(
@@ -126,7 +133,11 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       );
       continue;
     }
-    if (block.type === "table" && JSON.stringify(now.cells ?? {}) !== JSON.stringify(was.cells ?? {})) {
+    if (
+      block.type === "table" &&
+      (JSON.stringify(now.cells ?? {}) !== JSON.stringify(was.cells ?? {}) ||
+        JSON.stringify(now.added_rows ?? []) !== JSON.stringify(was.added_rows ?? []))
+    ) {
       const edits = Object.entries(now.cells ?? {}).map(([key, value]) => {
         const [row, column] = key.split(":").map(Number);
         return t("linha {row}, {column}: “{value}”", {
@@ -135,10 +146,26 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
           value,
         });
       });
+      const added = (now.added_rows ?? []).map((row) =>
+        t("nova linha ({values})", { values: row.map((v, i) => `${block.columns[i] ?? i + 1}: “${v}”`).join(", ") }),
+      );
+      const allEdits = [...edits, ...added];
       lines.push(
-        edits.length
-          ? t("Editei a tabela {block}: {edits}.", { block: name, edits: edits.join("; ") })
+        allEdits.length
+          ? t("Editei a tabela {block}: {edits}.", { block: name, edits: allEdits.join("; ") })
           : t("Restaurei a tabela {block} ao original.", { block: name }),
+      );
+      continue;
+    }
+    if (block.type === "gantt" && JSON.stringify(now.progress ?? {}) !== JSON.stringify(was.progress ?? {})) {
+      const updates = Object.entries(now.progress ?? {}).map(([id, pct]) => {
+        const task = block.tasks.find((item) => item.id === id)?.label ?? id;
+        return `${task}: ${pct}%`;
+      });
+      lines.push(
+        updates.length
+          ? t("Em {block}, atualizei o progresso: {updates}.", { block: name, updates: updates.join("; ") })
+          : t("Em {block}, restaurei o progresso original.", { block: name }),
       );
       continue;
     }
@@ -177,7 +204,7 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         continue;
       }
     }
-    const rest = (state: Interaction) => ({ ...meaningful(block, state), width: undefined, collapsed: undefined });
+    const rest = (state: Interaction) => ({ ...meaningful(block, state), width: undefined, collapsed: undefined, note: undefined });
     if (JSON.stringify(rest(now)) !== JSON.stringify(rest(was))) lines.push(t("Mexi no bloco {block}.", { block: name }));
   }
   return lines;

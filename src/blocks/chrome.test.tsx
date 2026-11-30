@@ -108,3 +108,54 @@ it("draws no controls on a read-only canvas", () => {
   render(<Canvas canvas={CANVAS} />);
   expect(screen.queryByRole("toolbar")).toBeNull();
 });
+
+it("attaches, edits and removes a personal note on any block", () => {
+  const { last } = mount();
+  const tools = screen.getByRole("toolbar", { name: "Ações do bloco Custo" });
+  fireEvent.click(within(tools).getByRole("button", { name: "Adicionar nota" }));
+  const box = screen.getByRole("textbox", { name: "Nota em Custo" });
+  fireEvent.change(box, { target: { value: "Teto aprovado pela diretoria." } });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar nota" }));
+  expect(last().state?.m?.note).toBe("Teto aprovado pela diretoria.");
+  expect(screen.getByText("Teto aprovado pela diretoria.")).toBeTruthy();
+  fireEvent.click(screen.getByText("Teto aprovado pela diretoria."));
+  fireEvent.click(screen.getByRole("button", { name: /Remover nota/ }));
+  expect(last().state?.m?.note).toBeUndefined();
+});
+
+it("adds rows to a table, navigates cells with Tab and includes added rows in totals", () => {
+  const { last } = mount();
+  fireEvent.click(screen.getByRole("button", { name: /Nova linha/ }));
+  const firstCell = screen.getByRole("textbox", { name: "Editar Item" });
+  fireEvent.change(firstCell, { target: { value: "C" } });
+  fireEvent.keyDown(firstCell, { key: "Tab" });
+  const secondCell = screen.getByRole("textbox", { name: "Editar Valor" });
+  fireEvent.change(secondCell, { target: { value: "4,50" } });
+  fireEvent.keyDown(secondCell, { key: "Enter" });
+  expect(last().state?.t?.added_rows).toEqual([["C", "4,50"]]);
+  expect(screen.getByText("Soma").parentElement?.textContent).toContain("20");
+  fireEvent.click(screen.getByRole("button", { name: "Remover linha adicionada" }));
+  expect(last().state?.t?.added_rows).toEqual([]);
+});
+
+it("filters blocks live across a larger canvas and collapses or expands all at once", () => {
+  const fourBlocks: CanvasData = {
+    ...CANVAS,
+    blocks: [...CANVAS.blocks, { type: "text", id: "n", title: "Migração", text: "Detalhes do piloto." }],
+  };
+  function BigHost() {
+    const [canvas, setCanvas] = useState(fourBlocks);
+    return <Canvas canvas={canvas} onChange={setCanvas} />;
+  }
+  render(<BigHost />);
+  const filter = screen.getByRole("searchbox", { name: "Filtrar blocos do canvas" });
+  fireEvent.change(filter, { target: { value: "migracao" } });
+  expect(titles()).toEqual(["n"]);
+  expect(screen.getByText("1 de 4 blocos")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Limpar filtro" }));
+  expect(titles()).toHaveLength(4);
+  fireEvent.click(screen.getByRole("button", { name: /Recolher tudo/ }));
+  expect(screen.getAllByText("Bloco recolhido. Expanda para ver o conteúdo.")).toHaveLength(3);
+  fireEvent.click(screen.getByRole("button", { name: /Expandir tudo/ }));
+  expect(screen.queryByText("Bloco recolhido. Expanda para ver o conteúdo.")).toBeNull();
+});

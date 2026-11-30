@@ -3,7 +3,7 @@
 # Atlas Intelligent UI
 
 [![Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.1.3-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.2.0-0b7a5c)
 ![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21-1f2937)
 ![MIT licence](https://img.shields.io/badge/licence-MIT-informational)
 
@@ -11,39 +11,43 @@
 
 **Interactive canvases for [Hermes Agent](https://github.com/NousResearch/hermes-agent).** Ask for
 a dashboard, a schedule, a comparison or a budget, and the agent answers with a canvas you tick,
-edit, rearrange, filter and export: inside the conversation in Hermes Desktop, in the Webapp, in a
-dashboard tab, in any chat app that frames the canvas page (such as the Atlas portal) or as an HTML
-page. On your next message, the agent already knows what you changed.
+annotate, edit, rearrange, filter and export: inside the conversation in Hermes Desktop, in the
+Webapp, in a dashboard tab, in any chat app that frames the canvas page (such as the Atlas portal)
+or as an HTML page. On your next message, the agent already knows what you changed.
 
-![A "Microsoft 365 migration" dashboard inside a Hermes Desktop reply, with headline numbers and a schedule](docs/screenshots/desktop-conversation-en.png)
+![A "Microsoft 365 migration" dashboard inside a Hermes Desktop reply, with quick block search, headline numbers and a schedule](docs/screenshots/desktop-conversation-en.png)
 
-**Version 1.1.2**: a live canvas in any conversation that frames it, editable tables, draggable
-blocks, PNG, PDF, CSV and HTML export, four planning blocks (Gantt chart, calendar, priority matrix
-and tree), the Atlas light and dark theme, and Hermes Desktop and the Webapp showing canvases again
-on every profile of Hermes 0.23. [What changed](CHANGELOG.md) (in Portuguese)
+**Version 1.2.0**: personal notes on any block, live search across canvas blocks, spreadsheet-style
+new rows and `Tab` navigation in tables, interactive task progress right on Gantt schedules, and
+the Hermes Desktop extension trimmed to 465 KB (below the 512 KB cap of older Desktop shells), on
+top of `WAL`-mode SQLite. [What changed](CHANGELOG.md) (in Portuguese)
 
 ## Highlights
 
 - **77 block types** in nine categories: charts, editable tables, forms, checklists, maps, routes,
   kanban, Gantt charts, calendars, priority matrices, org charts, calculators, quizzes, flashcards,
   budgets and more. All of it is validated declarative JSON: the model writes no HTML or JavaScript.
-- **A canvas you can arrange.** Drag blocks to reorder them, set them to half or full width, fold
-  what you do not need, edit table cells with a double-click and watch the totals update. All of
-  it from the keyboard too.
+- **A canvas you can arrange and annotate.** Filter blocks live, fold or unfold everything at once,
+  drag blocks to reorder them, set them to half or full width, attach personal notes to any card,
+  adjust task progress on Gantt charts, append rows and edit table cells with a double-click or
+  `Tab` and watch totals update. All of it from the keyboard too.
 - **A round trip with the agent.** What you do becomes canvas state: the agent reads it with
-  `atlas_get`, and Hermes tells it, once, when you change a canvas it made. In chat apps that frame
-  the canvas, **Send changes to the chat** writes a summary in your message box (never sent by itself).
+  `atlas_get` (ticks, edited cells, added rows, notes, task progress and layout), and Hermes tells
+  it, once, when you change a canvas it made. In chat apps that frame the canvas, **Send changes to
+  the chat** writes a summary in your message box (never sent by itself).
 - **Exports anywhere:** PNG, PDF in A4 pages, CSV (for Excel, accents included), the interactive
-  page with your changes, JSON and Markdown. No network and no external libraries, even inside a
-  sandboxed frame.
-- **Native on every surface:** a live canvas in Desktop and Webapp conversations, a dashboard tab, a
-  live frame in chat apps, a text summary in terminals and messaging apps, and the interactive page
-  as an attachment when you ask for it.
+  page with your changes (~570 KB), JSON and Markdown. No network and no external libraries, even
+  inside a sandboxed frame.
+- **Native on every surface:** a live canvas in Desktop and Webapp conversations (`desktop/plugin.js`
+  at 465 KB, compatible with shells without `readPluginSource` too), a dashboard tab, a live frame
+  in chat apps, a text summary in terminals and messaging apps, and the interactive page as an
+  attachment when you ask for it.
 - **Good-looking and accessible:** the Atlas light and dark theme (or Hermes's own theme inside
   Hermes), smooth motion that honours "reduce motion", visible focus, screen reader announcements
   and a layout that adapts to narrow screens.
-- **Light and safe:** no Python or Node dependency to install; canvas actions only prepare
-  messages you review; the exported page makes no network requests. [Details](docs/SECURITY.md)
+- **Light and safe:** no Python or Node dependency to install; native GFM renderer with raw HTML
+  stripped; canvas actions only prepare messages you review; the exported page makes no network
+  requests. [Details](docs/SECURITY.md)
 - **Portuguese and English**, following Hermes's language.
 
 ## Install
@@ -109,10 +113,12 @@ and how to update them. How the canvas is shown depends on where you chat:
 
 | | |
 | --- | --- |
-| ![A table with an edited cell, totals and the block menu open](docs/screenshots/canvas-table.png) | ![A risk matrix whose cards drag between quadrants](docs/screenshots/canvas-matrix.png) |
-| **Editable table**: double-click a cell, per-column totals, restore the original and CSV. Every block has a drag handle, width, fold and a menu with moves, CSV and “ask Atlas”. | **Priority matrix**: drag cards between quadrants (or use the arrow keys). The agent reads where each card ended up. |
+| ![A Gantt schedule with an interactive task progress slider and a personal note attached to the block](docs/screenshots/canvas-gantt-note.png) | ![Live block search filtering a multi-block canvas alongside a table with an added row](docs/screenshots/canvas-filter.png) |
+| **Interactive Gantt & block notes**: open any task to adjust its progress (`0%`–`100%`) or mark it done, and attach personal notes to any block on the canvas. | **Quick canvas search**: on canvases with four or more blocks, filter live across titles, notes and data or fold/unfold everything at once. |
+| ![A table with an edited cell, an added row, totals and the block menu open](docs/screenshots/canvas-table.png) | ![A risk matrix whose cards drag between quadrants](docs/screenshots/canvas-matrix.png) |
+| **Editable table**: double-click a cell (`Tab` advances), **+ New row**, per-column totals, restore the original and CSV. Every block has a drag handle, note, width, fold and menu. | **Priority matrix**: drag cards between quadrants (or use the arrow keys). The agent reads where each card ended up. |
 | ![A month calendar with events and one event open](docs/screenshots/canvas-calendar.png) | ![Canvas changes summarised in the chat's message box](docs/screenshots/chat-frame-changes.png) |
-| **Calendar**: browse the months and open an event; on narrow screens it becomes an agenda. | **Send changes**: in a chat app, a summary of what you did goes to the message box for you to review and send. |
+| **Calendar**: browse the months and open an event; on narrow screens it becomes an agenda. | **Send changes**: in a chat app, a summary of notes, progress, rows and ticks goes to the message box for you to review and send. |
 
 ### Commands
 
@@ -131,6 +137,8 @@ loopback only; it reads the Hermes API server key from the profile's `.env`, so 
 service (see [Development](docs/DEVELOPMENT.md#app-independente-como-serviço)).
 
 ![The Atlas tab in the Hermes web dashboard, in the dashboard's light theme, with a canvas open](docs/screenshots/dashboard-en.png)
+
+![The Atlas page in Hermes Desktop, in the dark theme: discover, library, block catalogue and the canvas open beside it](docs/screenshots/desktop-atlas-page.png)
 
 ## Configure
 
@@ -159,7 +167,7 @@ the tools and the canvas in conversations work without it.
 | `atlas_components` | Lists the 77 block types or returns the schema and an example of each requested type. |
 | `atlas_render` | Creates a canvas, validates and saves it; tells the model how to show it on that surface. |
 | `atlas_update` | Changes parts of a canvas (add, replace, remove, move blocks, title, sources, state). |
-| `atlas_get` | Reads a canvas with the user's current state (ticks, answers, edited cells, order and layout): whole, as an outline or as text. |
+| `atlas_get` | Reads a canvas with the user's current state (ticks, answers, edited cells, added rows, notes, task progress, order and layout): whole, as an outline or as text. |
 | `atlas_list` | Searches the library by title. |
 | `atlas_export` | Writes the canvas as interactive HTML, Markdown or JSON and returns the `MEDIA:` line to attach it. |
 | `atlas_resources` | Measures disk, memory, swap and load of the machine running Hermes, read-only. |

@@ -30,10 +30,10 @@
   color: var(--atlas-faint);
 }
 .atlas-app .atlas-block.editable > h3 {
-  padding-right: 128px;
+  padding-right: 136px;
 }
 .atlas-app .atlas-block.metric.editable > p:first-of-type {
-  padding-right: 128px;
+  padding-right: 12px;
 }
 
 /* Block tools: quiet until the block is hovered or focused; always on for touch screens. */
@@ -44,7 +44,7 @@
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   padding: 2px;
   border: 1px solid transparent;
   border-radius: 9px;
@@ -70,10 +70,13 @@
 .atlas-app .block-tool {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 7px;
   color: var(--atlas-muted);
+}
+.atlas-app .block-tool.active {
+  color: var(--atlas-accent);
 }
 .atlas-app .block-tool:hover {
   background: var(--atlas-surface-2);
@@ -223,4 +226,135 @@
   color: var(--atlas-surface);
   font-size: 13px;
   box-shadow: var(--atlas-shadow);
+}
+
+/* 1.2.0: canvas quick bar (live block filter + collapse/expand all), personal block notes and added table rows. */
+.atlas-app .canvas-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.atlas-app .canvas-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 14rem;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 9px;
+  background: var(--atlas-surface);
+  color: var(--atlas-muted);
+}
+.atlas-app .canvas-filter:focus-within {
+  border-color: var(--atlas-accent);
+  box-shadow: 0 0 0 2px var(--atlas-accent-soft);
+}
+.atlas-app .canvas-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: var(--atlas-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.atlas-app .canvas-filter input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+.atlas-app .canvas-filter .filter-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--atlas-muted);
+}
+.atlas-app .canvas-filter .filter-clear:hover {
+  background: var(--atlas-surface-2);
+  color: var(--atlas-text);
+}
+.atlas-app .canvas-empty-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-surface-2);
+  color: var(--atlas-muted);
+  font-size: 13px;
+}
+.atlas-app .block-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--atlas-line);
+  border-left: 3px solid var(--atlas-accent);
+  border-radius: var(--atlas-radius-sm);
+  background: var(--atlas-accent-soft);
+  color: var(--atlas-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.atlas-app .block-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--atlas-accent);
+}
+.atlas-app .block-note.interactive {
+  cursor: pointer;
+}
+.atlas-app .block-note-editor {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius-sm);
+  background: var(--atlas-surface-2);
+}
+.atlas-app .block-note-editor textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 7px 9px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 7px;
+  background: var(--atlas-surface);
+  color: var(--atlas-text);
+  font: inherit;
+  font-size: 13px;
+}
+.atlas-app .block-note-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.atlas-app .table-scroll td .row-remove {
+  display: inline-grid;
+  place-items: center;
+  float: right;
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  border-radius: 5px;
+  color: var(--atlas-muted);
+}
+.atlas-app .table-scroll td .row-remove:hover {
+  background: var(--atlas-surface-3);
+  color: var(--atlas-danger);
 }
