@@ -16,4 +16,4 @@ depois / then `hermes atlas migrate`: seus canvases vêm junto / your canvases c
 Experimente / Try: “Monte um painel do projeto com cronograma, custos e riscos.”
 
 Opções / Settings: `hermes plugins config atlas-intelligent-ui` ·
-Documentação / Docs: https://github.com/sesantanajr/hermes-atlas-intelligent-ui
+Documentação / Docs: https://github.com/sesantanajr/hermes-atlas-intelligent-ui · Wiki: https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki
