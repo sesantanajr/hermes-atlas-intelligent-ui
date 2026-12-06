@@ -55,10 +55,35 @@ function tokenStyle(element: Element): string {
   const fallback = [
     "--atlas-bg",
     "--atlas-surface",
+    "--atlas-surface-2",
+    "--atlas-surface-3",
     "--atlas-text",
     "--atlas-muted",
+    "--atlas-faint",
     "--atlas-line",
+    "--atlas-line-strong",
     "--atlas-accent",
+    "--atlas-on-accent",
+    "--atlas-accent-soft",
+    "--atlas-accent-text",
+    "--atlas-positive",
+    "--atlas-positive-soft",
+    "--atlas-warning",
+    "--atlas-warning-soft",
+    "--atlas-danger",
+    "--atlas-danger-soft",
+    "--atlas-info",
+    "--atlas-info-soft",
+    "--atlas-series-0",
+    "--atlas-series-1",
+    "--atlas-series-2",
+    "--atlas-series-3",
+    "--atlas-series-4",
+    "--atlas-series-5",
+    "--atlas-radius",
+    "--atlas-radius-sm",
+    "--atlas-font",
+    "--atlas-mono",
   ];
   return [...new Set([...names, ...fallback])]
     .map((name) => `${name}:${computed.getPropertyValue(name)}`)
@@ -131,10 +156,21 @@ function inlineOrReplaceExternalMedia(liveRoot: HTMLElement, cloneRoot: HTMLElem
  */
 export async function renderElement(element: HTMLElement, options: { scale?: number; background?: string } = {}) {
   const rect = element.getBoundingClientRect();
+  let extraScroll = 0;
+  element.querySelectorAll<HTMLElement>(".table-scroll").forEach((box) => {
+    extraScroll += Math.max(0, box.scrollHeight - box.clientHeight);
+  });
   const width = Math.ceil(Math.max(rect.width, element.scrollWidth));
-  const height = Math.ceil(Math.max(rect.height, element.scrollHeight));
+  const height = Math.ceil(Math.max(rect.height, element.scrollHeight) + extraScroll);
   const scale = Math.max(0.5, Math.min(options.scale ?? 2, 14000 / Math.max(1, height), 8000 / Math.max(1, width)));
   const clone = element.cloneNode(true) as HTMLElement;
+  clone.style.setProperty("max-height", "none", "important");
+  clone.style.setProperty("height", "auto", "important");
+  clone.style.setProperty("overflow", "visible", "important");
+  clone.querySelectorAll<HTMLElement>(".table-scroll").forEach((box) => {
+    box.style.setProperty("max-height", "none", "important");
+    box.style.setProperty("overflow", "visible", "important");
+  });
   const live = element.querySelectorAll("input, textarea, select");
   clone.querySelectorAll("input, textarea, select").forEach((node, index) => {
     const source = live[index] as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | undefined;
@@ -211,6 +247,39 @@ function bytesOfDataUrl(url: string): Uint8Array {
  * A PDF made of JPEG pages. A4 portrait, 28 pt margins; the image is scaled to the page width and
  * cut into page-high slices. Each slice is its own JPEG (DCTDecode), so no PDF library is needed.
  */
+function findCleanBreak(source: HTMLCanvasElement, top: number, maxH: number): number {
+  if (top + maxH >= source.height || maxH < 120) return Math.min(maxH, source.height - top);
+  try {
+    const ctx = source.getContext("2d");
+    if (!ctx) return maxH;
+    const band = Math.min(Math.floor(maxH * 0.16), 180);
+    const startY = top + maxH - band;
+    const stepX = Math.max(1, Math.floor(source.width / 160));
+    const data = ctx.getImageData(0, startY, source.width, band).data;
+    let bestRow = band - 1;
+    let bestScore = Infinity;
+    for (let r = band - 1; r >= 0; r--) {
+      let changes = 0;
+      const base = r * source.width * 4;
+      const r0 = data[base],
+        g0 = data[base + 1],
+        b0 = data[base + 2];
+      for (let x = stepX; x < source.width; x += stepX) {
+        const idx = base + x * 4;
+        changes += Math.abs(data[idx] - r0) + Math.abs(data[idx + 1] - g0) + Math.abs(data[idx + 2] - b0);
+      }
+      if (changes === 0) return maxH - band + r;
+      if (changes < bestScore) {
+        bestScore = changes;
+        bestRow = r;
+      }
+    }
+    return maxH - band + bestRow;
+  } catch {
+    return maxH;
+  }
+}
+
 export function pdfFromCanvas(canvas: HTMLCanvasElement, title = "Atlas"): Blob {
   const pageW = 595.28,
     pageH = 841.89,
@@ -219,8 +288,8 @@ export function pdfFromCanvas(canvas: HTMLCanvasElement, title = "Atlas"): Blob 
   const pxPerPt = canvas.width / drawW;
   const sliceH = Math.max(1, Math.floor((pageH - margin * 2) * pxPerPt));
   const slices: { data: Uint8Array; w: number; h: number }[] = [];
-  for (let top = 0; top < canvas.height; top += sliceH) {
-    const h = Math.min(sliceH, canvas.height - top);
+  for (let top = 0; top < canvas.height; ) {
+    const h = Math.max(1, findCleanBreak(canvas, top, Math.min(sliceH, canvas.height - top)));
     const piece = document.createElement("canvas");
     piece.width = canvas.width;
     piece.height = h;
@@ -229,6 +298,7 @@ export function pdfFromCanvas(canvas: HTMLCanvasElement, title = "Atlas"): Blob 
     ctx.fillRect(0, 0, piece.width, h);
     ctx.drawImage(canvas, 0, top, canvas.width, h, 0, 0, canvas.width, h);
     slices.push({ data: bytesOfDataUrl(piece.toDataURL("image/jpeg", 0.9)), w: piece.width, h });
+    top += h;
   }
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];

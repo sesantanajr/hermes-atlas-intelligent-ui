@@ -10,6 +10,7 @@ Hook callbacks receive keyword arguments and must accept ``**kwargs``: Hermes ad
 import logging
 
 from ..runtime import database_path
+from . import surfaces
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,8 @@ def make_pre_llm_call(settings):
         try:
             if not settings.context_hints:
                 return None
-            sessions = [value for value in (session_id, kwargs.get("conversation_id"), kwargs.get("parent_session_id"))
+            session_key = surfaces.current_session_key(kwargs)
+            sessions = [value for value in (session_id, kwargs.get("conversation_id"), kwargs.get("parent_session_id"), session_key)
                         if isinstance(value, str) and value]
             if not sessions:
                 return None

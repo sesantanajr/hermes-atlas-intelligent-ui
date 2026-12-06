@@ -116,19 +116,40 @@ async def events(remote_id, after=-1):
         headers['Last-Event-ID'] = str(after)
     async with client().stream('GET', url + '/runs/' + remote_id + '/events', headers=headers) as response:
         response.raise_for_status()
-        data, event, size = [], '', 0
+        data, event, sse_id, size = [], '', None, 0
+
+        def _decode_frame(lines, ev, frame_id):
+            try:
+                value = json.loads('\n'.join(lines))
+            except ValueError:
+                return None
+            if not isinstance(value, dict):
+                return None
+            if ev and not value.get('type'):
+                value['type'] = ev
+            if frame_id is not None and not isinstance(value.get('seq'), int):
+                value['seq'] = frame_id
+            return value
+
         async for line in response.aiter_lines():
             size += len(line)
             if size > 2_000_000:
                 raise ValueError('Event too large')
             if not line:
                 if data:
-                    value = json.loads('\n'.join(data))
-                    if isinstance(value, dict):
-                        value.setdefault('type', event)
-                        yield value
-                data, event, size = [], '', 0
+                    parsed = _decode_frame(data, event, sse_id)
+                    if parsed is not None:
+                        yield parsed
+                data, event, sse_id, size = [], '', None, 0
             elif line.startswith('data:'):
                 data.append(line[5:].lstrip())
             elif line.startswith('event:'):
                 event = line[6:].strip()
+            elif line.startswith('id:'):
+                raw_id = line[3:].strip()
+                if raw_id.lstrip('-').isdigit():
+                    sse_id = int(raw_id)
+        if data:
+            parsed = _decode_frame(data, event, sse_id)
+            if parsed is not None:
+                yield parsed

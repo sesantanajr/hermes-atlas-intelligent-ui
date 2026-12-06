@@ -197,11 +197,16 @@ function desktopHost(ctx: Context, sessionId: string | null): Host {
 }
 
 function DesktopAtlas({ ctx }: { ctx: Context }) {
-  const profile = useAtom(sdk.host?.state?.profile, "");
+  const hostState = sdk.host?.state as
+    | (NonNullable<typeof sdk.host>["state"] & { focusedSessionProfile?: sdk.Atom<string | null> })
+    | undefined;
+  const profile = useAtom(hostState?.profile, "");
+  const sessionProfile = useAtom(hostState?.focusedSessionProfile, null);
+  const activeProfile = sessionProfile || profile;
   // Which backend: the registry source of the active route (newer hosts). `state.gateway` is the
   // WebSocket's state ('connecting', 'open', …): a reconnect is still the same library.
-  const connection = useAtom(sdk.host?.state?.connectionId, null);
-  const sessionId = useAtom(sdk.host?.state?.focusedSessionId, null);
+  const connection = useAtom(hostState?.connectionId, null);
+  const sessionId = useAtom(hostState?.focusedSessionId, null);
   useActivation();
   // Hosts without the activation hook: rebuild as soon as a request notices the replacement.
   const [, rebuild] = useReducer((n: number) => n + 1, 0);
@@ -209,11 +214,11 @@ function DesktopAtlas({ ctx }: { ctx: Context }) {
   const transport = useMemo(
     () => restTransport(ctx, startedAt, rebuild),
     // A new profile, source or route activation is a different library: rebuild the transport.
-    [ctx, startedAt, profile, connection],
+    [ctx, startedAt, activeProfile, connection],
   );
   const host = useMemo(() => desktopHost(ctx, sessionId), [ctx, sessionId]);
   return (
-    <App key={`${connection ?? ""}|${profile}|${startedAt}`} transport={transport} host={host} />
+    <App key={`${connection ?? ""}|${activeProfile}|${startedAt}`} transport={transport} host={host} />
   );
 }
 

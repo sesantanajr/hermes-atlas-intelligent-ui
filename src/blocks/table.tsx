@@ -7,12 +7,12 @@
  * original row and column) and appended rows live in `added_rows`, so sorting and filtering keep
  * working, the person can restore the original, and the agent sees every change.
  */
-import React, { useContext, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 import { Download, Plus, RotateCcw, Search, X } from "lucide-react";
 import type { Block, Interaction } from "../types";
 import { formatNumber, getLocale, intlLocale, t } from "../i18n";
 import { PreviewContext } from "./CanvasLink";
-import { columnTotals, parseNumber, tableRows, type TableRowEntry, toCsv } from "./tabular";
+import { columnTotals, parseNumber, parseSortableDate, tableRows, type TableRowEntry, toCsv } from "./tabular";
 import { downloadTextFile, safeName } from "./exporters";
 
 type TableBlock = Extract<Block, { type: "table" }>;
@@ -34,6 +34,7 @@ export function TableView({
 }) {
   const preview = useContext(PreviewContext);
   const [editing, setEditing] = useState<{ row: number; column: number; value: string } | null>(null);
+  const skipBlur = useRef(false);
   const query = state.query || "";
   const needle = foldAccents(query);
   const cells = state.cells ?? {};
@@ -42,11 +43,15 @@ export function TableView({
   const all = tableRows(block, state);
   const visible = all
     .filter((row) => !needle || row.cells.some((c) => foldAccents(c).includes(needle)))
-    .sort((a, b) =>
-      state.sort_column != null && state.sort_column < block.columns.length
-        ? (state.sort_reverse ? -1 : 1) * compare(a.cells[state.sort_column], b.cells[state.sort_column], locale)
-        : 0,
-    );
+    .sort((a, b) => {
+      if (state.sort_column == null || state.sort_column >= block.columns.length) return 0;
+      const ca = String(a.cells[state.sort_column] ?? "").trim();
+      const cb = String(b.cells[state.sort_column] ?? "").trim();
+      if (!ca && !cb) return 0;
+      if (!ca) return 1;
+      if (!cb) return -1;
+      return (state.sort_reverse ? -1 : 1) * compare(ca, cb, locale);
+    });
   const totals = columnTotals(visible.map((row) => row.cells), block.columns.length, locale);
   const numeric = totals.map((total) => total !== null);
   const anyTotal = numeric.some(Boolean) && visible.length > 1;
@@ -128,8 +133,9 @@ export function TableView({
           <input
             aria-label={t("Filtrar {title}", { title: block.title })}
             placeholder={t("Filtrar linhas...")}
+            maxLength={300}
             value={query}
-            onChange={(e) => set({ query: e.target.value })}
+            onChange={(e) => set({ query: e.target.value.slice(0, 300) })}
           />
         </label>
         <span className="chip" aria-live="polite">
@@ -220,16 +226,29 @@ export function TableView({
                           aria-label={t("Editar {column}", { column: block.columns[column] })}
                           value={editing.value}
                           onChange={(e) => setEditing({ ...editing, value: e.target.value })}
-                          onBlur={() => commit()}
+                          onBlur={() => {
+                            if (skipBlur.current) {
+                              skipBlur.current = false;
+                              return;
+                            }
+                            commit();
+                          }}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
                               event.preventDefault();
+                              skipBlur.current = true;
                               commit();
                             } else if (event.key === "Tab") {
                               event.preventDefault();
+                              skipBlur.current = true;
                               commit(event.shiftKey ? -1 : 1);
+                            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                              event.preventDefault();
+                              skipBlur.current = true;
+                              commit(event.key === "ArrowDown" ? block.columns.length : -block.columns.length);
                             } else if (event.key === "Escape") {
                               event.preventDefault();
+                              skipBlur.current = true;
                               setEditing(null);
                             }
                           }}
@@ -293,10 +312,13 @@ export function TableView({
   );
 }
 
-/** Numbers by value, anything else alphabetically with digits read as numbers. */
+/** Numbers by value, dates chronologically, anything else alphabetically with digits read as numbers. */
 function compare(a: string, b: string, locale: string) {
   const x = parseNumber(a, locale),
     y = parseNumber(b, locale);
   if (x !== null && y !== null) return x - y;
+  const dx = parseSortableDate(a),
+    dy = parseSortableDate(b);
+  if (dx !== null && dy !== null) return dx - dy;
   return a.localeCompare(b, intlLocale(), { numeric: true });
 }

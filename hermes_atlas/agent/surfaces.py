@@ -55,6 +55,23 @@ def current_surface(ctx):
         return ""
 
 
+def current_session_id(kwargs=None):
+    """The turn's ``HERMES_SESSION_ID`` (from tool kwargs or Hermes's session contextvar)."""
+    if isinstance(kwargs, dict):
+        direct = kwargs.get("session_id")
+        if isinstance(direct, str) and direct:
+            return direct
+    try:
+        from gateway.session_context import get_session_env
+    except ImportError:
+        return ""
+    try:
+        return str(get_session_env("HERMES_SESSION_ID") or "")
+    except Exception as exc:
+        logger.debug("Atlas could not read the session id: %s", exc)
+        return ""
+
+
 def current_session_key(kwargs=None):
     """The turn's ``HERMES_SESSION_KEY`` (from tool kwargs or Hermes's session contextvar)."""
     if isinstance(kwargs, dict):
@@ -97,10 +114,24 @@ def is_atlas_chat(session_id="", *, scope="", session_key="", surface=""):
     return False
 
 
+def in_delegated_child(ctx):
+    """Whether this tool call runs inside a delegated subagent rather than the user-facing agent."""
+    probe = getattr(ctx, "in_delegated_child", None)
+    if not callable(probe):
+        return False
+    try:
+        return bool(probe())
+    except Exception as exc:
+        logger.debug("Atlas could not check delegated child state: %s", exc)
+        return False
+
+
 def current_client(ctx):
     """``(known, client)``: whether this Hermes reports the client that submitted the turn, and that
     client (``{"name", "version"?, "kind"?}``) or ``None`` when it announced nothing.
 
+    Falls back to ``ctx.session_viewers()`` when ``turn_client()`` returns ``None`` (background
+    notification or delegation wakeup turns while Hermes Desktop is watching the session).
     A label the client chose, used only to pick how a canvas is shown; it grants nothing.
     """
     reader = getattr(ctx, "turn_client", None)
@@ -111,7 +142,20 @@ def current_client(ctx):
     except Exception as exc:
         logger.debug("Atlas could not read the turn's client: %s", exc)
         return False, None
-    return True, found if isinstance(found, dict) else None
+    if isinstance(found, dict):
+        return True, found
+    if found is None:
+        viewers = getattr(ctx, "session_viewers", None)
+        if callable(viewers):
+            try:
+                seen = [v for v in (viewers() or ()) if isinstance(v, dict)]
+            except Exception as exc:
+                logger.debug("Atlas could not read session viewers: %s", exc)
+            else:
+                app = next((v for v in seen if is_hermes_app(v)), seen[0] if seen else None)
+                if app is not None:
+                    return True, app
+    return True, None
 
 
 def is_hermes_app(client):

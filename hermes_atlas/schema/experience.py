@@ -1,7 +1,7 @@
 """Media, geographic directories and bounded, stateful mini-applications."""
 from typing import Annotated, Literal
-from pydantic import AfterValidator, Field, HttpUrl, model_validator
-from .base import Block, Strict, Identifier, Label, Text
+from pydantic import AfterValidator, BeforeValidator, Field, HttpUrl, model_validator
+from .base import Block, Strict, Identifier, Label, Text, no_bool
 
 
 def safe_url(url):
@@ -58,8 +58,8 @@ class Place(Strict):
     id: Identifier
     label: Label
     detail: Text = ''
-    lat: Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
-    lon: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+    lat: Annotated[float, BeforeValidator(no_bool), Field(ge=-90, le=90, allow_inf_nan=False)]
+    lon: Annotated[float, BeforeValidator(no_bool), Field(ge=-180, le=180, allow_inf_nan=False)]
 
 
 class Map(Block):
@@ -191,7 +191,8 @@ def validate_experience_state(block, values):
     if isinstance(block, Gallery):
         valid = set(values) == {'photo'} and values['photo'] in {str(i) for i in range(len(block.photos))}
     elif isinstance(block, Map):
-        valid = (values.keys() <= {'pin', 'zoom'} and values.get('pin', block.pins[0].id) in ids(block.pins)
+        chosen_pin = values.get('pin') or block.pins[0].id
+        valid = (values.keys() <= {'pin', 'zoom'} and chosen_pin in ids(block.pins)
                  and values.get('zoom', '1') in {'1','2','4','8'})
     elif isinstance(block, Places):
         valid = values.keys() <= {'query'} and len(values.get('query', '')) <= 160

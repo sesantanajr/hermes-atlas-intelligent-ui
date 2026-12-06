@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -67,7 +67,21 @@ export function CanvasPane({
 }) {
   const [tab, setTab] = useState<"preview" | "json">("preview");
   const [menu, setMenu] = useState(false);
+  const menuWrap = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const closeMenu = (event: Event) => {
+      if (!menuWrap.current?.contains(event.target as Node)) setMenu(false);
+    };
+    const onEscape = (event: KeyboardEvent) => event.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", closeMenu);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeMenu);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [menu]);
   const saved = revision > 0;
   const locale = getLocale();
   const csvData = useMemo(
@@ -86,7 +100,21 @@ export function CanvasPane({
       .catch((error) => onError?.(error));
   };
   return (
-    <aside className="canvas-pane">
+    <aside
+      className="canvas-pane"
+      onKeyDown={(event) => {
+        if (!(event.ctrlKey || event.metaKey)) return;
+        const target = event.target as HTMLElement | null;
+        if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+        if (event.key.toLowerCase() === "z" && !event.shiftKey && canUndo) {
+          event.preventDefault();
+          undo();
+        } else if ((event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey)) && canRedo) {
+          event.preventDefault();
+          redo();
+        }
+      }}
+    >
       <div className="canvas-toolbar">
         <span>
           <LayoutGrid size={16} /> Canvas{" "}
@@ -118,7 +146,7 @@ export function CanvasPane({
           >
             <Redo2 size={16} />
           </button>
-          <div className="menu-anchor">
+          <div className="menu-anchor" ref={menuWrap}>
             <button
               className="icon-button"
               aria-label={t("Exportar canvas")}
@@ -129,7 +157,7 @@ export function CanvasPane({
               <Download size={17} />
             </button>
             {menu && (
-              <div className="menu" role="menu" onMouseLeave={() => setMenu(false)}>
+              <div className="menu" role="menu">
                 {tab === "preview" && (
                   <>
                     <button

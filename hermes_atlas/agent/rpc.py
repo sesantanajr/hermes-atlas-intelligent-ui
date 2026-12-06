@@ -76,32 +76,58 @@ def parse(params):
     return method, path, query, encoded, scope
 
 
+_loop = None
+_loop_lock = threading.Lock()
+
+
+def _ensure_loop():
+    """One persistent daemon event loop for RPC calls, so background tasks started by ``/runs``
+    (``runs.follow``) survive after the initial ``POST /runs`` returns and ``gateway.client()``
+    reuses one HTTP connection pool instead of leaking a fresh client per call."""
+    global _loop
+    with _loop_lock:
+        if _loop is None or _loop.is_closed():
+            loop = asyncio.new_event_loop()
+            thread = threading.Thread(target=loop.run_forever, name="atlas-rpc-loop", daemon=True)
+            thread.start()
+            _loop = loop
+        return _loop
+
+
 def _run(coroutine):
-    """Run *coroutine* to completion from synchronous code, on a fresh loop. Hermes calls RPC
-    handlers off its event loop; if one ever arrives on a thread with a running loop, a helper
-    thread keeps that loop free (the context, and so the profile scope, is carried over)."""
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coroutine)
+    """Run *coroutine* to completion on the persistent RPC loop while preserving the caller's
+    ``ContextVar`` scope (profile home, secret scope, session env), including for child tasks."""
     import contextvars
 
-    result, context = {}, contextvars.copy_context()
+    context = contextvars.copy_context()
+    loop = _ensure_loop()
+    done = threading.Event()
+    outcome = {}
 
-    def worker():
+    def _schedule():
         try:
-            result["value"] = context.run(asyncio.run, coroutine)
-        except BaseException as exc:  # re-raised in the caller's thread
-            result["error"] = exc
+            task = context.run(loop.create_task, coroutine)
+        except BaseException as exc:
+            outcome["error"] = exc
+            done.set()
+            return
 
-    thread = threading.Thread(target=worker, name="atlas-rpc", daemon=True)
-    thread.start()
-    thread.join(90)
-    if "error" in result:
-        raise result["error"]
-    if "value" not in result:
+        def _finished(fut):
+            try:
+                outcome["value"] = fut.result()
+            except BaseException as exc:
+                outcome["error"] = exc
+            finally:
+                done.set()
+
+        task.add_done_callback(_finished)
+
+    loop.call_soon_threadsafe(_schedule)
+    if not done.wait(90):
         raise TimeoutError("The Atlas API did not answer in time.")
-    return result["value"]
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
 
 
 def http(params, *, session_id=None, **kwargs):

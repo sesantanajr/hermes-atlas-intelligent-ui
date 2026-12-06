@@ -36,7 +36,19 @@ function formatted(value: number, short = false) {
   return (short ? compact : exact).format(value);
 }
 
-type Point = { x: number; y: number };
+type Point = { x: number; y: number; index: number; value: number };
+
+function axisTickLabel(label: string, isDate: boolean): string {
+  if (isDate && /^\d{4}-\d{2}-\d{2}$/.test(label)) {
+    const [y, m, d] = label.split("-").map(Number);
+    const stamp = new Date(0);
+    stamp.setUTCFullYear(y, m - 1, d);
+    if (!Number.isNaN(stamp.getTime())) {
+      return stamp.toLocaleDateString(intlLocale(), { day: "2-digit", month: "short", timeZone: "UTC" });
+    }
+  }
+  return label.length > 12 ? label.slice(0, 11) + "…" : label;
+}
 
 function segments(
   values: Dataset["values"],
@@ -51,7 +63,7 @@ function segments(
       return;
     }
     if (!group.length) groups.push(group);
-    group.push({ x: positions[i], y: y(value) });
+    group.push({ x: positions[i], y: y(value), index: i, value });
   });
   return groups;
 }
@@ -61,8 +73,9 @@ function positionsFor(block: SeriesBlock, width: number) {
     block.x_axis === "date" ? Date.parse(label + "T00:00:00Z") : i,
   );
   const plotWidth = width - left - right;
-  if (raw.length === 1) return [left + plotWidth / 2];
+  if (raw.length <= 1) return raw.map(() => left + plotWidth / 2);
   const span = raw[raw.length - 1] - raw[0];
+  if (!span || !Number.isFinite(span)) return raw.map(() => left + plotWidth / 2);
   const gutter = block.kind === "bar" ? plotWidth / (2 * raw.length) : 4;
   return raw.map(
     (n) => left + gutter + ((n - raw[0]) / span) * (plotWidth - 2 * gutter),
@@ -92,6 +105,7 @@ function SeriesPlot({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(480);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   useEffect(() => {
     const element = container.current;
     if (!element) return;
@@ -121,6 +135,23 @@ function SeriesPlot({
     block.labels.length * (block.kind === "bar" ? visible.length * 5 + 7 : 7);
   const width = Math.max(viewport, 265, minWidth);
   const positions = positionsFor(block, width);
+  const activeIdx = hoverIndex !== null && hoverIndex < positions.length ? hoverIndex : null;
+  const pickNearest = (clientX: number, svg: SVGSVGElement) => {
+    if (!positions.length) return;
+    const rect = svg.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? width / rect.width : 1;
+    const x = (clientX - rect.left) * scaleX;
+    let best = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < positions.length; i++) {
+      const dist = Math.abs(positions[i] - x);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    }
+    setHoverIndex(best);
+  };
   return (
     <div
       className="series-plot"
@@ -134,129 +165,168 @@ function SeriesPlot({
           {t("As séries visíveis estão sem dados.")}
         </p>
       ) : (
-        <svg
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={t(
-            "{title}. {series}. Consulte os valores exatos em Tabela.",
-            {
-              title: block.title,
-              series: visible.map((s) => s.label).join(", "),
-            },
-          )}
-        >
-          {axisValues.map((value) => (
-            <g
-              key={value}
-              className={value === 0 ? "series-baseline" : "series-gridline"}
-            >
-              <line x1={left} x2={width - right} y1={y(value)} y2={y(value)} />
-              <text textAnchor="end" x={left - 8} y={y(value) + 4}>
-                {formatted(value, true)}
-              </text>
-            </g>
-          ))}
-          {labelIndices(positions).map((i) => {
-            const label = block.labels[i];
-            const anchor =
-              positions.length === 1
-                ? "middle"
-                : i === 0
-                  ? "start"
-                  : i === positions.length - 1
-                    ? "end"
-                    : "middle";
-            return (
-              <text
-                className="series-axis-label"
-                key={i}
-                x={positions[i]}
-                y={height - 11}
-                textAnchor={anchor}
+        <>
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label={t(
+              "{title}. {series}. Consulte os valores exatos em Tabela.",
+              {
+                title: block.title,
+                series: visible.map((s) => s.label).join(", "),
+              },
+            )}
+            onPointerMove={(e) => pickNearest(e.clientX, e.currentTarget)}
+            onPointerLeave={() => setHoverIndex(null)}
+          >
+            {axisValues.map((value) => (
+              <g
+                key={value}
+                className={value === 0 ? "series-baseline" : "series-gridline"}
               >
-                <title>{label}</title>
-                {label.length > 12 ? label.slice(0, 11) + "…" : label}
-              </text>
-            );
-          })}
-          {visible.map((series, index) => {
-            const tone = block.datasets.indexOf(series);
-            const color = `var(--series-${tone})`;
-            if (block.kind === "bar")
+                <line x1={left} x2={width - right} y1={y(value)} y2={y(value)} />
+                <text textAnchor="end" x={left - 8} y={y(value) + 4}>
+                  {formatted(value, true)}
+                </text>
+              </g>
+            ))}
+            {activeIdx !== null && (
+              <g className="series-hover" aria-hidden="true">
+                <line
+                  x1={positions[activeIdx]}
+                  x2={positions[activeIdx]}
+                  y1={top}
+                  y2={bottom}
+                />
+              </g>
+            )}
+            {labelIndices(positions).map((i) => {
+              const label = block.labels[i];
+              const anchor =
+                positions.length === 1
+                  ? "middle"
+                  : i === 0
+                    ? "start"
+                    : i === positions.length - 1
+                      ? "end"
+                      : "middle";
               return (
-                <g key={series.id} fill={color} data-series-id={series.id}>
-                  {series.values.map((value, i) => {
-                    if (value === null) return null;
-                    const prev = positions[i - 1],
-                      next = positions[i + 1];
-                    const slot = Math.min(
-                      70,
-                      prev === undefined ? Infinity : positions[i] - prev,
-                      next === undefined ? Infinity : next - positions[i],
-                      (width - left - right) / block.labels.length,
-                    );
-                    const bar = (slot * 0.76) / visible.length;
+                <text
+                  className="series-axis-label"
+                  key={i}
+                  x={positions[i]}
+                  y={height - 11}
+                  textAnchor={anchor}
+                >
+                  <title>{label}</title>
+                  {axisTickLabel(label, block.x_axis === "date")}
+                </text>
+              );
+            })}
+            {visible.map((series, index) => {
+              const tone = Math.max(0, block.datasets.indexOf(series)) % 6;
+              const color = `var(--series-${tone})`;
+              if (block.kind === "bar")
+                return (
+                  <g key={series.id} fill={color} data-series-id={series.id}>
+                    {series.values.map((value, i) => {
+                      if (value === null) return null;
+                      const prev = positions[i - 1],
+                        next = positions[i + 1];
+                      const slot = Math.min(
+                        70,
+                        prev === undefined ? Infinity : positions[i] - prev,
+                        next === undefined ? Infinity : next - positions[i],
+                        (width - left - right) / block.labels.length,
+                      );
+                      const bar = (slot * 0.76) / visible.length;
+                      return (
+                        <rect
+                          key={i}
+                          x={
+                            positions[i] -
+                            (bar * visible.length) / 2 +
+                            index * bar
+                          }
+                          width={bar * 0.9}
+                          y={Math.min(y(0), y(value))}
+                          height={Math.abs(y(value) - y(0))}
+                          opacity={activeIdx !== null && activeIdx !== i ? 0.55 : 1}
+                        >
+                          <title>
+                            {`${series.label} · ${block.labels[i]} · ${formatted(value)} ${block.unit || ""}`.trim()}
+                          </title>
+                        </rect>
+                      );
+                    })}
+                  </g>
+                );
+              return (
+                <g key={series.id} data-series-id={series.id}>
+                  {segments(series.values, positions, y).map((group, i) => {
+                    const line = group
+                      .map((p, j) => `${j ? "L" : "M"}${p.x},${p.y}`)
+                      .join(" ");
                     return (
-                      <rect
-                        key={i}
-                        x={
-                          positions[i] -
-                          (bar * visible.length) / 2 +
-                          index * bar
-                        }
-                        width={bar * 0.9}
-                        y={Math.min(y(0), y(value))}
-                        height={Math.abs(y(value) - y(0))}
-                      >
-                        <title>
-                          {`${series.label} · ${block.labels[i]} · ${formatted(value)} ${block.unit || ""}`.trim()}
-                        </title>
-                      </rect>
+                      <g key={i}>
+                        {block.kind === "area" && group.length > 1 && (
+                          <path
+                            fill={color}
+                            opacity={0.14}
+                            d={`${line} L${group[group.length - 1].x},${y(0)} L${group[0].x},${y(0)} Z`}
+                          />
+                        )}
+                        <path
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={2.5}
+                          strokeLinejoin="round"
+                          strokeDasharray={dash[tone]}
+                          d={line}
+                        />
+                        {group.map((p) => (
+                          <circle
+                            key={p.index}
+                            cx={p.x}
+                            cy={p.y}
+                            r={activeIdx === p.index ? 4.6 : group.length === 1 ? 3.8 : 2.5}
+                            fill={color}
+                          >
+                            <title>
+                              {`${series.label} · ${block.labels[p.index]} · ${formatted(p.value)} ${block.unit || ""}`.trim()}
+                            </title>
+                          </circle>
+                        ))}
+                      </g>
                     );
                   })}
                 </g>
               );
-            return (
-              <g key={series.id} data-series-id={series.id}>
-                {segments(series.values, positions, y).map((group, i) => {
-                  const line = group
-                    .map((p, j) => `${j ? "L" : "M"}${p.x},${p.y}`)
-                    .join(" ");
-                  return (
-                    <g key={i}>
-                      {block.kind === "area" && group.length > 1 && (
-                        <path
-                          fill={color}
-                          opacity={0.14}
-                          d={`${line} L${group[group.length - 1].x},${y(0)} L${group[0].x},${y(0)} Z`}
-                        />
-                      )}
-                      <path
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={2.5}
-                        strokeLinejoin="round"
-                        strokeDasharray={dash[tone]}
-                        d={line}
-                      />
-                      {group.map((p) => (
-                        <circle
-                          key={p.x}
-                          cx={p.x}
-                          cy={p.y}
-                          r={group.length === 1 ? 3.8 : 2.5}
-                          fill={color}
-                        />
-                      ))}
-                    </g>
-                  );
-                })}
-              </g>
-            );
-          })}
-        </svg>
+            })}
+          </svg>
+          {activeIdx !== null && (
+            <div className="series-readout" data-export-skip aria-live="polite">
+              <strong>{block.labels[activeIdx]}</strong>
+              {visible.map((series) => {
+                const tone = Math.max(0, block.datasets.indexOf(series)) % 6;
+                const val = series.values[activeIdx];
+                return (
+                  <span key={series.id}>
+                    <i style={{ backgroundColor: `var(--series-${tone})` }} />
+                    {series.label}:{" "}
+                    <b>
+                      {val === null || val === undefined
+                        ? t("Sem dado")
+                        : `${formatted(val)} ${block.unit || ""}`.trim()}
+                    </b>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -322,7 +392,7 @@ export function SeriesView({
             <input
               type="checkbox"
               checked={!hidden.includes(series.id)}
-              style={{ accentColor: `var(--series-${i})` }}
+              style={{ accentColor: `var(--series-${i % 6})` }}
               onChange={(e) =>
                 change({
                   hidden_series: e.target.checked

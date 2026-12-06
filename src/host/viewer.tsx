@@ -82,7 +82,7 @@ function Viewer({ data }: { data: Exported }) {
   const [notice, setNotice] = useState("");
   const [hosted, setHosted] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">(() =>
-    matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+    typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   );
   const [hostTheme, setHostTheme] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
@@ -95,10 +95,11 @@ function Viewer({ data }: { data: Exported }) {
     (current: CanvasData) => {
       if (!framed) return;
       const nextChanges = describeChanges(original, current);
+      const dirty = nextChanges.length > 0 || JSON.stringify(current) !== JSON.stringify(original);
       post("state", {
         canvas: { ...current, summary: summarizeCanvas(current) },
         changes: nextChanges,
-        changed: nextChanges.length > 0,
+        changed: dirty,
       });
     },
     [original],
@@ -176,15 +177,17 @@ function Viewer({ data }: { data: Exported }) {
   // The height this page needs, so the host can size its frame and no inner scroll bar appears.
   useEffect(() => {
     if (!framed || typeof ResizeObserver === "undefined") return;
+    const target = sheet.current ?? document.body;
     let last = 0;
     const report = () => {
-      const height = Math.ceil(document.documentElement.scrollHeight);
-      if (Math.abs(height - last) < 2) return;
+      const boxHeight = sheet.current?.getBoundingClientRect().height;
+      const height = Math.ceil(boxHeight && boxHeight > 0 ? boxHeight : document.body.scrollHeight);
+      if (height <= 0 || Math.abs(height - last) < 2) return;
       last = height;
       post("height", { height });
     };
     const observer = new ResizeObserver(report);
-    observer.observe(document.body);
+    observer.observe(target);
     report();
     return () => observer.disconnect();
   }, []);
@@ -228,33 +231,35 @@ function Viewer({ data }: { data: Exported }) {
           <h1>{canvas.title}</h1>
           {canvas.description && <p>{canvas.description}</p>}
         </div>
-        <div className="viewer-actions" data-export-skip>
-          {changed && (
-            <button className="btn small ghost" onClick={() => setCanvas(original)} title={t("Desfazer minhas alterações")}>
-              <RotateCcw size={15} /> {t("Desfazer")}
-            </button>
-          )}
-          {changed && hosted && (
-            <button className="btn small primary" onClick={() => onAction(changesMessage(canvas, changes))}>
-              <MessageSquarePlus size={15} /> {t("Enviar alterações ao chat")}
-            </button>
-          )}
-          <ExportMenu handlers={exports} onError={setNotice} />
-          {framed && hosted && (
-            <button className="icon-button" aria-label={t("Tela cheia")} title={t("Tela cheia")} onClick={() => post("fullscreen")}>
-              <Maximize2 size={17} />
-            </button>
-          )}
-          {!hostTheme && (
-            <button
-              className="icon-button"
-              aria-label={theme === "dark" ? t("Usar tema claro") : t("Usar tema escuro")}
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            >
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-          )}
-        </div>
+        {!hosted && (
+          <div className="viewer-actions" data-export-skip>
+            {changed && (
+              <>
+                <button className="btn small ghost" onClick={() => setCanvas(original)} title={t("Desfazer minhas alterações")}>
+                  <RotateCcw size={15} /> {t("Desfazer")}
+                </button>
+                <button className="btn small primary" onClick={() => onAction(changesMessage(canvas, changes))}>
+                  <MessageSquarePlus size={15} /> {t("Enviar alterações ao chat")}
+                </button>
+              </>
+            )}
+            <ExportMenu handlers={exports} onError={setNotice} />
+            {framed && (
+              <button className="icon-button" aria-label={t("Tela cheia")} title={t("Tela cheia")} onClick={() => post("fullscreen")}>
+                <Maximize2 size={17} />
+              </button>
+            )}
+            {!hostTheme && (
+              <button
+                className="icon-button"
+                aria-label={theme === "dark" ? t("Usar tema claro") : t("Usar tema escuro")}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+            )}
+          </div>
+        )}
       </header>
       {notice && (
         <p className="viewer-notice" role="status" data-export-skip>

@@ -83,6 +83,8 @@ export function BlockTools({
         title={t("Arraste para mover. Com o teclado: setas para cima e para baixo.")}
         onPointerDown={() => onDragHandle(true)}
         onPointerUp={() => onDragHandle(false)}
+        onPointerCancel={() => onDragHandle(false)}
+        onBlur={() => onDragHandle(false)}
         onKeyDown={(event) => {
           if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
             event.preventDefault();

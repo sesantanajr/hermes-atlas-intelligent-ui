@@ -16,7 +16,6 @@ async def lifespan(app):
     await gateway.close()
 
 app = FastAPI(title="Atlas Intelligent UI", docs_url=None, redoc_url=None, lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 
 
 @app.middleware("http")
@@ -31,8 +30,12 @@ async def local_guard(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
     return response
+
+
+# Added after local_guard so Starlette's LIFO stack validates Host before local_guard reads base_url.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]"])
 
 app.include_router(router, prefix=f"/api/plugins/{PLUGIN_NAME}")
 dist = Path(__file__).resolve().parent.parent / "static"

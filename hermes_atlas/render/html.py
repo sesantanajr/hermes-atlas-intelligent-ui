@@ -32,18 +32,40 @@ def available():
     return TEMPLATE.is_file()
 
 
-def export_html(record, *, locale="pt", template=None):
-    """The HTML document for a stored canvas record (``{id, revision, updated, canvas}``)."""
-    page = template if template is not None else TEMPLATE.read_text(encoding="utf-8")
+_TEMPLATE_CACHE = None
+
+
+def _split_template(template):
+    """Return ``(head, tail)`` split around ``DATA_MARKER``, cached by path + mtime + size."""
+    global _TEMPLATE_CACHE
+    if template is not None:
+        page = template
+        for marker in (DATA_MARKER, TITLE_MARKER):
+            if page.count(marker) != 1:
+                raise ValueError(f"Atlas viewer template must contain {marker} exactly once")
+        return tuple(page.split(DATA_MARKER))
+    st = TEMPLATE.stat()
+    signature = (str(TEMPLATE), st.st_mtime_ns, st.st_size)
+    cached = _TEMPLATE_CACHE
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    page = TEMPLATE.read_text(encoding="utf-8")
     for marker in (DATA_MARKER, TITLE_MARKER):
         if page.count(marker) != 1:
             raise ValueError(f"Atlas viewer template must contain {marker} exactly once")
+    parts = tuple(page.split(DATA_MARKER))
+    _TEMPLATE_CACHE = (signature, parts)
+    return parts
+
+
+def export_html(record, *, locale="pt", template=None):
+    """The HTML document for a stored canvas record (``{id, revision, updated, canvas}``)."""
+    head, tail = _split_template(template)
     payload = {"atlas": __version__, "locale": "en" if str(locale).startswith("en") else "pt-BR",
                "id": record["id"], "revision": record["revision"], "updated": record.get("updated", ""),
                "canvas": record["canvas"]}
     title = html.escape(str(record["canvas"].get("title", "Atlas")), quote=True)
     # Each inserted value is placed once and never scanned again, so a canvas whose title or
     # content happens to spell a marker cannot move the data somewhere else in the page.
-    head, tail = page.split(DATA_MARKER)
     head, tail = (part.replace(LANG_MARKER, payload["locale"]).replace(TITLE_MARKER, title) for part in (head, tail))
     return head + embed_json(payload) + tail

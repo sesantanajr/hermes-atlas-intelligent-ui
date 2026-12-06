@@ -579,9 +579,9 @@
   background: linear-gradient(90deg, var(--atlas-accent) 0 33%, transparent 33% 66%, var(--atlas-accent) 66%);
   background-size: 200% 100%;
   opacity: 0.55;
-  animation: atlas-pulse 1.1s linear infinite;
+  animation: atlas-shimmer 1.1s linear infinite;
 }
-@keyframes atlas-pulse {
+@keyframes atlas-shimmer {
   to {
     background-position: -200% 0;
   }
@@ -939,7 +939,7 @@
   flex: 1;
   border-left: 0;
 }
-.atlas-shell .canvas-toolbar {
+.atlas-shell .canvas-pane > .canvas-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -948,13 +948,13 @@
   padding: 6px 10px 6px 16px;
   border-bottom: 1px solid var(--atlas-line);
 }
-.atlas-shell .canvas-toolbar > span {
+.atlas-shell .canvas-pane > .canvas-toolbar > span {
   display: flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
 }
-.atlas-shell .canvas-toolbar small {
+.atlas-shell .canvas-pane > .canvas-toolbar small {
   padding: 1px 8px;
   border: 1px solid var(--atlas-line);
   border-radius: 999px;
@@ -963,7 +963,7 @@
   font-weight: 500;
   color: var(--atlas-muted);
 }
-.atlas-shell .canvas-toolbar > div {
+.atlas-shell .canvas-pane > .canvas-toolbar > div {
   display: flex;
   align-items: center;
   gap: 2px;

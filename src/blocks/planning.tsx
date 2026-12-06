@@ -84,7 +84,9 @@ const DAY = 86_400_000;
 /** Days since the epoch of an ISO date, read as UTC so a time zone never shifts it. */
 export function dayNumber(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number);
-  return Math.round(Date.UTC(y, m - 1, d) / DAY);
+  const stamp = new Date(0);
+  stamp.setUTCFullYear(y, m - 1, d);
+  return Math.round(stamp.getTime() / DAY);
 }
 export function isoOfDay(day: number): string {
   return new Date(day * DAY).toISOString().slice(0, 10);
@@ -116,7 +118,7 @@ const PX_PER_DAY: Record<Scale, number> = { day: 30, week: 13, month: 4.5 };
 /** The span the chart covers (padded by a day on each side) and the scale that fits it. */
 export function ganttFrame(tasks: GanttTask[]) {
   const first = Math.min(...tasks.map((task) => dayNumber(task.start))) - 1;
-  const last = Math.max(...tasks.map((task) => dayNumber(task.end))) + 1;
+  const last = Math.max(...tasks.map((task) => dayNumber(task.end || task.start))) + 1;
   const days = last - first + 1;
   const scale: Scale = days <= 24 ? "day" : days <= 150 ? "week" : "month";
   return { first, last, days, scale };
@@ -224,7 +226,7 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
                     }${pctOf(row.task) >= 100 ? " done" : ""}`}
                     style={{
                       left: left(row.task.start),
-                      width: row.task.milestone ? undefined : pct(dayNumber(row.task.end) - dayNumber(row.task.start) + 1),
+                      width: row.task.milestone ? undefined : pct(dayNumber(row.task.end || row.task.start) - dayNumber(row.task.start) + 1),
                       ["--progress" as string]: `${pctOf(row.task)}%`,
                       animationDelay: `${Math.min(index, 12) * 35}ms`,
                     }}
@@ -232,7 +234,7 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
                     aria-label={t("{task}: {start} a {end}, {progress}% concluído", {
                       task: row.task.label,
                       start: formatDay(row.task.start),
-                      end: formatDay(row.task.end),
+                      end: formatDay(row.task.end || row.task.start),
                       progress: pctOf(row.task),
                     })}
                     onClick={() => set("task", row.task.id)}
@@ -253,8 +255,8 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
               ? formatDay(selected.start, { dateStyle: "medium" })
               : t("{start} a {end} · {days} dias", {
                   start: formatDay(selected.start, { dateStyle: "medium" }),
-                  end: formatDay(selected.end, { dateStyle: "medium" }),
-                  days: dayNumber(selected.end) - dayNumber(selected.start) + 1,
+                  end: formatDay(selected.end || selected.start, { dateStyle: "medium" }),
+                  days: dayNumber(selected.end || selected.start) - dayNumber(selected.start) + 1,
                 })}
           </span>
           <span>{t("{progress}% concluído", { progress: pctOf(selected) })}</span>
@@ -311,7 +313,8 @@ const monthOf = (iso: string) => iso.slice(0, 7);
 const capitalise = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 function shiftMonth(month: string, delta: number) {
   const [y, m] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1 + delta, 1));
+  const date = new Date(0);
+  date.setUTCFullYear(y, m - 1 + delta, 1);
   return date.toISOString().slice(0, 7);
 }
 /** Every day an event covers (a multi-day event appears on each of its days). */
@@ -329,7 +332,7 @@ function CalendarView({ block, state, change, onAction }: Props & { block: Extra
     () => [...block.events].sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? ""))),
     [block.events],
   );
-  const month = /^\d{4}-\d{2}$/.test(values.month ?? "") ? values.month! : block.month ?? monthOf(sorted[0].date);
+  const month = /^\d{4}-(?:0[1-9]|1[0-2])$/.test(values.month ?? "") ? values.month! : block.month ?? monthOf(sorted[0].date);
   const set = (patch: { [key: string]: string }) => change({ values: { ...values, ...patch } });
   const first = dayNumber(month + "-01");
   const lead = new Date(first * DAY).getUTCDay(); // Sunday first, as Brazilian calendars print it

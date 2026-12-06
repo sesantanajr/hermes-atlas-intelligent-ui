@@ -85,13 +85,19 @@ body {
 }
 @media print {
   .atlas-app.atlas-viewer {
+    min-height: 0;
     padding: 0;
     background: none;
   }
   .atlas-viewer .viewer-actions,
   .atlas-viewer .block-tools,
-  .atlas-viewer .viewer-notice {
-    display: none;
+  .atlas-viewer .viewer-notice,
+  .atlas-viewer [data-export-skip] {
+    display: none !important;
+  }
+  .atlas-viewer .table-scroll {
+    max-height: none !important;
+    overflow: visible !important;
   }
   .atlas-viewer .atlas-block {
     break-inside: avoid;

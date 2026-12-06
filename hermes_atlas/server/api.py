@@ -165,8 +165,8 @@ def discard_draft(id: Identifier, store: DB):
     return {'discarded': True}
 
 
-def _record(store, id, revision):
-    record = store.get(id, revision)
+def _record(store, id, revision, *, live=False):
+    record = store.live_record(id, revision) if live and revision is None else store.get(id, revision)
     if not record:
         raise HTTPException(404, 'Canvas não encontrado.')
     return record
@@ -175,7 +175,7 @@ def _record(store, id, revision):
 @router.get('/canvases/{id}/text')
 def canvas_text(id: Identifier, store: DB, revision: int | None = Query(None, ge=1),
                 locale: str = Query('pt', max_length=8), tables: bool = True):
-    record = _record(store, id, revision)
+    record = _record(store, id, revision, live=True)
     return {'id': record['id'], 'revision': record['revision'],
             'text': render_canvas(record['canvas'], locale=locale, tables=tables, revision=record['revision'])}
 
@@ -184,7 +184,7 @@ def canvas_text(id: Identifier, store: DB, revision: int | None = Query(None, ge
 def export_canvas(id: Identifier, store: DB, format: Literal['html', 'markdown', 'json'] = 'html',
                   revision: int | None = Query(None, ge=1), locale: str = Query('pt', max_length=8)):
     """A file for the browser to download. Returned as JSON text so it also crosses the plugin host."""
-    record = _record(store, id, revision)
+    record = _record(store, id, revision, live=True)
     name = f"{record['id']}-v{record['revision']}"
     if format == 'html':
         if not html_export.available():
@@ -300,7 +300,8 @@ async def create_run(body: RunRequest, store: DB):
     payload = {'model': caps.get('model', 'hermes-agent'), 'session_id': 'atlas-' + store.scope + '-' + str(body.conversation_id), 'input': content, 'instructions': instructions_for(body.input)}
     if body.context:
         context = body.context
-        payload['input'] += '\n\nCanvas ativo e estado selecionado pelo usuário:\n' + context.canvas.model_dump_json()
+        meta = f" (id={context.canvas.id}, revision={context.revision})" if context.revision else f" (id={context.canvas.id})"
+        payload['input'] += f'\n\nCanvas ativo{meta} e estado selecionado pelo usuário:\n' + context.canvas.model_dump_json()
         if context.revision:
             if not await asyncio.to_thread(store.get, context.canvas.id, context.revision):
                 raise HTTPException(404, 'Versão de contexto não encontrada.')

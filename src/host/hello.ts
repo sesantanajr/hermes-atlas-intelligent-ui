@@ -9,7 +9,7 @@ import { VERSION } from "../version";
 import type { Api } from "./client";
 import type { HostKind } from "./context";
 
-const announced = new Set<HostKind>();
+const announced = new WeakMap<Api, Set<HostKind>>();
 const capabilities = new Map<HostKind, string[]>();
 /** Kept per kind, so a handshake retried by a caller that passes none still delivers the language. */
 const localeListeners = new Map<HostKind, (locale: string) => void>();
@@ -20,14 +20,19 @@ export function declareFeatures(kind: HostKind, features: string[]) {
 }
 
 /**
- * Once per page and kind. `onLocale` receives the language the person chose in Hermes (the
- * plugin's `locale` setting or Hermes's `display.language`), when they chose one; it is remembered
- * for the kind, so it still runs when the first attempt failed and a later caller retries.
+ * Once per transport client and kind. `onLocale` receives the language the person chose in Hermes
+ * (the plugin's `locale` setting or Hermes's `display.language`), when they chose one; it is
+ * remembered for the kind, so it still runs when the first attempt failed and a later caller retries.
  */
 export function sayHello(api: Api, kind: HostKind, onLocale?: (locale: string) => void) {
   if (onLocale) localeListeners.set(kind, onLocale);
-  if (announced.has(kind)) return;
-  announced.add(kind);
+  let seen = announced.get(api);
+  if (seen?.has(kind)) return;
+  if (!seen) {
+    seen = new Set();
+    announced.set(api, seen);
+  }
+  seen.add(kind);
   api<{ locale?: unknown } | null>(`/clients/${kind}`, {
     version: VERSION,
     features: capabilities.get(kind) ?? [],
@@ -37,6 +42,6 @@ export function sayHello(api: Api, kind: HostKind, onLocale?: (locale: string) =
       if (typeof locale === "string" && locale !== "auto") localeListeners.get(kind)?.(locale);
     })
     .catch(() => {
-      announced.delete(kind); // the backend was not reachable yet: try again on the next occasion
+      seen?.delete(kind); // the backend was not reachable yet: try again on the next occasion
     });
 }

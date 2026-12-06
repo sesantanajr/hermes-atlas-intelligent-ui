@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 import threading
+import unicodedata
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
@@ -15,7 +16,24 @@ from .identity import bind_workspace
 
 CANVAS_LIMIT_BYTES = 256_000
 _WAL_LOCK = threading.Lock()
-_WAL_READY: set[str] = set()
+_WAL_READY: set[tuple[str, int]] = set()
+_INDEX_READY: set[tuple[str, int]] = set()
+
+
+def _fold(value):
+    """Accent-insensitive, NULL-safe casefold for SQLite substring search."""
+    if value is None:
+        return ""
+    text = unicodedata.normalize("NFKD", str(value))
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+
+
+def _file_identity(path):
+    resolved = os.path.abspath(path)
+    try:
+        return (resolved, os.stat(resolved).st_ino)
+    except OSError:
+        return (resolved, 0)
 
 
 def _next_run_stamp(previous):
@@ -53,6 +71,14 @@ class Store:
             if db.execute("PRAGMA user_version").fetchone()[0] < 1:
                 self._upgrade_documents()
             self._scope = bind_workspace(db, self.path)
+            ident = _file_identity(self.path)
+            if ident not in _INDEX_READY:
+                db.execute("CREATE INDEX IF NOT EXISTS owned_canvases_updated ON owned_canvases (owner, updated DESC, id)")
+                db.execute("""
+                    CREATE INDEX IF NOT EXISTS canvas_link_updated ON documents (owner, updated DESC, id)
+                    WHERE kind='canvas_link'
+                """)
+                _INDEX_READY.add(ident)
         if fresh:
             keep_private(self.path)
 
@@ -101,7 +127,7 @@ class Store:
         return self._scope
 
     def connect(self):
-        key = os.path.abspath(self.path)
+        key = _file_identity(self.path)
         if key not in _WAL_READY:
             with _WAL_LOCK:
                 db = sqlite3.connect(self.path, timeout=10)
@@ -110,7 +136,7 @@ class Store:
                 try:
                     mode = str(db.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower()
                     if mode == "wal":
-                        _WAL_READY.add(key)
+                        _WAL_READY.add(_file_identity(self.path))
                 except sqlite3.OperationalError:
                     pass
         else:
@@ -119,7 +145,7 @@ class Store:
             db.execute("PRAGMA busy_timeout=5000")
         db.execute("PRAGMA synchronous=NORMAL")
         db.execute("PRAGMA temp_store=MEMORY")
-        db.create_function("atlas_casefold", 1, str.casefold, deterministic=True)
+        db.create_function("atlas_casefold", 1, _fold, deterministic=True)
         db.create_function("atlas_next_run_stamp", 1, _next_run_stamp)
         return db
 
@@ -146,13 +172,21 @@ class Store:
         return record
 
     def list(self, offset=0, limit=100, q=''):
+        needle = _fold(q.strip())
         with closing(self.connect()) as db:
-            rows = db.execute("""
-                SELECT c.id,c.revision,c.title,c.updated FROM owned_canvases c
-                JOIN (SELECT owner, id, MAX(revision) revision FROM owned_canvases WHERE owner=? GROUP BY owner,id) latest USING(owner,id,revision)
-                WHERE instr(atlas_casefold(c.title), ?) > 0
-                ORDER BY updated DESC, id LIMIT ? OFFSET ?
-            """, (self.scope, q.strip().casefold(), limit, offset)).fetchall()
+            if not needle:
+                rows = db.execute("""
+                    SELECT c.id,c.revision,c.title,c.updated FROM owned_canvases c
+                    JOIN (SELECT owner, id, MAX(revision) revision FROM owned_canvases WHERE owner=? GROUP BY owner,id) latest USING(owner,id,revision)
+                    ORDER BY updated DESC, id LIMIT ? OFFSET ?
+                """, (self.scope, limit, offset)).fetchall()
+            else:
+                rows = db.execute("""
+                    SELECT c.id,c.revision,c.title,c.updated FROM owned_canvases c
+                    JOIN (SELECT owner, id, MAX(revision) revision FROM owned_canvases WHERE owner=? GROUP BY owner,id) latest USING(owner,id,revision)
+                    WHERE instr(atlas_casefold(c.title), ?) > 0
+                    ORDER BY updated DESC, id LIMIT ? OFFSET ?
+                """, (self.scope, needle, limit, offset)).fetchall()
             return [dict(row) for row in rows]
 
     def get(self, id, revision=None):
@@ -245,14 +279,23 @@ class Store:
             return updated.rowcount == 1
 
     def conversations(self, offset=0, limit=50, q=''):
+        needle = _fold(q.strip())
         with closing(self.connect()) as db:
-            rows = db.execute("""
-                SELECT id, json_extract(payload,'$.title') AS title,
-                       json_extract(payload,'$.active_run') AS active_run
-                FROM documents WHERE kind='conversation' AND owner=?
-                  AND instr(atlas_casefold(json_extract(payload,'$.title')), ?) > 0
-                ORDER BY updated DESC, id LIMIT ? OFFSET ?
-            """, (self.scope, q.strip().casefold(), limit, offset))
+            if not needle:
+                rows = db.execute("""
+                    SELECT id, json_extract(payload,'$.title') AS title,
+                           json_extract(payload,'$.active_run') AS active_run
+                    FROM documents WHERE kind='conversation' AND owner=?
+                    ORDER BY updated DESC, id LIMIT ? OFFSET ?
+                """, (self.scope, limit, offset))
+            else:
+                rows = db.execute("""
+                    SELECT id, json_extract(payload,'$.title') AS title,
+                           json_extract(payload,'$.active_run') AS active_run
+                    FROM documents WHERE kind='conversation' AND owner=?
+                      AND instr(atlas_casefold(json_extract(payload,'$.title')), ?) > 0
+                    ORDER BY updated DESC, id LIMIT ? OFFSET ?
+                """, (self.scope, needle, limit, offset))
             return [dict(row) for row in rows]
 
     def rename_conversation(self, id, title):
@@ -361,7 +404,7 @@ class Store:
                 self.put('run', run['id'], run, db)
 
     # -- canvases made by the agent, and what the user did to them afterwards -------------------
-    def link_canvas(self, canvas_id, revision, *, conversation_id="", session_id=""):
+    def link_canvas(self, canvas_id, revision, *, conversation_id="", session_id="", session_key=""):
         """Remember which agent conversation produced (or last rewrote) a canvas revision."""
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -373,6 +416,8 @@ class Store:
                 link["conversation_id"] = conversation_id
             if session_id:
                 link["session_id"] = session_id
+            if session_key:
+                link["session_key"] = session_key
             link["noted"] = datetime.now(timezone.utc).isoformat()
             self.put('canvas_link', canvas_id, link, db)
         return link
@@ -415,24 +460,40 @@ class Store:
         rows = db.execute(
             "SELECT id, payload FROM documents WHERE kind='canvas_link' AND owner=?"
             " AND (json_extract(payload,'$.conversation_id') IN (" + marks + ")"
-            " OR json_extract(payload,'$.session_id') IN (" + marks + "))"
-            " ORDER BY updated DESC LIMIT 50", (self.scope, *wanted, *wanted)).fetchall()
+            " OR json_extract(payload,'$.session_id') IN (" + marks + ")"
+            " OR json_extract(payload,'$.session_key') IN (" + marks + "))"
+            " ORDER BY updated DESC LIMIT 50", (self.scope, *wanted, *wanted, *wanted)).fetchall()
+        ws_row = db.execute("SELECT updated, payload FROM documents WHERE kind='workspace' AND id='current' AND owner=?",
+                            (self.scope,)).fetchone()
+        ws_doc = json.loads(ws_row["payload"]) if ws_row else None
         pending = []
         for canvas_id, raw in rows:
             link = json.loads(raw)
             latest = db.execute(
-                "SELECT revision, title, updated FROM owned_canvases WHERE owner=? AND id=?"
+                "SELECT revision, title, updated, payload FROM owned_canvases WHERE owner=? AND id=?"
                 " ORDER BY revision DESC LIMIT 1", (self.scope, canvas_id)).fetchone()
             if latest is None:
                 continue
             noted = link.get("noted", "")
-            draft = db.execute("SELECT updated FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?",
-                               (canvas_id, self.scope)).fetchone()
             kind = None
             if latest["revision"] > link.get("agent_revision", 0) and latest["updated"] > noted:
                 kind = "revision"
-            elif draft and draft[0] > noted:
-                kind = "draft"
+            else:
+                latest_canvas = None
+                draft = db.execute("SELECT updated, payload FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?",
+                                   (canvas_id, self.scope)).fetchone()
+                if draft and draft["updated"] > noted:
+                    draft_doc = json.loads(draft["payload"])
+                    latest_canvas = json.loads(latest["payload"])
+                    if draft_doc.get("base_revision") == latest["revision"] and draft_doc.get("canvas") != latest_canvas:
+                        kind = "draft"
+                if not kind and ws_row and ws_row["updated"] > noted and isinstance(ws_doc, dict):
+                    ws_canvas = ws_doc.get("canvas")
+                    if isinstance(ws_canvas, dict) and ws_canvas.get("id") == canvas_id and ws_doc.get("revision") == latest["revision"]:
+                        if latest_canvas is None:
+                            latest_canvas = json.loads(latest["payload"])
+                        if ws_canvas != latest_canvas:
+                            kind = "draft"
             if not kind:
                 continue
             pending.append(({"id": canvas_id, "title": latest["title"], "revision": latest["revision"],
@@ -442,6 +503,46 @@ class Store:
         return pending
 
     # -- unsaved interaction state of one canvas (inline canvases autosave here) ----------------
+    def live_state(self, record):
+        """The user's unsaved state of *record*: an inline-canvas draft or the open Atlas workspace."""
+        if not record:
+            return None
+        draft = self.draft(record["id"])
+        if draft and draft.get("base_revision") == record["revision"] and draft.get("canvas") != record["canvas"]:
+            return {"canvas": draft["canvas"], "updated": draft["updated"], "source": "draft"}
+        workspace = self.doc("workspace", "current") or {}
+        open_canvas = workspace.get("canvas")
+        if (isinstance(open_canvas, dict) and open_canvas.get("id") == record["id"]
+                and workspace.get("revision") == record["revision"] and open_canvas != record["canvas"]):
+            return {"canvas": open_canvas, "updated": "open in the Atlas workspace", "source": "workspace"}
+        return None
+
+    def live_record(self, id, revision=None):
+        """Like :meth:`get`, overlaying unsaved user state when reading the latest revision."""
+        record = self.get(id, revision)
+        if record and revision is None:
+            live = self.live_state(record)
+            if live:
+                return {**record, "canvas": live["canvas"]}
+        return record
+
+    def sync_after_save(self, record, previous_revision=None):
+        """Discard the inline draft and advance the open workspace if it was parked on *previous_revision*."""
+        canvas_id = record["id"]
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?", (canvas_id, self.scope))
+            if previous_revision is not None:
+                row = db.execute("SELECT payload FROM documents WHERE owner=? AND kind='workspace' AND id='current'",
+                                 (self.scope,)).fetchone()
+                if row:
+                    ws = json.loads(row[0])
+                    open_canvas = ws.get("canvas")
+                    if (isinstance(open_canvas, dict) and open_canvas.get("id") == canvas_id
+                            and ws.get("revision") == previous_revision):
+                        ws["canvas"] = record["canvas"]
+                        ws["revision"] = record["revision"]
+                        self.put("workspace", "current", ws, db)
     def draft(self, canvas_id):
         record = self.doc('canvas_draft', canvas_id)
         if record:

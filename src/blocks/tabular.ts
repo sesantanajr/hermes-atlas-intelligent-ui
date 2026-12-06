@@ -31,14 +31,23 @@ export function tableRows(block: Extract<Block, { type: "table" }>, state: Inter
 
 /**
  * A number written the way people write them in a table: `R$ 1.234,56`, `1,234.56`, `45%`,
- * `-12`. Returns null for anything that is not one number.
+ * `-12`. Returns null for dates, times, phone numbers, codes and anything that is not one number.
  */
 export function parseNumber(text: string, locale: string = getLocale()): number | null {
-  let raw = String(text ?? "").trim();
-  if (!raw || raw.length > 40) return null;
-  const negative = /^\(.*\)$/.test(raw) || /^[-−–]/.test(raw.replace(/^[^\d\-−–(]*/, ""));
-  raw = raw.replace(/[^\d.,]/g, "");
-  if (!/\d/.test(raw)) return null;
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed || trimmed.length > 40) return null;
+  // Dates (`2026-12-06`, `15/03/2026`), clock times (`14:30`) and phone codes (`(11) 98765-4321`) are not numbers.
+  if (/[/:]/.test(trimmed) || /\d\s*[-−–]\s*\d/.test(trimmed) || /^\(\d+\)\s*\d/.test(trimmed)) return null;
+  const negative =
+    /^\([^()]+\)$/.test(trimmed) ||
+    /^[-−–]/.test(trimmed.replace(/^(?:R\$|US\$|BRL|USD|EUR|GBP|[$€£¥])\s*/i, ""));
+  const stripped = trimmed
+    .replace(/^\((.*)\)$/, "$1")
+    .replace(/^\s*(?:[-+−–]\s*)?(?:(?:R\$|US\$|BRL|USD|EUR|GBP|[$€£¥])\s*)?(?:[-+−–]\s*)?/i, "")
+    .replace(/\s*(?:%|R\$|US\$|BRL|USD|EUR|GBP|[$€£¥])\s*$/i, "")
+    .trim();
+  if (!stripped || /[^\d.,\s\u00a0]/.test(stripped) || !/\d/.test(stripped)) return null;
+  let raw = stripped.replace(/[\s\u00a0]/g, "");
   const dots = (raw.match(/\./g) ?? []).length,
     commas = (raw.match(/,/g) ?? []).length;
   if (dots && commas) {
@@ -54,6 +63,29 @@ export function parseNumber(text: string, locale: string = getLocale()): number 
   const value = Number(raw);
   if (!Number.isFinite(value)) return null;
   return negative ? -value : value;
+}
+
+/**
+ * Chronological key (UTC ms) for ISO (`YYYY-MM-DD`) and day-first (`DD/MM/YYYY`) date cells, with
+ * optional `HH:MM` time, so sorting a date column orders `02/12/2026` after `15/03/2026`.
+ */
+export function parseSortableDate(text: string): number | null {
+  const raw = String(text ?? "").trim();
+  if (!raw || raw.length > 32) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(raw);
+  if (iso) {
+    const [, y, m, d, hh = "0", mm = "0", ss = "0"] = iso;
+    const stamp = Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+    return Number.isFinite(stamp) ? stamp : null;
+  }
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(raw);
+  if (dmy) {
+    const [, d, m, y, hh = "0", mm = "0", ss = "0"] = dmy;
+    if (Number(m) < 1 || Number(m) > 12 || Number(d) < 1 || Number(d) > 31) return null;
+    const stamp = Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+    return Number.isFinite(stamp) ? stamp : null;
+  }
+  return null;
 }
 
 export type ColumnTotal = { kind: "sum" | "average"; value: number; prefix: string; suffix: string };
@@ -120,9 +152,60 @@ export function blockTable(block: Block, state: Interaction = {}): Tabular | nul
       };
     case "collection":
       return {
-        columns: [t("Item"), t("Descrição"), t("Nota")],
+        columns: [t("Item"), t("Descrição"), t("Nota{as_score}", { as_score: "" })],
         rows: block.items.map((item) => [item.title, item.description ?? "", item.score == null ? "" : String(item.score)]),
       };
+    case "facts":
+      return {
+        columns: [t("Item"), t("Valor")],
+        rows: block.entries.map((entry) => [entry.label, entry.value]),
+      };
+    case "glossary":
+      return {
+        columns: [t("Item"), t("Descrição")],
+        rows: block.entries.map((entry) => [entry.term, entry.definition]),
+      };
+    case "form": {
+      const filled = state.fields ?? {};
+      return {
+        columns: [t("Item"), t("Valor")],
+        rows: block.fields.map((f) => [f.label, filled[f.id] ?? ""]),
+      };
+    }
+    case "calculator":
+      return {
+        columns: [t("Item"), block.unit ? `${t("Valor")} (${block.unit})` : t("Valor")],
+        rows: block.inputs.map((inp) => [inp.label, String(inp.value)]),
+      };
+    case "product":
+      return {
+        columns: [t("Variante"), t("Preço"), t("Disponível")],
+        rows: block.variants.map((v) => [
+          v.label,
+          money(v.price_cents, block.currency),
+          v.available === false ? t("não") : t("sim"),
+        ]),
+      };
+    case "steps_list":
+      return {
+        columns: [t("Etapa"), t("Concluído"), t("Detalhes")],
+        rows: block.steps.map((step) => [step.title, values[step.id] === "1" ? t("sim") : t("não"), step.body]),
+      };
+    case "checklist_group": {
+      let chosen = new Set<string>();
+      try {
+        const parsed = values.selected ? JSON.parse(values.selected) : [];
+        if (Array.isArray(parsed)) chosen = new Set(parsed.filter((x): x is string => typeof x === "string"));
+      } catch {
+        /* ignore malformed selection */
+      }
+      return {
+        columns: [t("Grupo"), t("Tarefa"), t("Concluído")],
+        rows: block.groups.flatMap((group) =>
+          group.tasks.map((task) => [group.label, task.label, chosen.has(task.id) ? t("sim") : t("não")]),
+        ),
+      };
+    }
     case "kanban":
       return {
         columns: [t("Tarefa"), t("Coluna")],
@@ -146,7 +229,7 @@ export function blockTable(block: Block, state: Interaction = {}): Tabular | nul
           task.label,
           task.group ?? "",
           task.start,
-          task.end,
+          task.end || task.start,
           `${state.progress?.[task.id] ?? task.progress ?? 0}%`,
           task.owner ?? "",
         ]),

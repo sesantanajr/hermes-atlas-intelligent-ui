@@ -19,7 +19,7 @@ from ..schema.canvas import Canvas
 
 INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, either call atlas_render and write its `directive` line by itself in your reply, or, without that tool, emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]}. Each block has type,id,title. Never emit HTML or claim an unperformed action. Keep the active canvas state when relevant. Common blocks:
 text{text}; metric{value:string,detail?}; chart{points:[{label,value}],unit?}; series{kind:line|bar|area,x_axis:category|date,labels:[string],datasets:[{id,label,values:[number|null]}],unit?}; table{columns:[string],rows:[[string]]}; checklist{items:[string]}; comparison{options:[{name,description,features:[string]}]}; collection{items:[{id,title,description?,score?:0..100,source?:{title,url}}]}.
-calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[string],required?:bool}]}; gantt{tasks:[{id,label,start,end,progress?:0..100,owner?,milestone?,depends_on?:[string]}]}; calendar{events:[{id,title,date,time?,end_date?,category?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,note?}]}; tree{root:{id,label,detail?,badge?,children?:[...]}}; tabs or timeline{items:[{id,title,body,points?:[string]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_components lists 77 block types with schemas.'''
+calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[string],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[string]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:string|null,detail?,tone?}]}; tabs or timeline{items:[{id,title,body,points?:[string]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_components lists 77 block types with schemas.'''
 
 
 def instructions_for(prompt):
@@ -50,10 +50,12 @@ def extract(content):
         closing = re.match(r"[ \t]*\r?\n```[ \t]*(?:\r?\n|$)", tail)
         if not closing:
             raise ValueError("Unclosed canvas fence")
-        canvas = Canvas.model_validate(value)
+        if not isinstance(value, dict):
+            raise ValueError("Canvas must be a JSON object")
+        canvas = Canvas.model_validate({"id": "canvas-fenced", **value} if "id" not in value else value)
         text = display_text(content[:match.start()] + tail[closing.end():]).strip('\r\n').rstrip()
         return text, canvas, None
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         return content.strip('\r\n').rstrip(), None, "O canvas recebido é inválido. O conteúdo original foi preservado."
 
 

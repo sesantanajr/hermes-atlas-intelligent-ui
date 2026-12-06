@@ -7,17 +7,56 @@ import { intlLocale, t } from "../i18n";
 import camera from "./camera.webp";
 import cinema from "./cinema.webp";
 import focus from "./focus.mp4";
-import tone from "./tone.mp3";
 import "./miniapps.css";
 
-const bundled: Record<string, string> = {
-  "atlas:camera": camera,
-  "atlas:cinema": cinema,
-  "atlas:focus": focus,
-  "atlas:tone": tone,
+let cachedToneUrl = "";
+function bundledTone(): string {
+  if (cachedToneUrl) return cachedToneUrl;
+  const rate = 8000;
+  const samples = 4800;
+  const buf = new ArrayBuffer(44 + samples);
+  const view = new DataView(buf);
+  const write = (off: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  write(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  write(36, "data");
+  view.setUint32(40, samples, true);
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < samples; i++) {
+    const sec = i / rate;
+    const env = Math.min(1, i / 160) * Math.exp(-3.5 * sec);
+    bytes[44 + i] = Math.round(128 + 90 * env * Math.sin(2 * Math.PI * 440 * sec));
+  }
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  cachedToneUrl = "data:audio/wav;base64," + btoa(bin);
+  return cachedToneUrl;
+}
+
+const foldAccents = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+const bundled: Record<string, () => string> = {
+  "atlas:camera": () => camera,
+  "atlas:cinema": () => cinema,
+  "atlas:focus": () => focus,
+  "atlas:tone": bundledTone,
 };
 function safeMedia(src: string) {
-  if (Object.hasOwn(bundled, src)) return bundled[src];
+  if (Object.hasOwn(bundled, src)) return bundled[src]();
   try {
     const url = new URL(src);
     return url.protocol === "https:" && !url.username && !url.password
@@ -129,12 +168,17 @@ type Props = {
   onAction?: (text: string) => void;
 };
 export function ExperienceView({ block: b, state, change, onAction }: Props) {
+  const [draftQty, setDraftQty] = useState<Record<string, string>>({});
   const v = Object.assign(
     Object.create(null) as Record<string, string>,
     state.values,
   );
-  const set = (key: string, value: string) =>
-    change({ values: { ...v, [key]: value } });
+  const set = (key: string, value: string | undefined) => {
+    const next = { ...v };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    change({ values: next });
+  };
   switch (b.type) {
     case "image":
       return (
@@ -255,12 +299,9 @@ export function ExperienceView({ block: b, state, change, onAction }: Props) {
       );
     }
     case "places": {
-      const q = (v.query ?? "").toLocaleLowerCase(intlLocale());
+      const q = foldAccents(v.query ?? "");
       const filtered = b.places.filter((p) =>
-        [p.label, p.address, p.category, p.detail]
-          .join(" ")
-          .toLocaleLowerCase(intlLocale())
-          .includes(q),
+        foldAccents([p.label, p.address, p.category, p.detail].join(" ")).includes(q),
       );
       return (
         <div className="atlas-directory">
@@ -364,7 +405,9 @@ export function ExperienceView({ block: b, state, change, onAction }: Props) {
                     <select
                       aria-label={t("Mover {task}", { task: task.label })}
                       value={col.id}
-                      onChange={(e) => set(task.id, e.target.value)}
+                      onChange={(e) =>
+                        set(task.id, e.target.value === task.column ? undefined : e.target.value)
+                      }
                     >
                       {b.columns.map((c) => (
                         <option value={c.id} key={c.id}>
@@ -429,11 +472,34 @@ export function ExperienceView({ block: b, state, change, onAction }: Props) {
                 min="0"
                 max="999"
                 step="1"
-                value={qty(item)}
+                value={Object.hasOwn(draftQty, item.id) ? draftQty[item.id] : String(qty(item))}
                 onChange={(e) => {
-                  const n = e.target.valueAsNumber;
-                  if (Number.isInteger(n) && n >= 0 && n <= 999)
-                    set(item.id, String(n));
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    setDraftQty((prev) => ({ ...prev, [item.id]: "" }));
+                    return;
+                  }
+                  const n = Number(raw);
+                  if (Number.isInteger(n) && n >= 0 && n <= 999) {
+                    setDraftQty((prev) => {
+                      const copy = { ...prev };
+                      delete copy[item.id];
+                      return copy;
+                    });
+                    const base = item.quantity ?? 1;
+                    set(item.id, n === base ? undefined : String(n));
+                  }
+                }}
+                onBlur={() => {
+                  if (Object.hasOwn(draftQty, item.id)) {
+                    setDraftQty((prev) => {
+                      const copy = { ...prev };
+                      delete copy[item.id];
+                      return copy;
+                    });
+                    const base = item.quantity ?? 1;
+                    set(item.id, base === 0 ? undefined : "0");
+                  }
                 }}
               />
             </label>

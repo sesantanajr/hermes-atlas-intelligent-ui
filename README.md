@@ -17,11 +17,12 @@ portal Atlas) ou como uma página HTML. Na mensagem seguinte, o agente já sabe 
 
 ![Um painel "Migração para o Microsoft 365" dentro de uma resposta no Hermes Desktop, com busca rápida, indicadores e um cronograma](docs/screenshots/desktop-conversation.png)
 
-**Versão 1.2.1**: compatibilidade completa com conversas do Atlas Desktop, portal Atlas e bots
-especialistas pela API do Hermes (`::atlas{…}` entregue em todas as superfícies interativas),
-resumo automático para **Alternativa em texto** e idioma instantâneo no protocolo do quadro,
-exportações PNG/PDF/CSV também no painel do workspace, busca sem acentos em tabelas, diagnósticos
-ampliados no `hermes atlas doctor` e extensão do Hermes Desktop abaixo de 512 KB. [O que mudou](CHANGELOG.md)
+**Versão 1.2.1**: compatibilidade integral com Atlas Desktop, portal Atlas e bots especialistas pela
+API do Hermes (`::atlas{…}` entregue em todas as superfícies interativas), preservação automática de
+rascunhos e edições do usuário em `atlas_update` e exportações, mira interativa nos gráficos de
+séries, busca sem acentos em SQLite e em tabelas, descrições naturais para os 21 blocos interativos,
+ponte RPC com loop persistente, exportações PNG/PDF/CSV no painel do workspace e extensão do Hermes
+Desktop enxuta em 466 KB. [O que mudou](CHANGELOG.md)
 
 ## Destaques
 

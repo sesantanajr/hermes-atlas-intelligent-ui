@@ -12,6 +12,7 @@ Registration is cheap by design: it imports no pydantic model and opens no datab
 costs a few milliseconds of Hermes's start-up. Surfaces that only some Hermes releases offer are
 feature-detected, and an optional registration that fails is logged, never fatal.
 """
+import inspect
 import logging
 import os
 from pathlib import Path
@@ -121,6 +122,22 @@ def warn_about_earlier_install(root=PLUGIN_ROOT):
                            "atlas tools; remove it with: hermes plugins remove %s", name, name)
 
 
+def _register_command(ctx, settings):
+    function = getattr(ctx, "register_command", None)
+    if not callable(function):
+        logger.debug("Atlas: this Hermes has no ctx.register_command; skipping")
+        return False
+    handler = commands.make_handler(settings)
+    common = {"description": commands.DESCRIPTION, "args_hint": commands.ARGS_HINT}
+    try:
+        supports_busy = "busy_policy" in inspect.signature(function).parameters
+    except (TypeError, ValueError):
+        supports_busy = False
+    if supports_busy:
+        return _optional(ctx, "register_command", commands.NAME, handler, busy_policy="dispatch", **common)
+    return _optional(ctx, "register_command", commands.NAME, handler, **common)
+
+
 def register(ctx):
     warn_about_earlier_install()
     settings = Settings(ctx)
@@ -132,8 +149,7 @@ def register(ctx):
                           description=schema["description"].split(". ")[0] + ".", emoji=EMOJI, **extra)
     ctx.register_hook("pre_llm_call", hooks.make_pre_llm_call(settings))
     rpc.register(ctx)
-    _optional(ctx, "register_command", commands.NAME, commands.make_handler(settings),
-              description=commands.DESCRIPTION, args_hint=commands.ARGS_HINT)
+    _register_command(ctx, settings)
     # Under plugins.isolation: host, Hermes runs terminal commands of plugins only from its own
     # process and logs a warning for every registration attempted inside the plugin host.
     if os.environ.get("HERMES_PLUGIN_HOST_PROCESS") != "1":

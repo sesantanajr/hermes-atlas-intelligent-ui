@@ -6,6 +6,7 @@ bridge without loading the HTTP stack, as it does for everything else.
 import threading
 
 _app = None
+_transport = None
 _app_lock = threading.Lock()
 
 
@@ -22,6 +23,16 @@ def application():
         return _app
 
 
+def _asgi_transport():
+    global _transport
+    app = application()
+    with _app_lock:
+        if _transport is None:
+            import httpx
+            _transport = httpx.ASGITransport(app=app)
+        return _transport
+
+
 async def dispatch(method, path, query, body, scope):
     """``{status, body}`` for one request against the router, through ASGI (no socket)."""
     import httpx
@@ -29,8 +40,7 @@ async def dispatch(method, path, query, body, scope):
     headers = {"content-type": "application/json"} if body is not None else {}
     if scope:
         headers["x-atlas-workspace"] = scope
-    transport = httpx.ASGITransport(app=application())
-    async with httpx.AsyncClient(transport=transport, base_url="http://atlas.rpc") as client:
+    async with httpx.AsyncClient(transport=_asgi_transport(), base_url="http://atlas.rpc") as client:
         response = await client.request(method, path + ("?" + query if query else ""), content=body,
                                         headers=headers, timeout=60)
     try:

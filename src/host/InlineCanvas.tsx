@@ -18,6 +18,7 @@ import {
   ExternalLink,
   LayoutGrid,
   LoaderCircle,
+  MessageSquarePlus,
   RotateCcw,
 } from "lucide-react";
 import "../theme";
@@ -26,6 +27,7 @@ import { getLocale, t, useLocale } from "../i18n";
 import { canvasCsv } from "../blocks/tabular";
 import { downloadTextFile, exportPdf, exportPng, safeName } from "../blocks/exporters";
 import { ExportMenu, type ExportHandlers } from "./ExportMenu";
+import { changesMessage, describeChanges } from "./embed";
 import type {
   Canvas as CanvasData,
   Draft,
@@ -295,8 +297,11 @@ export function InlineCanvas({
   const exportFile = async (format: "html" | "markdown") => {
     if (!record) return;
     try {
+      if (latest.current) await flush();
+      await queue.current;
+      const revParam = edited ? "" : `&revision=${record.revision}`;
       const file = await api<ExportedFile>(
-        `${path}/export?format=${format}&revision=${record.revision}`,
+        `${path}/export?format=${format}${revParam}&locale=${encodeURIComponent(getLocale())}`,
       );
       downloadText(file.filename, file.content, file.media_type);
     } catch {
@@ -367,6 +372,8 @@ export function InlineCanvas({
       </p>,
     );
 
+  const changedLines = describeChanges(record.canvas, canvas);
+
   return frame(
     <>
       <header className="inline-head">
@@ -394,6 +401,16 @@ export function InlineCanvas({
               >
                 <RotateCcw size={16} />
               </button>
+              {changedLines.length > 0 && (host.insertIntoChat || host.writeClipboard) && (
+                <button
+                  className="icon-button"
+                  aria-label={t("Enviar alterações ao chat")}
+                  title={t("Enviar alterações ao chat")}
+                  onClick={() => void action(changesMessage(canvas, changedLines))}
+                >
+                  <MessageSquarePlus size={16} />
+                </button>
+              )}
               <button
                 className="btn small"
                 disabled={saving}

@@ -135,6 +135,9 @@ class Toolbox:
         else:
             how = (f"If the user is in Hermes Desktop or the Atlas chat, write this line by itself in your reply "
                    f"to show the canvas inline: {line} Otherwise summarise it in plain text. " + library)
+        if surfaces.in_delegated_child(self.ctx):
+            extra["delegated"] = True
+            how += " Return `id` and `directive` (or `media`) to the parent agent so it can include it in the user reply."
         return {"surface": surface or "unknown", "show": mode, "directive": line, **extra, "present": how}
 
     def _announce(self, session_id, record):
@@ -157,10 +160,12 @@ class Toolbox:
     def _saved(self, store, record, kwargs, verb):
         """Everything after the canvas is stored. It is saved at this point, so nothing here may turn
         the call into a failure: the model would retry and create a duplicate canvas."""
-        session_id = str(kwargs.get("session_id") or "")
+        session_id = surfaces.current_session_id(kwargs)
+        session_key = surfaces.current_session_key(kwargs)
         try:
             store.link_canvas(record["id"], record["revision"], session_id=session_id,
-                              conversation_id=str(kwargs.get("conversation_id") or ""))
+                              conversation_id=str(kwargs.get("conversation_id") or ""),
+                              session_key=session_key)
         except Exception as exc:  # the link only drives "the user changed it" hints
             logger.warning("Atlas saved canvas %s but could not link it to the session: %s", record["id"], exc)
         self._announce(session_id, record)
@@ -168,7 +173,6 @@ class Toolbox:
         result = {"id": record["id"], "revision": record["revision"], "title": canvas.get("title", ""),
                   "blocks": len(canvas.get("blocks", [])), "status": verb}
         try:
-            session_key = surfaces.current_session_key(kwargs)
             return {**result, **self._presentation(store, record, session_id, session_key)}
         except Exception as exc:
             logger.warning("Atlas saved canvas %s but could not prepare its presentation: %s", record["id"], exc)
@@ -204,7 +208,10 @@ class Toolbox:
         if query or category:
             matches = [{"type": m["type"], "label": m.get("label_en") or m["label"], "category": m.get("category_en", m["category"]),
                         "purpose": m.get("summary", "")} for m in catalog.search(query, category)]
-            return {"matches": matches, "next": "Call atlas_components(type=...) for the schema and an example."}
+            result = {"matches": matches, "next": "Call atlas_components(type=...) for the schema and an example."}
+            if category and not matches:
+                result["valid_categories"] = [g["id"] for g in catalog.categories()]
+            return result
         groups = []
         for group in catalog.categories():
             members = [catalog.entry(name) for name in group["types"]]
@@ -215,6 +222,8 @@ class Toolbox:
 
     def render(self, args, **kwargs):
         data = args.get("canvas")
+        if data is None and isinstance(args.get("title"), str) and isinstance(args.get("blocks"), list):
+            data = {k: v for k, v in args.items() if k != "expected_revision"}
         if not isinstance(data, dict):
             raise ToolError("`canvas` must be an object with `title` and `blocks`.")
         store = _store()
@@ -227,6 +236,8 @@ class Toolbox:
             canvas = canvas_ops.validate({**data, "id": canvas_ops.new_id()})
             expected, verb = 0, "created"
         record = _save(store, canvas, expected)
+        if verb == "updated":
+            store.sync_after_save(record, previous_revision=expected)
         return self._saved(store, record, kwargs, verb)
 
     def update(self, args, **kwargs):
@@ -241,9 +252,11 @@ class Toolbox:
         if current["revision"] != expected:
             raise ToolError(f"The canvas is now at revision {current['revision']}, not {expected}: the user or another "
                             "turn changed it. Read it again with atlas_get, then retry.")
-        canvas = canvas_ops.validate(canvas_ops.apply_operations(current["canvas"], args.get("operations")))
+        live = store.live_state(current)
+        base = live["canvas"] if live else current["canvas"]
+        canvas = canvas_ops.validate(canvas_ops.apply_operations(base, args.get("operations")))
         record = _save(store, canvas, expected)
-        store.discard_draft(canvas_id)
+        store.sync_after_save(record, previous_revision=expected)
         return self._saved(store, record, kwargs, "updated")
 
     def get(self, args, **kwargs):
@@ -258,16 +271,17 @@ class Toolbox:
             raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_list to find it."))
         canvas, result = record["canvas"], {"id": record["id"], "revision": record["revision"], "updated": record["updated"]}
         if revision is None:
-            live = _live_state(store, record)
+            live = store.live_state(record)
             if live:
                 canvas = live["canvas"]
                 result["unsaved_user_changes"] = live["updated"]
-            store.mark_seen(canvas_id)
         result["title"] = canvas.get("title", "")
         if view == "text":
             from ..render import render_canvas
             result["text"] = render_canvas(canvas, locale=resolve_locale(self.settings.locale), max_chars=24_000,
                                            revision=record["revision"])
+            if revision is None:
+                store.mark_seen(canvas_id)
             return result
         outline = [{"id": b.get("id"), "type": b.get("type"), "title": b.get("title")} for b in canvas.get("blocks", [])]
         if view == "outline":
@@ -281,6 +295,8 @@ class Toolbox:
         if len(_dump(canvas)) > RESULT_LIMIT:
             return {**result, "blocks": outline, "too_large": True,
                     "hint": "The canvas is too large to return at once. Pass `blocks` with the ids you need, or view='text'."}
+        if revision is None:
+            store.mark_seen(canvas_id)
         return {**result, "canvas": canvas}
 
     def listing(self, args, **kwargs):
@@ -298,12 +314,16 @@ class Toolbox:
         if kind not in ("html", "markdown", "json"):
             raise ToolError("`format` must be 'html', 'markdown' or 'json'.")
         store = _store()
-        record = store.get(canvas_id, revision)
+        record = store.live_record(canvas_id, revision)
         if not record:
-            raise ToolError(f"No canvas with id '{canvas_id}'. Use atlas_list to find it.")
+            raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_list to find it."))
         path = write_export(record, kind, resolve_locale(self.settings.locale))
+        try:
+            byte_len = path.stat().st_size
+        except OSError:
+            byte_len = 0
         return {"id": record["id"], "revision": record["revision"], "format": kind, "path": str(path),
-                "bytes": path.stat().st_size, "media": f"MEDIA:{path}",
+                "bytes": byte_len, "media": f"MEDIA:{path}",
                 "present": "To deliver the file, write the `media` line by itself in your reply: Hermes Desktop shows "
                            "it as a file card and messaging apps attach it. In a terminal session, give the path instead."}
 
@@ -313,16 +333,8 @@ class Toolbox:
 
 
 def _live_state(store, record):
-    """The user's unsaved state of this revision: an inline-canvas draft or the Atlas workspace."""
-    draft = store.draft(record["id"])
-    if draft and draft.get("base_revision") == record["revision"] and draft["canvas"] != record["canvas"]:
-        return {"canvas": draft["canvas"], "updated": draft["updated"]}
-    workspace = store.doc("workspace", "current") or {}
-    open_canvas = workspace.get("canvas")
-    if (isinstance(open_canvas, dict) and open_canvas.get("id") == record["id"]
-            and workspace.get("revision") == record["revision"] and open_canvas != record["canvas"]):
-        return {"canvas": open_canvas, "updated": "open in the Atlas workspace"}
-    return None
+    """Backwards-compatible alias for :meth:`Store.live_state`."""
+    return store.live_state(record)
 
 
 def _slug(text):

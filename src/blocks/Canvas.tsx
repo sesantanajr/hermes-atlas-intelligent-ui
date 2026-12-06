@@ -187,7 +187,9 @@ function layoutClass(state: Interaction, editable: boolean) {
 function Component({ block, state, change, onAction, index, chrome, noteNode, sectionProps, extraClass }: Props & Frame) {
   const set = (patch: Partial<Interaction>) =>
     change(block, { ...state, ...patch });
-  const checked = state.checked || [];
+  const checked = (state.checked || []).filter(
+    (x, pos, arr) => block.type !== "checklist" || (Number.isInteger(x) && x >= 0 && x < block.items.length && arr.indexOf(x) === pos),
+  );
   const classes = `atlas-block ${block.type} ${layoutClass(state, !!chrome)} ${extraClass ?? ""}`.trim();
   const style = { ["--atlas-i" as string]: index } as React.CSSProperties;
   if (block.type === "metric")
@@ -552,6 +554,7 @@ export function Canvas({
               type="search"
               aria-label={t("Filtrar blocos do canvas")}
               placeholder={t("Filtrar blocos...")}
+              maxLength={200}
               value={blockFilter}
               onChange={(e) => setBlockFilter(e.target.value)}
             />

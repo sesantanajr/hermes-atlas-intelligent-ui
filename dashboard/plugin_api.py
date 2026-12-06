@@ -39,6 +39,8 @@ def _load_package():
         return name
     digest = hashlib.sha256(str(_PACKAGE_DIR).encode("utf-8")).hexdigest()[:12]
     name = f"_hermes_atlas_{digest}"
+    if name in sys.modules:
+        return name
     spec = importlib.util.spec_from_file_location(
         name, _PACKAGE_DIR / "__init__.py", submodule_search_locations=[str(_PACKAGE_DIR)])
     if spec is None or spec.loader is None:

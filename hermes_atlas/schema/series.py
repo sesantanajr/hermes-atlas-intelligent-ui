@@ -8,6 +8,15 @@ from pydantic import Field, model_validator
 from .base import Block, Identifier, Label, Number, Strict
 
 
+def _is_iso_date(label: str) -> bool:
+    if len(label) != 10:
+        return False
+    try:
+        return date.fromisoformat(label).isoformat() == label
+    except ValueError:
+        return False
+
+
 class Dataset(Strict):
     id: Identifier
     label: Label
@@ -33,7 +42,7 @@ class SeriesChart(Block):
         if any(len(series.values) != len(self.labels) for series in self.datasets):
             raise ValueError("Each label needs one value or null in every dataset")
         if self.x_axis == "date":
-            if any(date.fromisoformat(label).isoformat() != label for label in self.labels):
+            if any(not _is_iso_date(label) for label in self.labels):
                 raise ValueError("Date axes require ISO dates in YYYY-MM-DD format")
             if self.labels != sorted(self.labels):
                 raise ValueError("Date axes require chronological labels")

@@ -89,8 +89,12 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
 ## Rules that keep a canvas valid
 
 - Blocks are declarative JSON. There is no HTML, script, formula language or custom styling.
-- Numbers are JSON numbers, not strings. Dates are `YYYY-MM-DD`. Images, audio and video need
-  HTTPS URLs; never invent a URL.
+- Numbers are JSON numbers, not strings (though `metric.value`, `facts`, `table.rows` and
+  `collection` metadata coerce plain numbers cleanly). Dates are `YYYY-MM-DD`.
+- Images, audio and video need HTTPS URLs without credentials; never invent a URL. Built-in offline
+  placeholders are available when no URL exists: `illustration: "coast"|"orbit"|"rain"|"dining"` on
+  `collection` items, `illustration: "camera"` on `diagram`, `src: "atlas:camera"|"atlas:cinema"` on
+  `image`/`gallery`, `src: "atlas:focus"` on `video`, and `src: "atlas:tone"` on `audio`.
 - Label made-up data as an example in the title or description. Put real sources in `sources`
   as `{title, url}`.
 - Up to 32 blocks and 256 KB per canvas. Prefer four to eight focused blocks.
@@ -111,6 +115,48 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
 | Learning | `flashcards`, `quiz`, `glossary`, `tabs`, `accordion` |
 | Places | `map`, `route`, `places` |
 | Narrative | `heading`, `markdown`, `callout`, `article`, `quote` |
+
+## Quick block shapes
+
+Every block requires `type`, `id`, `title`. For the common blocks below you can call `atlas_render`
+directly; call `atlas_components(types=[...])` only when you need one of the other 49 specialized
+blocks or are unsure about constraints:
+
+```text
+metric:         {value, detail?}
+callout:        {body, tone?: "neutral"|"info"|"success"|"warning"}
+facts:          {entries: [{label, value}]}
+markdown:       {body}
+tabs|timeline:  {items: [{id, title, body, points?: [str], when?, status?: "done"|"current"|"upcoming"}]}
+accordion:      {items: [{id, title, body}]}
+steps_list:     {steps: [{id, title, body}]}
+cards:          {items: [{id, title, body, prompt?}]}
+table:          {columns: [str], rows: [[str]]}
+comparison:     {options: [{name, description, features: [str]}]}  # 2..4 options
+collection:     {items: [{id, title, description?, metadata?: {k: v}, score?: 0..100, source?: {title, url}, illustration?}]}
+checklist:      {items: [str]}
+checklist_group:{groups: [{id, label, tasks: [{id, label, detail?}]}]}
+series:         {kind?: "line"|"bar"|"area", x_axis?: "category"|"date", labels: [str], datasets: [{id, label, values: [num|null]}], unit?}
+chart:          {points: [{label, value}], unit?}
+donut|pie|treemap|funnel: {items: [{label, value}], unit?}  # funnel values must be non-increasing
+ranking|waterfall: {items: [{label, value}], start?: num, unit?}
+radar:          {axes: [{label, value, max}]}  # 3..12 axes
+gauge:          {min?: num, max?: num, value: num, unit?}
+progress:       {completed: num, total: num, unit?}
+dashboard:      {breakdown_label, unit?, periods: [{id, label, metrics: [{label, value: num|null, unit?}], breakdown: [{label, value}]}]}  # >=2 periods, same metric labels
+gantt:          {tasks: [{id, label, start: "YYYY-MM-DD", end?: "YYYY-MM-DD", progress?: 0..100, group?, owner?, milestone?: bool, depends_on?: [id]}], today?}
+calendar:       {events: [{id, label, date: "YYYY-MM-DD", end?, time?: "HH:MM", tone?, detail?}], month?: "YYYY-MM"}
+matrix:         {x_axis, y_axis, quadrants: [{id, label, hint?}] (4), items: [{id, label, quadrant, detail?}]}
+tree:           {nodes: [{id, label, parent?: id|null, detail?, tone?}]}  # exactly 1 root (parent: null)
+kanban:         {columns: [{id, label}] (2..8), tasks: [{id, label, column}]}
+budget_planner: {currency: "BRL"|"EUR"|"USD"|"GBP", limit_cents: int, items: [{id, label, price_cents: int, quantity?: int}]}
+calculator:     {operation: "sum"|"product"|"split"|"compound", inputs: [{label, value, min, max, step}], unit?}
+form:           {fields: [{id, label, kind?: "text"|"number"|"select"|"date"|"textarea"|"checkbox"|"radio", options?: [str], required?: bool}], submit_label?}
+quiz:           {question, options: [{id, label, detail?}], answer_id, explanation}
+flashcards:     {items: [{id, question, answer}]}
+map:            {pins: [{id, label, lat, lon, detail?}]}
+route:          {items: [{id, title, body, lat, lon}]}  # >=2 stops
+```
 
 ## Example
 

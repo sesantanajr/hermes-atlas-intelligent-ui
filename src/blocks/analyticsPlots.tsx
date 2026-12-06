@@ -67,7 +67,7 @@ export function Slices({
             )}
           </title>
         );
-        if (portion === 1)
+        if (portion >= 0.999999)
           return (
             <circle
               key={i}
@@ -217,14 +217,14 @@ export function Radar({ axes, title }: { axes: RadarAxis[]; title: string }) {
         );
       })}
       <polygon
-        points={polygon(axes.map((a) => a.value / a.max))}
+        points={polygon(axes.map((a) => (a.max ? a.value / a.max : 0)))}
         fill={ink(0)}
         fillOpacity=".25"
         stroke={ink(0)}
         strokeWidth="2"
       />
       {axes.map((a, i) => {
-        const [x, y] = p(i, (82 * a.value) / a.max);
+        const [x, y] = p(i, a.max ? (82 * a.value) / a.max : 0);
         return (
           <circle key={a.label} cx={x} cy={y} r="3" fill={ink(0)}>
             <title>
@@ -334,8 +334,9 @@ export function Waterfall({ b }: { b: AnalyticsBlock<"waterfall"> }) {
 }
 export function Gauge({ b }: { b: AnalyticsBlock<"gauge"> }) {
   const min = b.min ?? 0,
-    max = b.max ?? 100;
-  const angle = Math.PI * (1 - (b.value - min) / (max - min));
+    max = b.max ?? 100,
+    ratio = Math.max(0, Math.min(1, (b.value - min) / (max - min || 1)));
+  const angle = Math.PI * (1 - ratio);
   return (
     <Frame label={b.title} box="0 0 320 160">
       <path d="M55 120 A105 105 0 0 1 265 120" className="ana-dial-track" />
@@ -345,7 +346,7 @@ export function Gauge({ b }: { b: AnalyticsBlock<"gauge"> }) {
         stroke={ink(0)}
         strokeWidth="12"
         pathLength="100"
-        strokeDasharray={`${(100 * (b.value - min)) / (max - min)} 100`}
+        strokeDasharray={`${100 * ratio} 100`}
       />
       <line
         x1="160"

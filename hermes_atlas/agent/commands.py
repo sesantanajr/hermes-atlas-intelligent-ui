@@ -42,14 +42,28 @@ def _earlier_install_left_something():
         return False
 
 
-def find_canvas(store, query, revision=None):
+def find_canvas(store, query, revision=None, *, live=False):
     """A canvas by exact id, else the most recently updated one whose title contains *query*."""
+    getter = store.live_record if live and revision is None else store.get
     if _ID.match(query):
-        record = store.get(query, revision)
+        record = getter(query, revision)
         if record:
             return record
     matches = store.list(0, 1, query)
-    return store.get(matches[0]["id"], revision) if matches else None
+    return getter(matches[0]["id"], revision) if matches else None
+
+
+def show_canvas(query, *, revision=None, rich=True, locale="pt"):
+    """Render *query* as Markdown for CLI or slash commands."""
+    from ..render import render_canvas
+    from ..storage.store import Store
+
+    store = Store()
+    record = find_canvas(store, query, revision, live=revision is None)
+    if not record:
+        return text(locale, "not_found", query=query)
+    return render_canvas(record["canvas"], locale=locale, tables=rich, revision=record["revision"],
+                         max_chars=12_000 if rich else 3_500)
 
 
 def run(raw_args, *, platform="", locale="pt"):
@@ -83,13 +97,30 @@ def run(raw_args, *, platform="", locale="pt"):
             return text(locale, "usage")
         exporting = action in ("export", "exportar")
         option = rest[-1].lower() if len(rest) > 1 else ""
-        kind, revision = "html", None
-        if exporting and option in _FORMATS:
-            kind, rest = _FORMATS[option], rest[:-1]
-        elif not exporting and option.isdigit() and int(option) > 0:
-            revision, rest = int(option), rest[:-1]
-        query = " ".join(rest)
-        record = find_canvas(store, query, revision)
+        kind, revision, record = "html", None, None
+        if exporting:
+            if option in _FORMATS:
+                kind, rest = _FORMATS[option], rest[:-1]
+                query = " ".join(rest)
+                record = find_canvas(store, query, None, live=True)
+            else:
+                query = " ".join(rest)
+                record = find_canvas(store, query, None, live=True)
+                if not record and len(rest) > 1 and find_canvas(store, " ".join(rest[:-1]), None, live=True):
+                    return text(locale, "bad_format")
+        else:
+            if option.isdigit() and int(option) > 0:
+                revision_candidate = int(option)
+                short_query = " ".join(rest[:-1])
+                record = find_canvas(store, short_query, revision_candidate, live=False)
+                if record:
+                    query, revision = short_query, revision_candidate
+                else:
+                    query = " ".join(rest)
+                    record = find_canvas(store, query, None, live=True)
+            else:
+                query = " ".join(rest)
+                record = find_canvas(store, query, None, live=True)
         if not record:
             return text(locale, "not_found", query=query)
         if exporting:

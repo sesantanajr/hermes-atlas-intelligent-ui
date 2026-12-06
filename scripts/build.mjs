@@ -18,10 +18,11 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-const loader = { ".webp": "dataurl", ".mp3": "dataurl", ".mp4": "dataurl", ".svg": "dataurl" };
+const loader = { ".webp": "dataurl", ".mp4": "dataurl", ".svg": "dataurl" };
 const common = {
   bundle: true,
   minify: true,
+  charset: "utf8",
   legalComments: "none",
   target: "es2022",
   jsx: "automatic",

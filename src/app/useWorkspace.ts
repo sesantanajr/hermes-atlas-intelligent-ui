@@ -130,7 +130,8 @@ export function useWorkspace(api: ReturnType<typeof createClient>["request"]) {
       w.chat_id === next.chat_id &&
       w.canvas === next.canvas &&
       w.revision === next.revision &&
-      w.theme === next.theme
+      w.theme === next.theme &&
+      w.locale === next.locale
     )
       return;
     s.value = next;

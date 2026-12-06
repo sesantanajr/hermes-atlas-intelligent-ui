@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
-from pydantic import Field, field_validator, model_validator, HttpUrl
-from .base import Strict, Block, Text, Label, Identifier, Number
+from pydantic import BeforeValidator, Field, field_validator, model_validator, HttpUrl
+from .base import Strict, Block, Text, Label, Identifier, Number, coerce_cell, coerce_scalar, no_bool
 from .series import SeriesChart
 from .explore import Tabs, Timeline
 from .spatial import Diagram, Route
@@ -19,7 +19,7 @@ class TextBlock(Block):
 
 class Metric(Block):
     type: Literal["metric"]
-    value: Label
+    value: Annotated[Label, BeforeValidator(coerce_scalar)]
     detail: Text = ""
 
 
@@ -37,7 +37,7 @@ class Chart(Block):
 class Table(Block):
     type: Literal["table"]
     columns: Annotated[list[Label], Field(min_length=1, max_length=12)]
-    rows: Annotated[list[list[Text]], Field(max_length=200)]
+    rows: Annotated[list[list[Annotated[Text, BeforeValidator(coerce_cell)]]], Field(max_length=200)]
 
     @model_validator(mode="after")
     def rectangular(self):
@@ -66,13 +66,20 @@ class Source(Strict):
     title: Label
     url: HttpUrl
 
+    @field_validator("url")
+    @classmethod
+    def safe_source_url(cls, url):
+        if url.username or url.password:
+            raise ValueError("Source URL must not contain credentials")
+        return url
+
 
 class CollectionItem(Strict):
     id: Identifier
     title: Label
     description: Annotated[str, Field(max_length=1000)] = ""
-    metadata: Annotated[dict[Label, Label], Field(max_length=8)] = {}
-    score: Annotated[float | None, Field(ge=0, le=100, allow_inf_nan=False)] = None
+    metadata: Annotated[dict[Label, Annotated[Label, BeforeValidator(coerce_scalar)]], Field(max_length=8)] = {}
+    score: Annotated[float | None, BeforeValidator(no_bool), Field(ge=0, le=100, allow_inf_nan=False)] = None
     source: Source | None = None
     image_url: HttpUrl | None = None
     illustration: Literal["coast", "orbit", "rain", "dining"] | None = None
@@ -134,10 +141,11 @@ class FormField(Strict):
 
     @model_validator(mode="after")
     def valid_options(self):
-        if self.kind in {"select", "radio"} and not self.options:
-            raise ValueError("Choice fields need options")
-        if self.kind == "radio" and len(set(self.options)) != len(self.options):
-            raise ValueError("Choice fields need distinct options")
+        if self.kind in {"select", "radio"}:
+            if not self.options:
+                raise ValueError("Choice fields need options")
+            if len(set(self.options)) != len(self.options):
+                raise ValueError("Choice fields need distinct options")
         return self
 
 
@@ -155,8 +163,8 @@ class Form(Block):
 
 class Interaction(Strict):
     values: Annotated[dict[Identifier, Annotated[str, Field(max_length=4000)]], Field(max_length=64)] = {}
-    checked: Annotated[list[Annotated[int, Field(ge=0, le=39)]], Field(max_length=40)] = []
-    selected: Annotated[int | None, Field(ge=0, le=3)] = None
+    checked: Annotated[list[Annotated[int, Field(strict=True, ge=0, le=39)]], Field(max_length=40)] = []
+    selected: Annotated[int | None, Field(strict=True, ge=0, le=3)] = None
     query: Annotated[str, Field(max_length=300)] = ""
     sort_column: Annotated[int | None, Field(ge=0, le=11)] = None
     sort_reverse: bool = False
@@ -219,6 +227,24 @@ class Canvas(Strict):
                 validate_planning_state(block, interaction.values)
             elif interaction.values:
                 raise ValueError("Unexpected values for this block")
+            if interaction.checked:
+                if (not isinstance(block, Checklist)
+                        or len(set(interaction.checked)) != len(interaction.checked)
+                        or any(idx >= len(block.items) for idx in interaction.checked)):
+                    raise ValueError("Checked items must reference distinct items of this checklist")
+            if interaction.selected is not None:
+                if not isinstance(block, Comparison) or interaction.selected >= len(block.options):
+                    raise ValueError("Selected option must belong to a comparison block")
+            if interaction.fields:
+                if not isinstance(block, Form):
+                    raise ValueError("Form fields must belong to a form block")
+                by_id = {f.id: f for f in block.fields}
+                if not set(interaction.fields) <= set(by_id):
+                    raise ValueError("Form state references an unknown field")
+                for fid, fval in interaction.fields.items():
+                    spec = by_id[fid]
+                    if spec.kind in {"select", "radio"} and fval and fval not in spec.options:
+                        raise ValueError("Form choice must match one of the configured options")
             if interaction.active_item is not None and (
                 not isinstance(block, (Tabs, Timeline, Route, Diagram, Flashcards))
                 or interaction.active_item not in {item.id for item in block.items}
@@ -239,8 +265,9 @@ class Canvas(Strict):
                         or len(selected) != len(interaction.selected_ids)
                         or not selected.issubset({item.id for item in block.items})):
                     raise ValueError("Selection must reference distinct items of the collection")
-            if (isinstance(block, Table) and interaction.sort_column is not None
-                    and interaction.sort_column >= len(block.columns)):
+            if interaction.sort_column is not None and (
+                not isinstance(block, Table) or interaction.sort_column >= len(block.columns)
+            ):
                 interaction.sort_column = None
             if interaction.cells:
                 if not isinstance(block, Table):

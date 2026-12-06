@@ -8,6 +8,7 @@ schema models, and a malformed block degrades to its title instead of raising.
 """
 import json
 import math
+import re
 
 _WORDS = {
     "pt": {
@@ -138,12 +139,18 @@ def _calculate(operation, numbers):
     return None
 
 
-def _sections(w, items, body_key="body", ordered=False, done=()):
+def _blockquote(text):
+    lines = str(text or "").strip().splitlines()
+    return "\n".join(f"> {line}" if line else ">" for line in lines) if lines else ">"
+
+
+def _sections(w, items, body_key="body", ordered=False, done=(), active=None):
     for index, item in enumerate(items, start=1):
         mark = f"{index}." if ordered else "-"
         check = " ✓" if item.get("id") in done else ""
+        selected = f" ← {w.t('selected')}" if active and item.get("id") == active else ""
         when = f" ({item['when']})" if item.get("when") else ""
-        w.add(f"{mark} **{item.get('title', '')}**{when}{check}")
+        w.add(f"{mark} **{item.get('title', '')}**{when}{check}{selected}")
         if item.get(body_key):
             w.add(f"  {str(item[body_key]).strip()}")
         for point in _strings(item, "points"):
@@ -221,8 +228,13 @@ def _block(w, block, state):
         inputs = _items(block, "inputs")
         w.pairs([(i.get("label", ""), i.get("value")) for i in inputs])
         result = _calculate(block.get("operation"), [i.get("value", 0) for i in inputs])
-        shown = w.t("undefined") if result is None else w.number(result, "")
-        w.add(f"- **{w.t('result')}: {(unit + ' ' + shown).strip()}**")
+        if result is None:
+            shown = w.t("undefined")
+        elif unit in ("R$", "$", "€", "£", "¥", "BRL", "USD", "EUR", "GBP"):
+            shown = f"{unit} {w.number(result, '')}".strip()
+        else:
+            shown = w.number(result, unit)
+        w.add(f"- **{w.t('result')}: {shown}**")
     elif kind == "form":
         filled = state.get("fields") if isinstance(state.get("fields"), dict) else {}
         for field in _items(block, "fields"):
@@ -250,7 +262,13 @@ def _block(w, block, state):
                 if block.get(key):
                     w.add(f"*{block[key]}*")
         key = {"columns": "columns", "carousel": "slides", "article": "sections"}.get(kind, "items")
-        _sections(w, _items(block, key))
+        active_id = (
+            state.get("active_item") if kind == "tabs"
+            else (values.get("open") or state.get("active_item")) if kind == "accordion"
+            else (values.get("slide") or state.get("active_item")) if kind == "carousel"
+            else None
+        )
+        _sections(w, _items(block, key), active=active_id)
     elif kind == "steps_list":
         _sections(w, _items(block, "steps"), ordered=True, done={k for k, v in values.items() if v == "1"})
     elif kind == "timeline":
@@ -262,10 +280,12 @@ def _block(w, block, state):
             w.add(*(f"  - {point}" for point in _strings(item, "points")))
     elif kind == "diagram":
         w.add(f"*{block.get('alt', '')}*")
-        _sections(w, _items(block, "items"))
+        _sections(w, _items(block, "items"), active=state.get("active_item"))
     elif kind == "route":
+        active_stop = state.get("active_item")
         for index, stop in enumerate(_items(block, "items"), start=1):
-            w.add(f"{index}. **{stop.get('title', '')}** ({stop.get('lat')}, {stop.get('lon')}): {stop.get('body', '')}")
+            selected = f" ← {w.t('selected')}" if active_stop and stop.get("id") == active_stop else ""
+            w.add(f"{index}. **{stop.get('title', '')}** ({stop.get('lat')}, {stop.get('lon')}){selected}: {stop.get('body', '')}")
     elif kind == "flashcards":
         known = set(state.get("known_ids") or [])
         for card in _items(block, "items"):
@@ -278,7 +298,7 @@ def _block(w, block, state):
         w.add(f"- {w.t('from')} {values.get('start') or '—'} {w.t('to')} {values.get('end') or '—'}")
     elif kind in ("single_choice", "segmented", "poll", "quiz"):
         options = _items(block, "options")
-        chosen = values.get("value") or values.get("choice")
+        chosen = values.get("value") or values.get("choice") or values.get("vote") or values.get("answer")
         if kind == "quiz":
             w.add(str(block.get("question", "")))
         for option in options:
@@ -286,9 +306,14 @@ def _block(w, block, state):
             detail = f" — {option['detail']}" if option.get("detail") else ""
             w.add(f"- ({mark}) {option.get('label', '')}{detail}")
         if kind == "quiz" and values.get("answer"):
-            verdict = w.t("correct") if values["answer"] == block.get("answer_id") else w.t("incorrect")
-            w.add(f"- {w.t('answer')}: {_choice_label(options, values['answer'])} ({verdict})",
-                  f"- {w.t('explanation')}: {block.get('explanation', '')}")
+            correct_id = block.get("answer_id")
+            is_right = values["answer"] == correct_id
+            verdict = w.t("correct") if is_right else w.t("incorrect")
+            w.add(f"- {w.t('answer')}: {_choice_label(options, values['answer'])} ({verdict})")
+            if not is_right and correct_id:
+                w.add(f"- {w.t('correct').capitalize()}: {_choice_label(options, correct_id)}")
+            if block.get("explanation"):
+                w.add(f"- {w.t('explanation')}: {block.get('explanation', '')}")
     elif kind == "multi_choice":
         chosen = set(_selection(values.get("selected")))
         w.add(*(f"- [{'x' if o.get('id') in chosen else ' '}] {o.get('label', '')}" for o in _items(block, "options")))
@@ -301,8 +326,17 @@ def _block(w, block, state):
         current = values.get("value", "true" if block.get("initial") else "false")
         w.add(f"- {w.t('on') if current == 'true' else w.t('off')}")
     elif kind == "slider":
-        current = values.get("value", block.get("initial", block.get("min", 0)))
-        w.add(f"- {current} {unit}".rstrip() + f" ({block.get('min', 0)}–{block.get('max', 100)})")
+        initial = block.get("initial")
+        fallback = initial if initial is not None else block.get("min", 0)
+        raw_val = values.get("value")
+        if raw_val not in (None, ""):
+            try:
+                shown = w.number(float(raw_val), unit)
+            except (TypeError, ValueError):
+                shown = f"{raw_val} {unit}".strip()
+        else:
+            shown = w.number(fallback, unit)
+        w.add(f"- {shown} ({w.number(block.get('min', 0))}–{w.number(block.get('max', 100))})")
     elif kind == "rating":
         stars = block.get("stars", 5)
         score = int(values["value"]) if str(values.get("value", "")).isdigit() else 0
@@ -358,14 +392,17 @@ def _block(w, block, state):
         if block.get("subtitle"):
             w.add(str(block["subtitle"]))
     elif kind == "callout":
-        w.add(f"> {str(block.get('body', '')).strip()}")
+        w.add(_blockquote(block.get("body", "")))
     elif kind == "quote":
         source = f" ({block['url']})" if block.get("url") else ""
-        w.add(f"> {str(block.get('quote', '')).strip()}", f"> — {block.get('attribution', '')}{source}")
+        w.add(_blockquote(block.get("quote", "")), f"> — {block.get('attribution', '')}{source}")
     elif kind == "glossary":
         w.add(*(f"- **{e.get('term', '')}**: {e.get('definition', '')}" for e in _items(block, "entries")))
     elif kind == "code":
-        w.add("```" + str(block.get("language", "")), str(block.get("code", "")), "```")
+        code_text = str(block.get("code", ""))
+        longest = max((len(m) for m in re.findall(r"`+", code_text)), default=0)
+        fence = "`" * max(3, longest + 1)
+        w.add(fence + str(block.get("language", "")), code_text, fence)
     elif kind == "markdown":
         w.add(str(block.get("body", "")))
     elif kind == "equation":
@@ -487,9 +524,10 @@ def render_block(block, state=None, *, locale="pt", tables=True, level=2):
     w = _Writer(locale, tables)
     title = str(block.get("title", "")).strip()
     kind = block.get("type", "")
-    depth = min(6, max(1, block.get("level", 3) if kind == "heading" else level))
-    w.add("#" * depth + " " + title if title else "")
     clean_state = state if isinstance(state, dict) else {}
+    depth = min(6, max(1, block.get("level", 3) if kind == "heading" else level))
+    folded_tag = f" ({w.t('folded')})" if clean_state.get("collapsed") else ""
+    w.add("#" * depth + " " + title + folded_tag if title else "")
     try:
         _block(w, block, clean_state)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):

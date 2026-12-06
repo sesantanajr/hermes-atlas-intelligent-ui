@@ -5,11 +5,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as
 
 ## [1.2.1] - 2026-12-06
 
-Versão de estabilidade e compatibilidade total entre **Atlas** (Atlas Desktop, portal web Atlas e
-bots especialistas) e **Hermes Agent 0.23.6**: corrige a entrega da diretiva `::atlas{…}` em
-conversas pelo servidor de API, completa o protocolo do quadro com resumo para alternativa em texto
-e sincronização imediata de idioma e estado, blinda exportações PNG/PDF com mídias externas e amplia
-os diagnósticos do `hermes atlas doctor`.
+Grande evolução de estabilidade, inteligência, eficiência e compatibilidade total entre **Atlas**
+(Atlas Desktop, portal web Atlas e bots especialistas) e **Hermes Agent 0.23.6**: entrega impecável
+de todos os 77 blocos interativos em qualquer superfície, preservação integral de rascunhos e edições
+ao vivo em `atlas_update` e exportações, ponte RPC persistente, busca sem acentos em SQLite e no
+catálogo bilíngue, mira interativa nos gráficos de séries, protocolo do quadro refinado sem barras
+duplicadas nem efeito catraca de altura, e bundles enxutos (`desktop/plugin.js` ~466 KB).
 
 ### Corrigido
 
@@ -20,37 +21,70 @@ os diagnósticos do `hermes atlas doctor`.
   pedindo ao modelo para **não** escrever a linha `::atlas{…}`. Agora `surfaces.is_atlas_chat`
   reconhece essas sessões interativas (inclusive após rotação/compressão de sessão pelo
   `HERMES_SESSION_KEY`), preservando `show: "text"` em sondas internas (`percepcao`, `saude`),
-  terminais e apps de mensagem.
-- **Alternativa em texto, idioma e `reset` no protocolo do quadro (`embed.ts`, `viewer.tsx`):**
-  ao receber `hello`, a página exportada agora aplica `hello.locale` imediatamente, re-renderiza no
-  idioma do host e publica `state` sem atraso inicial com `canvas.summary` (resumo em texto puro
-  localizado para o painel **Alternativa em texto** do portal Atlas) e as alterações restauradas;
-  `reset` também confirma `changed: false` na hora, sem espera de 400 ms, e `restoreCanvas`
-  descarta chaves extras como `summary`.
-- **Falso aviso de erro do bridge RPC durante `hermes plugins update` (`agent/rpc.py`):** durante
-  atualizações, o Hermes inspeciona a cópia temporária sob `.update-<id>/plugin`, que não é um ID
-  válido para métodos RPC; o registro agora ignora IDs temporários de staging em `DEBUG` em vez de
-  registrar `WARNING` nos logs.
-- **Exportação PNG e PDF com mídias externas e `blob:` (`exporters.ts`, `scripts/build.mjs`):**
-  imagens externas, vídeos e áudios dentro de `<foreignObject>` não derrubam nem contaminam mais o
-  `<canvas>` na geração de PNG/PDF (imagens acessíveis são convertidas em `data:` e mídias de outra
-  origem viram rótulos limpos no documento exportado), e a CSP de `viewer.html` passa a aceitar
-  `blob:` em `img-src` e `media-src`.
+  terminais e apps de mensagem; turnos de notificação em segundo plano no Hermes Desktop consultam
+  também `ctx.session_viewers()` quando `turn_client()` vem vazio.
+- **Preservação de rascunhos e edições do usuário em `atlas_update`, `atlas_export`, `/atlas` e API
+  (`agent/tools.py`, `agent/canvas_ops.py`, `storage/store.py`, `server/api.py`, `server/runs.py`):**
+  `atlas_update` agora aplica operações sobre o estado vivo (`canvas_draft` ou `workspace.current`) em
+  vez de sobrescrever marcações, notas, células editadas, linhas adicionadas e progresso do usuário;
+  `replace_block` no mesmo tipo de bloco higieniza índices/chaves inválidas sem quebrar a validação e
+  preserva metadados de layout e notas; `sync_after_save` avança o workspace aberto sem conflitos; e
+  canvases em blocos cercados ```` ```atlas ```` vinculam sessão, limpam rascunhos e tratam conflitos
+  de revisão com segurança.
+- **Loop de eventos persistente na ponte RPC e robustez SSE (`agent/rpc.py`, `server/rpc.py`,
+  `server/gateway.py`, `server/app.py`):** `agent/rpc.py` mantém uma thread de loop assíncrono
+  persistente (em vez de `asyncio.run` descartável por chamada), garantindo que tarefas `runs.follow()`
+  sobrevivam após `POST /runs` via RPC e reutilizando conexões HTTP; `gateway.events()` descarrega o
+  buffer SSE no EOF e aceita `id:` como `seq`; e `TrustedHostMiddleware` envolve a pilha HTTP como
+  camada mais externa.
+- **Persistência de idioma, protocolo do quadro e altura dinâmica (`useWorkspace.ts`, `viewer.tsx`,
+  `embed.ts`, `hello.ts`):** `setWorkspace` agora detecta mudanças em `locale` nas Configurações;
+  `viewer.tsx` mede o próprio cartão (permitindo encolher o `iframe` ao recolher blocos), oculta a
+  barra interna redundante quando hospedado pelo Atlas UI, persiste filtros/visualizações no
+  `localStorage` do host (`changed: dirty`) sem exibir botão falso de alterações e aplica
+  `hello.locale` e `reset` imediatamente; `sayHello` registra cada instância de transporte ao alternar
+  perfis no Desktop.
+- **Tabelas, `SafeMarkdown`, renderização Markdown e SQLite (`tabular.ts`, `table.tsx`,
+  `SafeMarkdown.tsx`, `render/markdown.py`, `storage/store.py`):** `parseNumber` não confunde mais
+  datas ISO/`DD/MM/AAAA`, horários ou telefones com números somáveis, e colunas de datas ordenam
+  cronologicamente com células vazias no fim; `Escape` na edição de célula não dispara gravação no
+  `blur`; `SafeMarkdown` preserva `<...>` dentro de código inline (`` `Array<string>` ``);
+  `render/markdown.py` corrige `slider` com `initial: null`, votos em `poll`, gabarito em `quiz`,
+  `calculator` indefinido, citações multilinha e cercas de código com crases; e `atlas_casefold` no
+  SQLite passa a ser insensível a acentos e seguro contra títulos `NULL`.
+- **Exportação PNG e PDF sem cortes nem falhas de mídia (`exporters.ts`, `viewer.css`,
+  `scripts/build.mjs`):** destrava `max-height` de contêineres roláveis na captura completa, expande
+  todos os tokens `--atlas-*` para WebKit/Safari, escolhe quebras de página em faixas limpas no PDF,
+  isola mídias externas sem contaminar o `<canvas>` e aceita `blob:` na CSP de `viewer.html`.
+- **Colisões CSS e aviso de staging (`shell.css`, `agent/rpc.py`):** renomeia a animação de escrita do
+  chat para `atlas-shimmer` (sem colidir com `atlas-pulse` de `motion.css`), restringe o seletor
+  `.canvas-pane > .canvas-toolbar` para não afetar a barra de filtro de blocos e silencia avisos em
+  IDs temporários `.update-<id>/plugin` durante `hermes plugins update`.
 
 ### Melhorado
 
-- **Exportação completa no painel do workspace (`CanvasPane.tsx`):** o painel lateral do Atlas
-  (dashboard, página do Desktop e app independente) agora exporta também em **PNG**, **PDF** e
-  **CSV** (inclusive em rascunhos ainda não salvos), além de HTML interativo, Markdown e JSON.
-- **Busca sem acentos nas tabelas (`table.tsx`):** o filtro de linhas agora ignora acentos e caixa,
-  alinhado à barra rápida do canvas (`migracao` encontra `Migração`).
-- **Diagnósticos ampliados em `hermes atlas doctor` (`doctor.py`):** novas verificações somente
-  leitura apontam quando `desktop-plugins/atlas-intelligent-ui/plugin.js` está ausente ou defasado
-  em relação a `desktop/plugin.js` e quando `plugins/.install-metadata.json` ficou atrás do `HEAD`
-  do repositório Git.
-- **Instruções e schemas atualizados (`server/protocol.py`, `agent/tool_schemas.py`):** `protocol.py`
-  lista os 77 tipos de bloco (incluindo `gantt`, `calendar`, `matrix` e `tree`) e `atlas_get`
-  documenta explicitamente `added_rows`, `note` e `progress`.
+- **Gráficos de séries interativos e todos os 21 blocos interativos descritos (`series.tsx`,
+  `embed.ts`, `InlineCanvas.tsx`):** `series` ganha linha-guia vertical e barra de leitura ao vivo ao
+  mover o cursor, datas compactas no eixo X e tooltips completos nos pontos; `describeChanges` passa a
+  descrever em linguagem natural as alterações dos 21 blocos interativos (incluindo `budget_planner`,
+  `quiz`, `poll`, `checklist_group`, `steps_list`, `decision_tree`, `product`, `document`,
+  `collection`, `flashcards` e controles), e `InlineCanvas` ganha botão direto **Enviar alterações ao
+  chat** além de exportar o rascunho vivo.
+- **Ergonomia para LLMs, schemas mais inteligentes e referência rápida (`schema/*.py`, `catalog.py`,
+  `skills/canvas/SKILL.md`):** marcos em `gantt` aceitam `end` omitido e detectam ciclos de
+  dependência; escalares numéricos em `metric.value`, `facts`, `table.rows` e metadados de `collection`
+  são convertidos sem perda; `atlas_render` aceita também `{title, blocks}` direto no topo; erros de
+  validação listam os campos válidos do bloco; `catalog.suggestions` usa sinônimos bilíngues PT/EN e
+  `SKILL.md` inclui tabela compacta de formatos dos blocos mais usados (reduzindo chamadas extras a
+  `atlas_components`).
+- **Eficiência e tamanho dos bundles (`render/html.py`, `experienceView.tsx`, `scripts/build.mjs`):**
+  `export_html` faz cache do template pré-dividido (~20× mais rápido), o tom de áudio embutido passa a
+  ser gerado em PCM WAV leve em memória e `esbuild` usa `charset: "utf8"`, mantendo `desktop/plugin.js`
+  em **~466 KB** (bem abaixo do teto de 512 KB).
+- **Comando `/atlas` imediato e diagnósticos ampliados (`agent/plugin.py`, `agent/commands.py`,
+  `doctor.py`):** `/atlas` registra `busy_policy="dispatch"` no Hermes 0.23+, títulos terminados em
+  ano (`Orçamento 2026`) funcionam em `show` sem confundir o ano com revisão, `/atlas export` valida
+  formatos inválidos e `hermes atlas doctor` confere `desktop-plugins/` e `.install-metadata.json`.
 
 ## [1.2.0] - 2026-11-30
 

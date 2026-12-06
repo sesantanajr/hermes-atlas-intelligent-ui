@@ -1,9 +1,9 @@
 """Typed text, reference, document and layout blocks."""
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, HttpUrl
+from pydantic import AfterValidator, BeforeValidator, Field, HttpUrl
 
-from .base import Block, Identifier, Label, Strict
+from .base import Block, Identifier, Label, Strict, coerce_scalar
 
 Body = Annotated[str, Field(min_length=1, max_length=4000)]
 Short = Annotated[str, Field(max_length=600)]
@@ -108,7 +108,7 @@ class Badges(Block):
 
 class Fact(Strict):
     label: Label
-    value: Annotated[str, Field(min_length=1, max_length=600)]
+    value: Annotated[str, BeforeValidator(coerce_scalar), Field(min_length=1, max_length=600)]
 
 
 class Facts(Block):

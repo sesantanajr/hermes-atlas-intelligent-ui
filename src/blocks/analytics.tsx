@@ -286,7 +286,7 @@ function Visual({
     case "progress":
       return (
         <div className="ana-progress">
-          <strong className="ana-big">{percent(b.completed / b.total)}</strong>
+          <strong className="ana-big">{percent(b.total ? b.completed / b.total : 0)}</strong>
           <progress aria-label={b.title} value={b.completed} max={b.total} />
           <div className="ana-line-label">
             <span>

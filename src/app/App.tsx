@@ -23,7 +23,7 @@ import {
 import { createClient, download, downloadText } from "../host/client";
 import { sayHello } from "../host/hello";
 import { useAvailableHeight, useResolvedTheme } from "../host/theme";
-import { detectLocale, setLocale, t, useLocale } from "../i18n";
+import { detectLocale, getLocale, setLocale, t, useLocale } from "../i18n";
 import type {
   Canvas as CanvasData,
   ChatSummary,
@@ -562,7 +562,7 @@ export function App({
     }
     try {
       const file = await api<ExportedFile>(
-        `/canvases/${encodeURIComponent(canvas.id)}/export?format=${format}&revision=${workspace.revision}`,
+        `/canvases/${encodeURIComponent(canvas.id)}/export?format=${format}&revision=${workspace.revision}&locale=${encodeURIComponent(getLocale())}`,
       );
       downloadText(file.filename, file.content, file.media_type);
     } catch (e) {

@@ -23,6 +23,7 @@
  * content always comes from the page itself.
  */
 import type { Block, Canvas, Interaction } from "../types";
+import { analyticsKinds } from "../blocks/analytics";
 import { blockTable, tableRows } from "../blocks/tabular";
 import { t } from "../i18n";
 
@@ -85,13 +86,36 @@ function label(block: Block) {
 /** What only changes the view (a filter, a sort, the task or month on screen, folded branches):
  *  worth keeping for the person, not worth a message to the agent. */
 const VIEW_KEYS = ["query", "sort_column", "sort_reverse", "series_view", "active_item", "collection_sort", "hidden_series"];
-const VIEW_VALUES = new Set(["gantt", "calendar", "tree"]);
+const VIEW_VALUES = new Set<string>([
+  "gantt",
+  "calendar",
+  "tree",
+  "gallery",
+  "map",
+  "places",
+  "glossary",
+  "code",
+  "carousel",
+  "accordion",
+  "timer",
+  ...analyticsKinds,
+]);
 function meaningful(block: Block, state: Interaction): Record<string, unknown> {
   const out: Record<string, unknown> = { ...state };
   for (const key of VIEW_KEYS) delete out[key];
   if (VIEW_VALUES.has(block.type)) delete out.values;
   for (const [key, value] of Object.entries(out)) if (value === undefined) delete out[key];
   return out;
+}
+
+function readJsonIds(raw: string | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -193,6 +217,28 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       lines.push(t("Em {block}, escolhi {option}.", { block: name, option: block.options[now.selected]?.name ?? "" }));
       continue;
     }
+    if (block.type === "collection" && JSON.stringify(now.selected_ids ?? []) !== JSON.stringify(was.selected_ids ?? [])) {
+      const picked = (now.selected_ids ?? [])
+        .map((id) => block.items.find((item) => item.id === id)?.title ?? id)
+        .filter(Boolean);
+      lines.push(
+        picked.length
+          ? t("Em {block}, escolhi {option}.", { block: name, option: picked.join("; ") })
+          : t("Em {block}, desmarquei todos os itens.", { block: name }),
+      );
+      continue;
+    }
+    if (block.type === "flashcards" && JSON.stringify(now.known_ids ?? []) !== JSON.stringify(was.known_ids ?? [])) {
+      const known = (now.known_ids ?? [])
+        .map((id) => block.items.find((card) => card.id === id)?.question ?? id)
+        .filter(Boolean);
+      lines.push(
+        known.length
+          ? t("Em {block}, marquei: {items}.", { block: name, items: known.join("; ") })
+          : t("Em {block}, desmarquei todos os itens.", { block: name }),
+      );
+      continue;
+    }
     if (block.type === "calculator") {
       const old = before.get(block.id);
       if (old && old.type === "calculator" && JSON.stringify(old.inputs) !== JSON.stringify(block.inputs)) {
@@ -201,6 +247,112 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
             block: name,
             values: block.inputs.map((input) => `${input.label} = ${input.value}`).join("; "),
           }),
+        );
+        continue;
+      }
+    }
+    if (JSON.stringify(now.values ?? {}) !== JSON.stringify(was.values ?? {}) && !VIEW_VALUES.has(block.type)) {
+      const nv = now.values ?? {};
+      if (block.type === "checklist_group") {
+        const chosen = new Set(readJsonIds(nv.selected));
+        const tasks = block.groups
+          .flatMap((g) => g.tasks)
+          .filter((task) => chosen.has(task.id))
+          .map((task) => task.label);
+        lines.push(
+          tasks.length
+            ? t("Em {block}, marquei: {items}.", { block: name, items: tasks.join("; ") })
+            : t("Em {block}, desmarquei todos os itens.", { block: name }),
+        );
+        continue;
+      }
+      if (block.type === "steps_list") {
+        const done = block.steps.filter((step) => nv[step.id] === "1").map((step) => step.title);
+        lines.push(
+          done.length
+            ? t("Em {block}, marquei: {items}.", { block: name, items: done.join("; ") })
+            : t("Em {block}, desmarquei todos os itens.", { block: name }),
+        );
+        continue;
+      }
+      if (block.type === "multi_choice") {
+        const chosen = new Set(readJsonIds(nv.selected));
+        const labels = block.options.filter((o) => chosen.has(o.id)).map((o) => o.label);
+        lines.push(
+          labels.length
+            ? t("Em {block}, escolhi {option}.", { block: name, option: labels.join("; ") })
+            : t("Em {block}, desmarquei todos os itens.", { block: name }),
+        );
+        continue;
+      }
+      if (block.type === "single_choice" || block.type === "segmented" || block.type === "poll") {
+        const id = nv.vote ?? nv.value ?? nv.choice;
+        const opt = block.options.find((o) => o.id === id)?.label ?? id;
+        if (opt) {
+          lines.push(t("Em {block}, escolhi {option}.", { block: name, option: opt }));
+          continue;
+        }
+      }
+      if (block.type === "product" && nv.variant) {
+        const variant = block.variants.find((v) => v.id === nv.variant)?.label ?? nv.variant;
+        lines.push(t("Em {block}, escolhi {option}.", { block: name, option: variant }));
+        continue;
+      }
+      if (block.type === "decision_tree" && nv.path) {
+        const byId = new Map(block.nodes.map((n) => [n.id, n.label]));
+        const trail = nv.path
+          .split(",")
+          .map((id) => byId.get(id) ?? id)
+          .join(" → ");
+        lines.push(t("Em {block}, escolhi {option}.", { block: name, option: trail }));
+        continue;
+      }
+      if (block.type === "budget_planner") {
+        const items = block.items
+          .filter((item) => Object.hasOwn(nv, item.id))
+          .map((item) => `${item.label} × ${nv[item.id]}`);
+        if (items.length) {
+          lines.push(t("Em {block}, ajustei o orçamento: {items}.", { block: name, items: items.join("; ") }));
+          continue;
+        }
+      }
+      if (block.type === "document" && nv.draft !== undefined) {
+        lines.push(t("Editei o documento {block} ({n} caracteres).", { block: name, n: Array.from(nv.draft).length }));
+        continue;
+      }
+      if (block.type === "quiz") {
+        const id = nv.answer ?? nv.choice;
+        const opt = block.options.find((o) => o.id === id)?.label ?? id;
+        if (opt) {
+          lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: opt }));
+          continue;
+        }
+      }
+      if (
+        block.type === "short_answer" ||
+        block.type === "long_answer" ||
+        block.type === "number_input" ||
+        block.type === "slider" ||
+        block.type === "date_picker"
+      ) {
+        const unit = "unit" in block && block.unit ? ` ${block.unit}` : "";
+        const val = (nv.value ?? "").trim();
+        if (val) {
+          lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: cleanText(val, 100) + unit }));
+          continue;
+        }
+      }
+      if (block.type === "date_range" && (nv.start || nv.end)) {
+        lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: `${nv.start || "—"} → ${nv.end || "—"}` }));
+        continue;
+      }
+      if (block.type === "rating" && nv.value) {
+        lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: `${nv.value}/${block.stars ?? 5} ★` }));
+        continue;
+      }
+      if (block.type === "toggle" && nv.value) {
+        lines.push(
+          t("Em {block}, respondi: {answer}.", { block: name, answer: nv.value === "true" ? t("sim") : t("não") }),
         );
         continue;
       }
@@ -217,9 +369,14 @@ export function changesMessage(canvas: Canvas, lines: string[]) {
   return `${t("Atualizei o canvas “{title}”:", { title: canvas.title })}\n${lines.map((line) => `- ${line}`).join("\n")}`;
 }
 
+function sliceCodePoints(text: string, limit: number): string {
+  const chars = Array.from(text);
+  return chars.length > limit ? chars.slice(0, limit - 1).join("").trimEnd() + "…" : text;
+}
+
 function cleanText(value: unknown, limit = 140): string {
   const plain = String(value ?? "").replace(/\s+/g, " ").trim();
-  return plain.length > limit ? plain.slice(0, limit - 1).trimEnd() + "…" : plain;
+  return sliceCodePoints(plain, limit);
 }
 
 /**
@@ -253,7 +410,10 @@ export function summarizeCanvas(canvas: Canvas): string {
       piece = `${block.title}: ${sample}`;
     } else {
       const record = block as Record<string, unknown>;
-      const prose = record.text ?? record.body ?? record.quote ?? record.summary;
+      const prose =
+        block.type === "document"
+          ? (state.values?.draft ?? block.body)
+          : (record.text ?? record.body ?? record.quote ?? record.summary);
       if (typeof prose === "string" && prose.trim()) {
         piece = `${block.title}: ${cleanText(prose, 110)}`;
       } else {
@@ -273,5 +433,5 @@ export function summarizeCanvas(canvas: Canvas): string {
     parts.push(piece);
   }
   const joined = parts.filter(Boolean).join(" · ");
-  return joined.length > 960 ? joined.slice(0, 959).trimEnd() + "…" : joined;
+  return sliceCodePoints(joined, 960);
 }

@@ -356,4 +356,7 @@ export const en: Record<string, string> = {
   "Em {block}, atualizei o progresso: {updates}.": "In {block}, I updated progress: {updates}.",
   "Em {block}, restaurei o progresso original.": "In {block}, I restored the original progress.",
   "Nota: {note}": "Note: {note}",
+  "Em {block}, respondi: {answer}.": "In {block}, I answered: {answer}.",
+  "Em {block}, ajustei o orçamento: {items}.": "In {block}, I adjusted the budget: {items}.",
+  "Editei o documento {block} ({n} caracteres).": "I edited the document {block} ({n} characters).",
 };

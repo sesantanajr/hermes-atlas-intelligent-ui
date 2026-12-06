@@ -46,12 +46,18 @@ class GanttTask(Strict):
     id: Identifier
     label: Label
     start: IsoDate
-    end: IsoDate
+    end: IsoDate | None = None
     progress: Annotated[int, Field(strict=True, ge=0, le=100)] = 0
     group: Annotated[str, Field(max_length=80)] = ""
     owner: Annotated[str, Field(max_length=80)] = ""
     milestone: bool = False
     depends_on: Annotated[list[Identifier], Field(max_length=6)] = []
+
+    @model_validator(mode="after")
+    def default_end(self):
+        if self.end is None:
+            self.end = self.start
+        return self
 
 
 class Gantt(Block):
@@ -62,6 +68,7 @@ class Gantt(Block):
     @model_validator(mode="after")
     def coherent(self):
         known = _unique(self.tasks, "Task")
+        deps = {}
         for task in self.tasks:
             if task.end < task.start:
                 raise ValueError(f"Task {task.id} ends before it starts")
@@ -69,6 +76,22 @@ class Gantt(Block):
                 raise ValueError(f"Milestone {task.id} must start and end on the same day")
             if task.id in task.depends_on or not set(task.depends_on) <= known:
                 raise ValueError(f"Task {task.id} depends on an unknown task")
+            deps[task.id] = task.depends_on
+        state = {}
+
+        def visit(tid):
+            flag = state.get(tid, 0)
+            if flag == 1:
+                raise ValueError("Task dependencies must not form a cycle")
+            if flag == 2:
+                return
+            state[tid] = 1
+            for dep in deps.get(tid, ()):
+                visit(dep)
+            state[tid] = 2
+
+        for tid in deps:
+            visit(tid)
         return self
 
 
@@ -169,10 +192,12 @@ def validate_planning_state(block, values):
         return
     if isinstance(block, Gantt):
         tasks = {task.id for task in block.tasks}
-        valid = values.keys() <= {"task", "scale"} and values.get("task", block.tasks[0].id) in tasks \
+        chosen_task = values.get("task") or block.tasks[0].id
+        valid = values.keys() <= {"task", "scale"} and chosen_task in tasks \
             and values.get("scale", "week") in _SCALES
     elif isinstance(block, Calendar):
-        valid = values.keys() <= {"month", "event"} and values.get("event", block.events[0].id) in {
+        chosen_event = values.get("event") or block.events[0].id
+        valid = values.keys() <= {"month", "event"} and chosen_event in {
             event.id for event in block.events}
         if valid and "month" in values:
             try:

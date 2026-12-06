@@ -44,7 +44,7 @@ function Cover({ item }: { item: CollectionItem }) {
   const initials = item.title
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => word[0])
+    .map((word) => Array.from(word)[0] ?? "")
     .join("");
   if (url && status === "loaded") {
     return (

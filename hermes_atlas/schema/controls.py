@@ -72,7 +72,13 @@ class NumberInput(Control):
 
 
 def iso_date(value: str) -> str:
-    if len(value) != 10 or date.fromisoformat(value).isoformat() != value:
+    if len(value) != 10:
+        raise ValueError("Expected an ISO calendar date (YYYY-MM-DD)")
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("Expected an ISO calendar date (YYYY-MM-DD)") from exc
+    if parsed.isoformat() != value:
         raise ValueError("Expected an ISO calendar date (YYYY-MM-DD)")
     return value
 
@@ -184,7 +190,7 @@ class Slider(Control):
         return self
 
     def check_answer(self, values):
-        if "value" in values:
+        if values.get("value"):
             value = read_number(values["value"])
             low, high, step = (Fraction(str(n)) for n in (self.min, self.max, self.step))
             if not low <= value <= high or (Fraction(value) - low) % step:

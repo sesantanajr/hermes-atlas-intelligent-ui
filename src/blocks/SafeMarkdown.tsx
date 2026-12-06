@@ -127,14 +127,15 @@ function renderInlines(
   imageFn: (alt: string, src: string) => React.ReactNode,
   keyPrefix = "i",
 ): React.ReactNode[] {
-  const text = source.replace(HTML_TAG, "");
+  const text = source;
   const nodes: React.ReactNode[] = [];
   let plain = "";
   let i = 0;
   let seq = 0;
   const flush = () => {
     if (plain) {
-      nodes.push(plain);
+      const cleaned = plain.replace(HTML_TAG, "");
+      if (cleaned) nodes.push(cleaned);
       plain = "";
     }
   };

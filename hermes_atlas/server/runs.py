@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -7,6 +8,8 @@ from . import gateway
 from ..chat.delivery import FAILURE_NOTICE, present_event, present_reply
 from ..chat.activity import step_event, summarize
 from .protocol import extract, resolve_directive
+
+logger = logging.getLogger(__name__)
 
 TERMINAL = {'completed', 'failed', 'cancelled', 'interrupted'}
 _tasks = {}
@@ -155,7 +158,32 @@ async def follow(store, id):
                             if canvas:
                                 context = run['payload'].get('_atlas_context')
                                 canvas.id = context['id'] if context else 'canvas-' + uuid4().hex
-                                final['artifact'] = await asyncio.to_thread(store.save, canvas, context['revision'] if context else 0, id)
+                                expected_rev = context['revision'] if context else 0
+                                try:
+                                    record = await asyncio.to_thread(store.save, canvas, expected_rev, id)
+                                except ValueError:
+                                    if context:
+                                        canvas.id = 'canvas-' + uuid4().hex
+                                        expected_rev = 0
+                                        record = await asyncio.to_thread(store.save, canvas, 0, id)
+                                    else:
+                                        raise
+                                await asyncio.to_thread(
+                                    store.sync_after_save,
+                                    record,
+                                    expected_rev if context and record['id'] == context['id'] else None,
+                                )
+                                session_id = str(run.get('session_id') or run['payload'].get('session_id') or '')
+                                await asyncio.to_thread(
+                                    store.link_canvas,
+                                    record['id'],
+                                    record['revision'],
+                                    conversation_id=run['conversation_id'],
+                                    session_id=session_id,
+                                )
+                                from .. import events
+                                events.canvas_saved(record, 'agent')
+                                final['artifact'] = record
                             else:
                                 # The model used atlas_render and pointed at the result with ::atlas{...}.
                                 text, referenced = await asyncio.to_thread(resolve_directive, text, store.get)
@@ -204,6 +232,7 @@ async def follow(store, id):
         else:
             await persist()
     except Exception:
+        logger.exception("Atlas failed to follow run %s", id)
         run['connection_error'] = 'Falha ao acompanhar a execução. Reabra a conversa para consultar o estado no Hermes.'
         await persist()
     finally:

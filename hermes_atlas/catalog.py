@@ -35,10 +35,21 @@ def summary(item):
     return {key: item[key] for key in ('type', 'label', 'label_en', 'category', 'category_en', 'summary') if key in item}
 
 
+_CONNECTORS = {'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'of', 'in', 'to', 'on', 'by'}
+
+
 def search(q='', category=''):
     query = normalized(q.strip())
-    return [summary(item) for item in entries()
-            if (not category or _category_matches(item, category)) and query in _haystack(item)]
+    pool = [item for item in entries() if not category or _category_matches(item, category)]
+    if not query:
+        return [summary(item) for item in pool]
+    direct = [summary(item) for item in pool if query in _haystack(item)]
+    if direct:
+        return direct
+    tokens = [tok for tok in re.findall(r'[a-z0-9_]+', query) if tok not in _CONNECTORS]
+    if len(tokens) < 2:
+        return []
+    return [summary(item) for item in pool if all(tok in _haystack(item) for tok in tokens)]
 
 
 def categories():
@@ -75,18 +86,51 @@ def detail(kind):
 
 
 _STOP = {'com', 'dos', 'das', 'para', 'por', 'uma', 'campo', 'grafico', 'controle', 'lista', 'mapa', 'tipo',
-         'the', 'and', 'for', 'with', 'list', 'chart', 'field', 'type'}
+         'the', 'and', 'for', 'with', 'list', 'chart', 'field', 'type', 'block', 'bloco', 'dados', 'data',
+         'show', 'mostrar', 'criar', 'create', 'build', 'monte', 'faca', 'make', 'one', 'items', 'item'}
+_GENERIC_KINDS = {'text', 'map', 'code', 'quote', 'image', 'video', 'audio', 'cards', 'form', 'table',
+                  'chart', 'series', 'tree', 'matrix', 'calendar', 'progress', 'heading', 'markdown', 'document'}
+_SYNONYMS = {
+    'gantt': {'cronograma', 'projeto', 'roadmap', 'sprint', 'prazo', 'prazos', 'schedule', 'milestone', 'marcos'},
+    'calendar': {'agenda', 'calendario', 'eventos', 'feriados', 'reunioes', 'mensal', 'compromissos'},
+    'matrix': {'prioridade', 'prioridades', 'eisenhower', 'urgencia', 'importancia', 'quadrante', 'swot', 'risco'},
+    'tree': {'organograma', 'hierarquia', 'arvore', 'mindmap', 'estrutura', 'wbs', 'taxonomia'},
+    'kanban': {'quadro', 'tarefas', 'backlog', 'board', 'workflow', 'colunas'},
+    'budget_planner': {'orcamento', 'gastos', 'despesas', 'custos', 'viagem', 'planejamento', 'budget', 'spending'},
+    'calculator': {'calculadora', 'simulador', 'juros', 'compostos', 'parcelas', 'dividir', 'compound'},
+    'series': {'evolucao', 'historico', 'tendencia', 'mensal', 'receita', 'vendas', 'trend', 'revenue'},
+    'donut': {'proporcao', 'fatia', 'participacao', 'distribuicao', 'share', 'breakdown'},
+    'funnel': {'funil', 'conversao', 'pipeline', 'etapas'},
+    'waterfall': {'cascata', 'variacao', 'fluxo', 'bridge'},
+    'radar': {'competencias', 'habilidades', 'perfil', 'avaliacao'},
+    'comparison': {'comparar', 'comparativo', 'versus', 'planos', 'alternativas', 'pros', 'contras'},
+    'decision_tree': {'decisao', 'diagnostico', 'triagem', 'fluxograma', 'troubleshoot'},
+    'flashcards': {'estudo', 'estudar', 'revisao', 'cartoes', 'memorizar'},
+    'quiz': {'simulado', 'pergunta', 'teste', 'questao', 'prova'},
+    'poll': {'enquete', 'votacao', 'pesquisa'},
+    'route': {'roteiro', 'itinerario', 'paradas', 'trajeto'},
+    'places': {'lugares', 'restaurantes', 'hoteis', 'enderecos', 'guia'},
+    'dashboard': {'painel', 'kpis', 'indicadores', 'metricas', 'executivo'},
+}
 
 
 def suggestions(prompt):
-    words = set(re.findall(r'[a-z0-9_]+', normalized(prompt)))
+    words = {w for w in re.findall(r'[a-z_][a-z0-9_]*', normalized(prompt)) if len(w) > 2} - _STOP
+    if not words:
+        return []
     ranked = []
     for item in entries():
         kind = item['type']
-        terms = (set(normalized(item['label']).split()) | set(normalized(item.get('label_en', '')).split())) - _STOP
-        matches = sum(len(word) for word in terms if len(word) > 2 and
-                      (word in words or word + 's' in words or word.rstrip('s') in words))
-        score = matches + (40 if kind in words else 0)
-        if score:
+        raw_terms = ' '.join((item['label'], item.get('label_en', ''), item.get('summary', '')))
+        terms = {t for t in re.findall(r'[a-z_][a-z0-9_]*', normalized(raw_terms)) if len(t) > 2} - _STOP
+        synonyms = _SYNONYMS.get(kind, set())
+        matches = sum(
+            len(word) for word in terms
+            if word in words or word + 's' in words or (len(word) > 3 and word.rstrip('s') in words)
+        )
+        synonym_hits = sum(10 for syn in synonyms if syn in words or syn + 's' in words)
+        kind_bonus = (16 if kind in _GENERIC_KINDS else 40) if kind in words else 0
+        score = matches + synonym_hits + kind_bonus
+        if score >= 6:
             ranked.append((score, item))
     return [item for _, item in sorted(ranked, key=lambda pair: -pair[0])[:3]]

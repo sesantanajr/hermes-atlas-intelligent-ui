@@ -113,7 +113,7 @@ def _export(args, locale):
     from ..storage.store import Store
     from .commands import find_canvas
     from .tools import ToolError, write_export
-    record = find_canvas(Store(), args.canvas, args.revision)
+    record = find_canvas(Store(), args.canvas, args.revision, live=args.revision is None)
     if not record:
         print(text(locale, "not_found", query=args.canvas))
         return 1
@@ -147,8 +147,7 @@ def dispatch(args):
     if command == "list":
         print(commands.run("list " + " ".join(args.query), platform="cli", locale=locale))
     elif command == "show":
-        revision = f" {args.revision}" if args.revision else ""
-        print(commands.run(f"show {args.canvas}{revision}", platform="telegram" if args.plain else "cli", locale=locale))
+        print(commands.show_canvas(args.canvas, revision=args.revision, rich=not args.plain, locale=locale))
     else:
         print(commands.run("status", platform="cli", locale=locale))
     return 0

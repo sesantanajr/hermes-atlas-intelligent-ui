@@ -19,9 +19,10 @@ or as an HTML page. On your next message, the agent already knows what you chang
 
 **Version 1.2.1**: full compatibility across Atlas Desktop, the Atlas web portal and specialist bots
 over the Hermes API server (`::atlas{…}` delivered on every interactive Atlas chat), automatic
-plain-text summaries and live locale switching in the frame protocol, PNG/PDF/CSV exports in the
-workspace pane, accent-insensitive table search, expanded `hermes atlas doctor` checks, and the
-Hermes Desktop extension under 512 KB. [What changed](CHANGELOG.md) (in Portuguese)
+preservation of live user drafts in `atlas_update` and exports, interactive hover crosshair on
+series charts, accent-insensitive SQLite and table search, natural-language summaries for all 21
+interactive block types, persistent RPC event loop, PNG/PDF/CSV exports in the workspace pane, and
+the Hermes Desktop extension at 466 KB. [What changed](CHANGELOG.md) (in Portuguese)
 
 ## Highlights
 
