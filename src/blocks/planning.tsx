@@ -214,7 +214,10 @@ function GanttView({ block, state, change, onAction }: Props & { block: Extract<
               </div>
             ) : (
               <React.Fragment key={row.task.id}>
-                <div className={`gantt-label${selected?.id === row.task.id ? " active" : ""}`}>
+                <div
+                  className={`gantt-label${selected?.id === row.task.id ? " active" : ""}`}
+                  onClick={() => set("task", row.task.id)}
+                >
                   <span>{row.task.label}</span>
                   {row.task.owner && <small>{row.task.owner}</small>}
                 </div>

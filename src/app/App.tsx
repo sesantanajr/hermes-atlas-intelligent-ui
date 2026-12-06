@@ -852,6 +852,7 @@ export function App({
             <CanvasPane
               key={canvas.id}
               canvas={canvas}
+              baseCanvas={past[0] ?? canvas}
               revision={workspace.revision}
               versions={versions}
               saving={saving}

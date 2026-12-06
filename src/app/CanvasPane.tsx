@@ -5,6 +5,7 @@ import {
   Download,
   LayoutGrid,
   Maximize2,
+  MessageSquarePlus,
   Minimize2,
   Redo2,
   Trash2,
@@ -14,6 +15,7 @@ import {
 import { Canvas } from "../blocks/Canvas";
 import { downloadTextFile, exportPdf, exportPng, safeName } from "../blocks/exporters";
 import { canvasCsv } from "../blocks/tabular";
+import { changesMessage, describeChanges } from "../host/embed";
 import { getLocale, intlLocale, t } from "../i18n";
 import type { Canvas as CanvasData, Summary } from "../types";
 
@@ -22,6 +24,7 @@ export type ExportFormat = "html" | "markdown" | "json";
 /** The open canvas: toolbar, version history, and the canvas itself or its JSON. */
 export function CanvasPane({
   canvas,
+  baseCanvas,
   revision,
   versions,
   saving,
@@ -44,6 +47,7 @@ export function CanvasPane({
   onError,
 }: {
   canvas: CanvasData;
+  baseCanvas?: CanvasData;
   revision: number;
   versions: Summary[];
   saving: boolean;
@@ -87,6 +91,10 @@ export function CanvasPane({
   const csvData = useMemo(
     () => canvasCsv(canvas, locale === "en" ? "," : ";"),
     [canvas, locale],
+  );
+  const changedLines = useMemo(
+    () => (baseCanvas ? describeChanges(baseCanvas, canvas) : []),
+    [baseCanvas, canvas, locale],
   );
   const name = safeName(canvas.title);
   const choose = (format: ExportFormat) => {
@@ -243,9 +251,19 @@ export function CanvasPane({
               JSON
             </button>
           </div>
-          <button className="btn small" onClick={save}>
-            <Check size={14} /> {t("Salvar versão")}
-          </button>
+          <div className="canvas-tab-actions">
+            {changedLines.length > 0 && (
+              <button
+                className="btn small ghost"
+                onClick={() => action(changesMessage(canvas, changedLines))}
+              >
+                <MessageSquarePlus size={14} /> {t("Enviar alterações ao chat")}
+              </button>
+            )}
+            <button className="btn small" onClick={save}>
+              <Check size={14} /> {t("Salvar versão")}
+            </button>
+          </div>
         </div>
         {versions.length > 1 && (
           <label className="version-picker" data-export-skip>

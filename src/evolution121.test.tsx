@@ -3,11 +3,12 @@ import React, { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkspace, type WorkspaceSnapshot } from "./app/useWorkspace";
+import { CanvasPane } from "./app/CanvasPane";
 import { Canvas } from "./blocks/Canvas";
 import { SafeMarkdown } from "./blocks/SafeMarkdown";
 import { blockTable, columnTotals, parseNumber, parseSortableDate } from "./blocks/tabular";
 import type { Api } from "./host/client";
-import { describeChanges, summarizeCanvas } from "./host/embed";
+import { describeChanges, readHostMessage, summarizeCanvas } from "./host/embed";
 import { sayHello } from "./host/hello";
 import { setLocale } from "./i18n";
 import type { Canvas as CanvasData } from "./types";
@@ -257,5 +258,56 @@ describe("1.2.1 deep evolution — tabular, dates, SafeMarkdown, embed, workspac
       items: [{ id: "1", title: "A", score: 92 }],
     });
     expect(colTable?.columns[2]).toBe("Score");
+  });
+
+  it("CanvasPane offers Enviar alterações ao chat when edited and readHostMessage supports hideTitle", () => {
+    expect(
+      readHostMessage({ source: "atlas-host", version: 1, type: "hello", theme: "dark", hideTitle: true }),
+    ).toMatchObject({ type: "hello", hideTitle: true });
+
+    const base: CanvasData = {
+      schema_version: "1.0",
+      id: "cp-1",
+      title: "Operação Cloud",
+      description: "",
+      blocks: [
+        {
+          type: "checklist",
+          id: "ck",
+          title: "Validação",
+          items: ["Configurar SPF e DMARC"],
+        },
+      ],
+    };
+    const edited: CanvasData = { ...base, state: { ck: { checked: [0] } } };
+    const sent: string[] = [];
+    render(
+      <CanvasPane
+        canvas={edited}
+        baseCanvas={base}
+        revision={1}
+        versions={[]}
+        saving={false}
+        compact={false}
+        expanded={false}
+        setExpanded={() => {}}
+        canUndo={true}
+        canRedo={false}
+        undo={() => {}}
+        redo={() => {}}
+        change={() => {}}
+        action={(t) => sent.push(t)}
+        save={() => {}}
+        close={() => {}}
+        remove={() => {}}
+        exportAs={() => {}}
+        openVersion={() => {}}
+        copy={() => {}}
+        htmlExport={true}
+      />,
+    );
+    fireEvent.click(screen.getByText("Enviar alterações ao chat"));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("Configurar SPF e DMARC");
   });
 });

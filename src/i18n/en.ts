@@ -147,14 +147,14 @@ export const en: Record<string, string> = {
   Calcular: "Calculate",
   "Crie uma calculadora para dividir uma conta.": "Create a calculator to split a bill.",
   "Explorar dados": "Explore data",
-  "Crie um gráfico para comparar duas séries de dados fictícios, com uma medição ausente.":
-    "Create a chart comparing two series of made-up data, with one measurement missing.",
+  "Compare a receita mensal e a meta do semestre num gráfico de séries com indicadores.":
+    "Compare monthly revenue against the half-year target in a series chart with headline KPIs.",
   Estudar: "Study",
   "Crie cartões de estudo e uma linha do tempo sobre a história da fotografia.":
     "Create flashcards and a timeline about the history of photography.",
   "Escolher itens": "Pick items",
-  "Crie um catálogo de livros fictícios para eu escolher e comparar.":
-    "Create a catalogue of fictional books for me to pick from and compare.",
+  "Compare três opções de notebooks corporativos com especificações, notas e preços.":
+    "Compare three business laptops side by side with specifications, scores and prices.",
 
   // Library
   "Minha biblioteca": "My library",

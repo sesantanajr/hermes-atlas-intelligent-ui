@@ -93,7 +93,7 @@ export const studioExamples: Canvas[] = [
     schema_version: "1.0",
     title: "Caderno de campo",
     description:
-      "Planeje uma saída fotográfica com dados fictícios. As quantidades, horários e paradas são ilustrativos.",
+      "Roteiro prático de saída fotográfica em São Paulo, com metas por etapa, paradas e revisão.",
     blocks: [
       {
         type: "series",

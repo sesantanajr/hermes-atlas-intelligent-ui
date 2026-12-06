@@ -29,7 +29,7 @@ import { t } from "../i18n";
 
 export const PROTOCOL = 1;
 export type HostMessage =
-  | { type: "hello"; theme?: string; state?: unknown; locale?: string }
+  | { type: "hello"; theme?: string; state?: unknown; locale?: string; hideTitle?: boolean }
   | { type: "theme"; theme?: string }
   | { type: "export"; format?: string }
   | { type: "reset" };

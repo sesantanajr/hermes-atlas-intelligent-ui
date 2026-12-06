@@ -403,12 +403,12 @@ export function InlineCanvas({
               </button>
               {changedLines.length > 0 && (host.insertIntoChat || host.writeClipboard) && (
                 <button
-                  className="icon-button"
+                  className="btn small ghost"
                   aria-label={t("Enviar alterações ao chat")}
                   title={t("Enviar alterações ao chat")}
                   onClick={() => void action(changesMessage(canvas, changedLines))}
                 >
-                  <MessageSquarePlus size={16} />
+                  <MessageSquarePlus size={14} /> {t("Enviar alterações ao chat")}
                 </button>
               )}
               <button

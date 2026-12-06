@@ -92,14 +92,14 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 10;
+  z-index: 40;
   display: grid;
   min-width: 15rem;
   padding: 5px;
-  border: 1px solid var(--atlas-line);
+  border: 1px solid var(--atlas-line-strong);
   border-radius: 10px;
-  background: var(--atlas-surface);
-  box-shadow: var(--atlas-shadow);
+  background: var(--atlas-menu-bg, var(--atlas-surface));
+  box-shadow: var(--atlas-menu-shadow, var(--atlas-shadow));
 }
 .atlas-app .atlas-menu button,
 .atlas-app .atlas-menu a {

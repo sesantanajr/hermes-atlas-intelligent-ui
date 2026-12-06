@@ -15,7 +15,7 @@ const starters = [
     icon: <BarChart3 size={18} />,
     label: msg("Explorar dados"),
     prompt:
-      msg("Crie um gráfico para comparar duas séries de dados fictícios, com uma medição ausente."),
+      msg("Compare a receita mensal e a meta do semestre num gráfico de séries com indicadores."),
   },
   {
     icon: <GraduationCap size={18} />,
@@ -26,7 +26,7 @@ const starters = [
   {
     icon: <ListChecks size={18} />,
     label: msg("Escolher itens"),
-    prompt: msg("Crie um catálogo de livros fictícios para eu escolher e comparar."),
+    prompt: msg("Compare três opções de notebooks corporativos com especificações, notas e preços."),
   },
 ];
 

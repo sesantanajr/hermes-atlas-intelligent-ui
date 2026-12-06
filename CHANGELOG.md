@@ -56,10 +56,15 @@ duplicadas nem efeito catraca de altura, e bundles enxutos (`desktop/plugin.js` 
   `scripts/build.mjs`):** destrava `max-height` de contêineres roláveis na captura completa, expande
   todos os tokens `--atlas-*` para WebKit/Safari, escolhe quebras de página em faixas limpas no PDF,
   isola mídias externas sem contaminar o `<canvas>` e aceita `blob:` na CSP de `viewer.html`.
-- **Colisões CSS e aviso de staging (`shell.css`, `agent/rpc.py`):** renomeia a animação de escrita do
-  chat para `atlas-shimmer` (sem colidir com `atlas-pulse` de `motion.css`), restringe o seletor
-  `.canvas-pane > .canvas-toolbar` para não afetar a barra de filtro de blocos e silencia avisos em
-  IDs temporários `.update-<id>/plugin` durante `hermes plugins update`.
+- **Colisões CSS, menus em blocos recolhidos e molduras aninhadas (`shell.css`, `canvas.css`,
+  `chrome.css`, `tokens.css`, `viewer.tsx`, `agent/rpc.py`):** renomeia a animação de escrita do chat
+  para `atlas-shimmer` (sem colidir com `atlas-pulse` de `motion.css`), restringe o seletor
+  `.canvas-pane > .canvas-toolbar`, garante superfície opaca e elevação própria (`--atlas-menu-bg` /
+  `--atlas-menu-shadow`) sem corte por `overflow: hidden` quando menus abrem em blocos curtos ou
+  recolhidos, suprime o título duplicado em molduras aninhadas do Atlas Desktop (`canvas-quadro.html`
+  ou `hello.hideTitle`), permite abrir detalhes no `gantt` clicando também no nome da tarefa, adiciona
+  **Enviar alterações ao chat** também no `CanvasPane` do workspace e silencia avisos em IDs
+  temporários `.update-<id>/plugin` durante `hermes plugins update`.
 
 ### Melhorado
 

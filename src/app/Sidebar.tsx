@@ -115,7 +115,7 @@ export function Sidebar({
       <div className="sidebar-bottom">
         {item("settings", <Settings2 size={17} />, t("Configurações"))}
         <p className="sidebar-version">
-          Hermes Atlas <span>{VERSION}</span>
+          Atlas Intelligent UI <span>{VERSION}</span>
         </p>
       </div>
     </aside>

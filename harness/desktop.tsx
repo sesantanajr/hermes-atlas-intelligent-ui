@@ -68,20 +68,22 @@ function Transcript({ canvas, directive, media }: { canvas: Target; directive?: 
   const drawFile = drawOf(media);
   const drawDirective = drawOf(directive);
   const source = `::atlas{id="${canvas.id}" rev="${canvas.revision}"}`;
+  const userPrompt =
+    params.get("prompt") ||
+    (english
+      ? "Build an operational dashboard for the Microsoft 365 rollout with KPIs, weekly throughput vs. target, wave schedule, licensing costs and risks."
+      : "Monte um painel operacional da migração para o Microsoft 365 com indicadores, evolução semanal vs. meta, cronograma das ondas, custos e riscos.");
+  const assistantLead =
+    params.get("reply") ||
+    (english
+      ? "Here is the operational canvas for Q4. You can inspect weekly throughput, adjust wave progress, edit department costs or drag risks — your changes flow back on the next turn."
+      : "Montei o painel operacional do Q4. Você pode inspecionar o ritmo semanal, ajustar o progresso das ondas, editar os custos por diretoria ou mover os riscos; na próxima mensagem eu já leio o que mudou.");
   return (
     <div className="transcript">
-      <div className="bubble user">
-        {english
-          ? "Build a dashboard for the Microsoft 365 migration with the schedule, costs and risks."
-          : "Monte um painel da migração para o Microsoft 365 com cronograma, custos e riscos."}
-      </div>
+      <div className="bubble user">{userPrompt}</div>
       {only !== "directive" && (
         <div className="bubble assistant">
-          <p>
-            {english
-              ? "Here it is. Tick what is done, edit the numbers and drag the risks; I will see your changes on your next message."
-              : "Montei o painel. Marque o que já está pronto, edite os números e arraste os riscos; eu vejo suas mudanças na próxima mensagem."}
-          </p>
+          <p>{assistantLead}</p>
           {drawFile
             ? drawFile({
                 file: { path, name: path.split("/").pop(), kind: "file", mime: "text/html", resolveUrl: async () => "" },

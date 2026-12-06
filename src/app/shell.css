@@ -39,7 +39,7 @@
 }
 .atlas-shell .workspace.with-canvas:not(.compact):not(.canvas-only) {
   display: grid;
-  grid-template-columns: minmax(300px, 0.9fr) minmax(340px, 1.1fr);
+  grid-template-columns: minmax(290px, 0.78fr) minmax(380px, 1.22fr);
   /* One row as tall as the workspace: each pane scrolls inside it instead of growing with its content. */
   grid-template-rows: minmax(0, 1fr);
 }
@@ -975,14 +975,14 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 20;
+  z-index: 40;
   display: grid;
   min-width: 210px;
   padding: 5px;
-  border: 1px solid var(--atlas-line);
+  border: 1px solid var(--atlas-line-strong);
   border-radius: var(--atlas-radius-sm);
-  background: var(--atlas-surface);
-  box-shadow: var(--atlas-shadow);
+  background: var(--atlas-menu-bg, var(--atlas-surface));
+  box-shadow: var(--atlas-menu-shadow, var(--atlas-shadow));
 }
 .atlas-shell .menu button {
   padding: 8px 10px;
@@ -1017,13 +1017,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 16px 0 14px;
   border-bottom: 1px solid var(--atlas-line);
 }
-.atlas-shell .canvas-tabs > div {
+.atlas-shell .canvas-tabs > [role="tablist"] {
   display: flex;
   gap: 16px;
+}
+.atlas-shell .canvas-tabs .canvas-tab-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 .atlas-shell .canvas-tabs [role="tab"] {
   padding: 8px 2px;

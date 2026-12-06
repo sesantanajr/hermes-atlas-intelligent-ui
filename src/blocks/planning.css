@@ -127,6 +127,10 @@
   min-height: 38px;
   padding: 5px 12px;
   border-bottom: 1px solid var(--atlas-line);
+  cursor: pointer;
+}
+.atlas-app .gantt-label:hover {
+  background: var(--atlas-surface-2);
 }
 .atlas-app .gantt-label span {
   overflow: hidden;

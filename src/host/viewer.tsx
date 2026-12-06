@@ -71,6 +71,14 @@ const framed = (() => {
   }
 })();
 
+const nestedFrame = (() => {
+  try {
+    return window.parent !== window && window.parent !== window.top;
+  } catch {
+    return true;
+  }
+})();
+
 function post(type: string, payload: Record<string, unknown> = {}) {
   if (framed) window.parent.postMessage(canvasMessage(type, payload), "*");
 }
@@ -81,6 +89,7 @@ function Viewer({ data }: { data: Exported }) {
   const [canvas, setCanvas] = useState(original);
   const [notice, setNotice] = useState("");
   const [hosted, setHosted] = useState(false);
+  const [hideTitle, setHideTitle] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   );
@@ -142,6 +151,7 @@ function Viewer({ data }: { data: Exported }) {
       if (!message) return;
       if (message.type === "hello") {
         setHosted(true);
+        if (typeof message.hideTitle === "boolean") setHideTitle(message.hideTitle);
         if (message.locale) setLocale(normalizeLocale(message.locale));
         if (message.theme === "light" || message.theme === "dark") {
           setTheme(message.theme);
@@ -219,6 +229,7 @@ function Viewer({ data }: { data: Exported }) {
     [hosted],
   );
   const when = data.updated ? new Date(data.updated) : null;
+  const suppressTitle = hosted && (hideTitle || nestedFrame);
   return (
     <div
       ref={sheet}
@@ -226,41 +237,43 @@ function Viewer({ data }: { data: Exported }) {
       data-theme={theme}
       data-host-connected={hosted ? "true" : undefined}
     >
-      <header className="viewer-head">
-        <div>
-          <h1>{canvas.title}</h1>
-          {canvas.description && <p>{canvas.description}</p>}
-        </div>
-        {!hosted && (
-          <div className="viewer-actions" data-export-skip>
-            {changed && (
-              <>
-                <button className="btn small ghost" onClick={() => setCanvas(original)} title={t("Desfazer minhas alterações")}>
-                  <RotateCcw size={15} /> {t("Desfazer")}
-                </button>
-                <button className="btn small primary" onClick={() => onAction(changesMessage(canvas, changes))}>
-                  <MessageSquarePlus size={15} /> {t("Enviar alterações ao chat")}
-                </button>
-              </>
-            )}
-            <ExportMenu handlers={exports} onError={setNotice} />
-            {framed && (
-              <button className="icon-button" aria-label={t("Tela cheia")} title={t("Tela cheia")} onClick={() => post("fullscreen")}>
-                <Maximize2 size={17} />
-              </button>
-            )}
-            {!hostTheme && (
-              <button
-                className="icon-button"
-                aria-label={theme === "dark" ? t("Usar tema claro") : t("Usar tema escuro")}
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              >
-                {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
-            )}
+      {(!suppressTitle || canvas.description || !hosted) && (
+        <header className="viewer-head">
+          <div>
+            {!suppressTitle && <h1>{canvas.title}</h1>}
+            {canvas.description && <p>{canvas.description}</p>}
           </div>
-        )}
-      </header>
+          {!hosted && (
+            <div className="viewer-actions" data-export-skip>
+              {changed && (
+                <>
+                  <button className="btn small ghost" onClick={() => setCanvas(original)} title={t("Desfazer minhas alterações")}>
+                    <RotateCcw size={15} /> {t("Desfazer")}
+                  </button>
+                  <button className="btn small primary" onClick={() => onAction(changesMessage(canvas, changes))}>
+                    <MessageSquarePlus size={15} /> {t("Enviar alterações ao chat")}
+                  </button>
+                </>
+              )}
+              <ExportMenu handlers={exports} onError={setNotice} />
+              {framed && (
+                <button className="icon-button" aria-label={t("Tela cheia")} title={t("Tela cheia")} onClick={() => post("fullscreen")}>
+                  <Maximize2 size={17} />
+                </button>
+              )}
+              {!hostTheme && (
+                <button
+                  className="icon-button"
+                  aria-label={theme === "dark" ? t("Usar tema claro") : t("Usar tema escuro")}
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                >
+                  {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+      )}
       {notice && (
         <p className="viewer-notice" role="status" data-export-skip>
           {notice}

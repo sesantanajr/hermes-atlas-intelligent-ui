@@ -19,6 +19,10 @@
   background: var(--atlas-surface);
   overflow: hidden;
 }
+.atlas-app .atlas-block:has([aria-expanded="true"]) {
+  overflow: visible;
+  z-index: 12;
+}
 .atlas-app .atlas-block > h3 {
   margin-bottom: 14px;
   font-size: 15px;
@@ -312,12 +316,17 @@
  * page. It brings its own heading and toolbar.
  */
 .atlas-app.atlas-inline {
+  position: relative;
   display: block;
   margin: 10px 0;
   border: 1px solid var(--atlas-line);
   border-radius: var(--atlas-radius);
   background: var(--atlas-surface-2);
   overflow: hidden;
+}
+.atlas-app.atlas-inline:has([aria-expanded="true"]) {
+  overflow: visible;
+  z-index: 12;
 }
 .atlas-app .inline-head {
   display: flex;
