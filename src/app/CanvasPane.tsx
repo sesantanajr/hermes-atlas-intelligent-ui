@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -12,7 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { Canvas } from "../blocks/Canvas";
-import { intlLocale, t } from "../i18n";
+import { downloadTextFile, exportPdf, exportPng, safeName } from "../blocks/exporters";
+import { canvasCsv } from "../blocks/tabular";
+import { getLocale, intlLocale, t } from "../i18n";
 import type { Canvas as CanvasData, Summary } from "../types";
 
 export type ExportFormat = "html" | "markdown" | "json";
@@ -39,6 +41,7 @@ export function CanvasPane({
   openVersion,
   copy,
   htmlExport,
+  onError,
 }: {
   canvas: CanvasData;
   revision: number;
@@ -60,13 +63,27 @@ export function CanvasPane({
   openVersion: (revision: number) => void;
   copy: (text: string) => void;
   htmlExport: boolean;
+  onError?: (error: unknown) => void;
 }) {
   const [tab, setTab] = useState<"preview" | "json">("preview");
   const [menu, setMenu] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   const saved = revision > 0;
+  const locale = getLocale();
+  const csvData = useMemo(
+    () => canvasCsv(canvas, locale === "en" ? "," : ";"),
+    [canvas, locale],
+  );
+  const name = safeName(canvas.title);
   const choose = (format: ExportFormat) => {
     setMenu(false);
     exportAs(format);
+  };
+  const runLocalExport = (task: () => void | Promise<void>) => {
+    setMenu(false);
+    void Promise.resolve()
+      .then(task)
+      .catch((error) => onError?.(error));
   };
   return (
     <aside className="canvas-pane">
@@ -113,6 +130,38 @@ export function CanvasPane({
             </button>
             {menu && (
               <div className="menu" role="menu" onMouseLeave={() => setMenu(false)}>
+                {tab === "preview" && (
+                  <>
+                    <button
+                      role="menuitem"
+                      onClick={() =>
+                        runLocalExport(() => (sheet.current ? exportPng(sheet.current, name) : undefined))
+                      }
+                    >
+                      {t("Imagem (PNG)")}
+                    </button>
+                    <button
+                      role="menuitem"
+                      onClick={() =>
+                        runLocalExport(() =>
+                          sheet.current ? exportPdf(sheet.current, name, canvas.title) : undefined,
+                        )
+                      }
+                    >
+                      {t("Documento (PDF)")}
+                    </button>
+                  </>
+                )}
+                {csvData && (
+                  <button
+                    role="menuitem"
+                    onClick={() =>
+                      runLocalExport(() => downloadTextFile(`${name}.csv`, csvData, "text/csv;charset=utf-8"))
+                    }
+                  >
+                    {t("Dados (CSV)")}
+                  </button>
+                )}
                 <button
                   role="menuitem"
                   disabled={!saved || !htmlExport}
@@ -147,13 +196,13 @@ export function CanvasPane({
           </button>
         </div>
       </div>
-      <div className="canvas-content">
-        <div className="canvas-eyebrow">
+      <div className="canvas-content" ref={sheet}>
+        <div className="canvas-eyebrow" data-export-skip>
           {saving ? t("SALVANDO INTERAÇÕES") : t("SEU CANVAS INTERATIVO")}
         </div>
         <h2>{canvas.title}</h2>
         <p>{canvas.description}</p>
-        <div className="canvas-tabs">
+        <div className="canvas-tabs" data-export-skip>
           <div role="tablist" aria-label={t("Visualização do canvas")}>
             <button
               role="tab"
@@ -171,7 +220,7 @@ export function CanvasPane({
           </button>
         </div>
         {versions.length > 1 && (
-          <label className="version-picker">
+          <label className="version-picker" data-export-skip>
             {t("Histórico")}{" "}
             <select
               aria-label={t("Versão do canvas")}

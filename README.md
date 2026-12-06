@@ -3,7 +3,7 @@
 # Atlas Intelligent UI
 
 [![Verificações](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.0-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.1-0b7a5c)
 ![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21-1f2937)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-informational)
 
@@ -17,10 +17,11 @@ portal Atlas) ou como uma página HTML. Na mensagem seguinte, o agente já sabe 
 
 ![Um painel "Migração para o Microsoft 365" dentro de uma resposta no Hermes Desktop, com busca rápida, indicadores e um cronograma](docs/screenshots/desktop-conversation.png)
 
-**Versão 1.2.0**: notas pessoais em qualquer bloco, busca ao vivo entre os blocos do canvas, tabela
-com novas linhas e avanço por `Tab`, progresso ajustável direto no cronograma (`gantt`), e extensão
-do Hermes Desktop enxugada para 465 KB (abaixo do teto de 512 KB de todos os shells do Desktop),
-além do SQLite em modo `WAL`. [O que mudou](CHANGELOG.md)
+**Versão 1.2.1**: compatibilidade completa com conversas do Atlas Desktop, portal Atlas e bots
+especialistas pela API do Hermes (`::atlas{…}` entregue em todas as superfícies interativas),
+resumo automático para **Alternativa em texto** e idioma instantâneo no protocolo do quadro,
+exportações PNG/PDF/CSV também no painel do workspace, busca sem acentos em tabelas, diagnósticos
+ampliados no `hermes atlas doctor` e extensão do Hermes Desktop abaixo de 512 KB. [O que mudou](CHANGELOG.md)
 
 ## Destaques
 

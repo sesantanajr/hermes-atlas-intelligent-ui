@@ -6,6 +6,7 @@ present and belong to this version, that every catalogue example still validates
 library opens, and what an install under the earlier name (``hermes-atlas``) left behind.
 Every check only reads: a diagnostic never creates, copies or migrates anything.
 """
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -221,6 +222,102 @@ def check_reach():
     return OK, "hermes reach", "plugin RPC and turn client available: every profile, every chat app"
 
 
+def _git_head(repo):
+    """40-hex commit of *repo*'s ``.git/HEAD``, read without spawning git (``""`` when unavailable)."""
+    git_dir = repo / ".git"
+    if git_dir.is_file():
+        try:
+            text = git_dir.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+        if not text.startswith("gitdir:"):
+            return ""
+        git_dir = (repo / text.split(":", 1)[1].strip()).resolve()
+    head_file = git_dir / "HEAD"
+    try:
+        head = head_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    if re.fullmatch(r"[0-9a-f]{40}", head):
+        return head
+    if not head.startswith("ref:"):
+        return ""
+    ref = head.split(":", 1)[1].strip()
+    ref_file = git_dir / ref
+    try:
+        if ref_file.is_file():
+            sha = ref_file.read_text(encoding="utf-8").strip()
+            return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else ""
+    except OSError:
+        return ""
+    packed = git_dir / "packed-refs"
+    try:
+        for line in packed.read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith(("#", "^")):
+                continue
+            parts = line.split()
+            if len(parts) == 2 and parts[1] == ref and re.fullmatch(r"[0-9a-f]{40}", parts[0]):
+                return parts[0]
+    except OSError:
+        return ""
+    return ""
+
+
+def check_install_record():
+    """1.2.1: detect when ``plugins/.install-metadata.json`` drifted behind ``.git/HEAD``."""
+    from .runtime import profile_home
+
+    home = profile_home()
+    if ROOT.parent.resolve() != (home / "plugins").resolve():
+        return OK, "install record", "not running inside a profile's plugins/ folder"
+    meta_path = home / "plugins" / ".install-metadata.json"
+    if not meta_path.is_file():
+        return OK, "install record", "no .install-metadata.json present"
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return WARN, "install record", f"cannot parse {meta_path}"
+    entry = meta.get(PLUGIN_NAME) if isinstance(meta, dict) else None
+    recorded = str(entry.get("revision") or "") if isinstance(entry, dict) else ""
+    head = _git_head(ROOT)
+    if not head or not re.fullmatch(r"[0-9a-f]{40}", recorded):
+        return OK, "install record", f"recorded revision {recorded[:12] or 'none'}"
+    if recorded != head:
+        return WARN, "install record", (
+            f".install-metadata.json records {recorded[:7]} while HEAD is {head[:7]}: "
+            f"run `hermes plugins update {PLUGIN_NAME}` to refresh Hermes's update tracker"
+        )
+    return OK, "install record", f"HEAD {head[:7]} matches .install-metadata.json"
+
+
+def check_desktop_extension():
+    """1.2.1: when Hermes Desktop has a ``desktop-plugins`` folder, check whether Atlas is reconciled."""
+    from .runtime import profile_home
+
+    bundle = ROOT / "desktop" / "plugin.js"
+    if not bundle.is_file():
+        return OK, "desktop extension", "no desktop/plugin.js in this install"
+    home = profile_home()
+    hermes_root = home.parent.parent if home.parent.name == "profiles" else home
+    desktop_dir = hermes_root / "desktop-plugins"
+    if not desktop_dir.is_dir():
+        return OK, "desktop extension", "desktop/plugin.js ready (Hermes Desktop reconciles desktop-plugins/ on launch)"
+    deployed = desktop_dir / PLUGIN_NAME / "plugin.js"
+    if not deployed.is_file():
+        return WARN, "desktop extension", (
+            f"{deployed} is missing: open Capabilities > Plugins > Rescan in Hermes Desktop or Webapp"
+        )
+    try:
+        same = hashlib.sha256(deployed.read_bytes()).digest() == hashlib.sha256(bundle.read_bytes()).digest()
+    except OSError as exc:
+        return WARN, "desktop extension", f"cannot read {deployed}: {exc}"
+    if not same:
+        return WARN, "desktop extension", (
+            f"{deployed} is out of date with desktop/plugin.js: open Capabilities > Plugins > Rescan in Hermes Desktop"
+        )
+    return OK, "desktop extension", f"reconciled in {deployed.parent}"
+
+
 def check_toolset():
     """1.1.2: platforms whose explicit toolset list leaves out `atlas` (no canvas tools there)."""
     config = _config_view()
@@ -260,7 +357,7 @@ def check_gateway():
 def run(live=False):
     """``[(status, name, detail)]`` for every check; *live* also contacts the Hermes API server."""
     checks = [check_versions, check_files, check_assets, check_manifest_tools, check_http_stack, check_catalog,
-              check_store, check_legacy, check_reach, check_toolset]
+              check_store, check_legacy, check_install_record, check_desktop_extension, check_reach, check_toolset]
     if live:
         checks.append(check_gateway)
     results = []

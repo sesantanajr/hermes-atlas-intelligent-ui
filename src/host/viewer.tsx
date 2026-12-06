@@ -19,10 +19,10 @@ import "./viewer.css";
 import { Canvas } from "../blocks/Canvas";
 import { canvasCsv } from "../blocks/tabular";
 import { downloadTextFile, exportPdf, exportPng, safeName } from "../blocks/exporters";
-import { normalizeLocale, setLocale, t, intlLocale } from "../i18n";
+import { normalizeLocale, setLocale, t, intlLocale, useLocale } from "../i18n";
 import type { Canvas as CanvasData } from "../types";
 import { ExportMenu, type ExportHandlers } from "./ExportMenu";
-import { canvasMessage, changesMessage, describeChanges, readHostMessage, restoreCanvas } from "./embed";
+import { canvasMessage, changesMessage, describeChanges, readHostMessage, restoreCanvas, summarizeCanvas } from "./embed";
 
 type Exported = {
   atlas: string;
@@ -76,6 +76,7 @@ function post(type: string, payload: Record<string, unknown> = {}) {
 }
 
 function Viewer({ data }: { data: Exported }) {
+  const locale = useLocale();
   const original = data.canvas;
   const [canvas, setCanvas] = useState(original);
   const [notice, setNotice] = useState("");
@@ -85,8 +86,23 @@ function Viewer({ data }: { data: Exported }) {
   );
   const [hostTheme, setHostTheme] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
-  const changes = useMemo(() => describeChanges(original, canvas), [original, canvas]);
+  const canvasRef = useRef(canvas);
+  canvasRef.current = canvas;
+  const stateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const changes = useMemo(() => describeChanges(original, canvas), [original, canvas, locale]);
   const changed = changes.length > 0;
+  const postState = useCallback(
+    (current: CanvasData) => {
+      if (!framed) return;
+      const nextChanges = describeChanges(original, current);
+      post("state", {
+        canvas: { ...current, summary: summarizeCanvas(current) },
+        changes: nextChanges,
+        changed: nextChanges.length > 0,
+      });
+    },
+    [original],
+  );
   useEffect(() => {
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
@@ -100,7 +116,7 @@ function Viewer({ data }: { data: Exported }) {
     png: () => (sheet.current ? exportPng(sheet.current, name) : undefined),
     pdf: () => (sheet.current ? exportPdf(sheet.current, name, canvas.title) : undefined),
     csv: () => {
-      const text = canvasCsv(canvas, data.locale === "en" ? "," : ";");
+      const text = canvasCsv(canvas, locale === "en" ? "," : ";");
       if (!text) throw new Error(t("este canvas não tem dados em tabela"));
       downloadTextFile(`${name}.csv`, text, "text/csv;charset=utf-8");
     },
@@ -116,7 +132,7 @@ function Viewer({ data }: { data: Exported }) {
   const runExport = useRef(exports);
   runExport.current = exports;
 
-  // The host's messages: theme, the state it kept, export requests, reset.
+  // The host's messages: theme, language, the state it kept, export requests, reset.
   useEffect(() => {
     if (!framed) return;
     const listen = (event: MessageEvent) => {
@@ -125,11 +141,18 @@ function Viewer({ data }: { data: Exported }) {
       if (!message) return;
       if (message.type === "hello") {
         setHosted(true);
+        if (message.locale) setLocale(normalizeLocale(message.locale));
         if (message.theme === "light" || message.theme === "dark") {
           setTheme(message.theme);
           setHostTheme(true);
         }
-        if (message.state) setCanvas(restoreCanvas(original, message.state));
+        const next = message.state ? restoreCanvas(original, message.state) : canvasRef.current;
+        if (message.state) {
+          canvasRef.current = next;
+          setCanvas(next);
+        }
+        clearTimeout(stateTimer.current);
+        postState(next);
       } else if (message.type === "theme" && (message.theme === "light" || message.theme === "dark")) {
         setTheme(message.theme);
         setHostTheme(true);
@@ -138,12 +161,17 @@ function Viewer({ data }: { data: Exported }) {
         void Promise.resolve(runExport.current[format]?.()).catch((error) =>
           setNotice(t("Não foi possível exportar: {detail}", { detail: error instanceof Error ? error.message : String(error) })),
         );
-      } else if (message.type === "reset") setCanvas(original);
+      } else if (message.type === "reset") {
+        clearTimeout(stateTimer.current);
+        canvasRef.current = original;
+        setCanvas(original);
+        postState(original);
+      }
     };
     window.addEventListener("message", listen);
     post("ready", { id: data.id, revision: data.revision, title: original.title, atlas: data.atlas });
     return () => window.removeEventListener("message", listen);
-  }, [data, original]);
+  }, [data, original, postState]);
 
   // The height this page needs, so the host can size its frame and no inner scroll bar appears.
   useEffect(() => {
@@ -169,9 +197,9 @@ function Viewer({ data }: { data: Exported }) {
       return;
     }
     if (!framed) return;
-    const timer = setTimeout(() => post("state", { canvas, changes, changed }), 400);
-    return () => clearTimeout(timer);
-  }, [canvas, changes, changed]);
+    stateTimer.current = setTimeout(() => postState(canvas), 400);
+    return () => clearTimeout(stateTimer.current);
+  }, [canvas, changes, changed, postState]);
 
   const onAction = useCallback(
     (text: string) => {

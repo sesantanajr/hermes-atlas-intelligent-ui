@@ -3,7 +3,7 @@
 # Atlas Intelligent UI
 
 [![Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.2.0-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.2.1-0b7a5c)
 ![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21-1f2937)
 ![MIT licence](https://img.shields.io/badge/licence-MIT-informational)
 
@@ -17,10 +17,11 @@ or as an HTML page. On your next message, the agent already knows what you chang
 
 ![A "Microsoft 365 migration" dashboard inside a Hermes Desktop reply, with quick block search, headline numbers and a schedule](docs/screenshots/desktop-conversation-en.png)
 
-**Version 1.2.0**: personal notes on any block, live search across canvas blocks, spreadsheet-style
-new rows and `Tab` navigation in tables, interactive task progress right on Gantt schedules, and
-the Hermes Desktop extension trimmed to 465 KB (below the 512 KB cap of older Desktop shells), on
-top of `WAL`-mode SQLite. [What changed](CHANGELOG.md) (in Portuguese)
+**Version 1.2.1**: full compatibility across Atlas Desktop, the Atlas web portal and specialist bots
+over the Hermes API server (`::atlas{…}` delivered on every interactive Atlas chat), automatic
+plain-text summaries and live locale switching in the frame protocol, PNG/PDF/CSV exports in the
+workspace pane, accent-insensitive table search, expanded `hermes atlas doctor` checks, and the
+Hermes Desktop extension under 512 KB. [What changed](CHANGELOG.md) (in Portuguese)
 
 ## Highlights
 

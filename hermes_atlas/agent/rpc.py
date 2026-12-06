@@ -120,10 +120,19 @@ def http(params, *, session_id=None, **kwargs):
         return {"status": 500, "body": {"detail": f"Atlas internal error ({type(exc).__name__})."}}
 
 
+_PLUGIN_ID = re.compile(r"[a-z0-9_-]{1,64}\Z")
+
+
 def register(ctx):
     """Serve the bridge when this Hermes has plugin RPC (0.23+); report whether it did."""
     register_rpc = getattr(ctx, "register_rpc", None)
     if not callable(register_rpc):
+        return False
+    plugin_id = getattr(ctx, "plugin_id", None)
+    if isinstance(plugin_id, str) and plugin_id and not _PLUGIN_ID.match(plugin_id):
+        # During `hermes plugins update`, Hermes probes the staged copy under `.update-<id>/plugin`,
+        # which `register_rpc` rejects because `/` and `.` are not valid RPC method segments.
+        logger.debug("Skipping Atlas RPC registration for staging plugin id %r", plugin_id)
         return False
     try:
         register_rpc(NAME, http)

@@ -1,4 +1,4 @@
-# Atlas Intelligent UI 1.2.0
+# Atlas Intelligent UI 1.2.1
 
 Canvases interativos (gráficos, tabelas editáveis, formulários, cronogramas, calendários, mapas,
 orçamentos) nas respostas do Hermes. / Interactive canvases in Hermes replies.

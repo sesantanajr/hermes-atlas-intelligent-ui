@@ -23,4 +23,41 @@ def test_toolset_lists_platforms_without_atlas(monkeypatch):
 
 def test_the_new_checks_run_with_the_others():
     names = [name for _, name, _ in doctor.run()]
-    assert "hermes reach" in names and "toolset" in names
+    assert {"hermes reach", "toolset", "install record", "desktop extension"} <= set(names)
+
+
+def test_desktop_extension_warns_when_missing_or_stale(isolated_hermes_home):
+    # No desktop-plugins directory yet (CLI-only install): OK.
+    assert doctor.check_desktop_extension()[0] == doctor.OK
+
+    desktop_dir = isolated_hermes_home / "desktop-plugins"
+    desktop_dir.mkdir(parents=True)
+    status, _, detail = doctor.check_desktop_extension()
+    assert status == doctor.WARN and "Rescan" in detail
+
+    target = desktop_dir / doctor.PLUGIN_NAME
+    target.mkdir(parents=True)
+    (target / "plugin.js").write_text("// stale bundle\n", encoding="utf-8")
+    status, _, detail = doctor.check_desktop_extension()
+    assert status == doctor.WARN and "out of date" in detail
+
+    (target / "plugin.js").write_bytes((doctor.ROOT / "desktop" / "plugin.js").read_bytes())
+    assert doctor.check_desktop_extension()[0] == doctor.OK
+
+
+def test_install_record_warns_when_metadata_drifts_behind_head(isolated_hermes_home, monkeypatch):
+    plugin_root = isolated_hermes_home / "plugins" / doctor.PLUGIN_NAME
+    (plugin_root / ".git" / "refs" / "heads").mkdir(parents=True)
+    head_sha = "b" * 40
+    stale_sha = "a" * 40
+    (plugin_root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (plugin_root / ".git" / "refs" / "heads" / "main").write_text(head_sha + "\n", encoding="utf-8")
+    monkeypatch.setattr(doctor, "ROOT", plugin_root)
+
+    meta = isolated_hermes_home / "plugins" / ".install-metadata.json"
+    meta.write_text('{"atlas-intelligent-ui": {"revision": "' + stale_sha + '"}}', encoding="utf-8")
+    status, _, detail = doctor.check_install_record()
+    assert status == doctor.WARN and "hermes plugins update" in detail
+
+    meta.write_text('{"atlas-intelligent-ui": {"revision": "' + head_sha + '"}}', encoding="utf-8")
+    assert doctor.check_install_record()[0] == doctor.OK

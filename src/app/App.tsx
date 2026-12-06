@@ -881,6 +881,7 @@ export function App({
               openVersion={(revision) => void openSaved(canvas.id, revision)}
               copy={(text) => void copy(text)}
               htmlExport={status?.exports?.html ?? false}
+              onError={fail}
             />
           )}
         </div>

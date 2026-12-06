@@ -1,4 +1,4 @@
-# Arquitetura do Atlas Intelligent UI 1.2.0
+# Arquitetura do Atlas Intelligent UI 1.2.1
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
 (`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do
@@ -69,7 +69,7 @@ httpx e pydantic em todo processo, inclusive nos que nunca usariam o Atlas.
 | `show` | Quando | O que o modelo escreve |
 | --- | --- | --- |
 | `file` | Desktop/Webapp com a extensão num Desktop que tem *tool media renderers*, ou Desktop sem a extensão. | A linha `MEDIA:<caminho>.html` no fim da resposta. A extensão troca o cartão do arquivo pelo canvas vivo; sem a extensão, o Desktop mostra o cartão com pré-visualização da página. |
-| `directive` | Extensão num Desktop que tem diretivas de transcrição, mas não *tool media renderers*; sempre no chat do próprio Atlas; e, desde a 1.1.2, numa sessão `desktop` cujo turno veio de outro app que não o Hermes Desktop ou o Webapp (o portal Atlas). | A linha `::atlas{id="…" rev="…"}` como parágrafo próprio. |
+| `directive` | Extensão num Desktop que tem diretivas de transcrição, mas não *tool media renderers*; sempre no chat do próprio Atlas; numa sessão `desktop` cujo turno veio de outro app que não o Hermes Desktop ou o Webapp (o portal Atlas); e, desde a 1.2.1, em conversas interativas do Atlas Desktop e do portal Atlas pelo servidor de API (`atlas-desktop-…`, `atlas:personal:…`, `atlas:bot:…`). | A linha `::atlas{id="…" rev="…"}` como parágrafo próprio. |
 | `text` | Terminal, apps de mensagem, outros clientes da API. | Um resumo em texto; `atlas_export` envia a página se o usuário pedir. |
 | `either` | Superfície desconhecida (Hermes antigo). | `present` explica as duas opções. |
 
@@ -169,7 +169,7 @@ cookies, armazenamento nem o DOM do app. Desde a 1.1.2 os dois lados conversam p
 | --- | --- | --- |
 | canvas → app | `ready {id, revision, title, atlas}` | A página está desenhada e escutando. |
 | canvas → app | `height {height}` | A altura de que precisa: o app ajusta o quadro e não sobra barra de rolagem. |
-| canvas → app | `state {canvas, changes, changed}` | O que a pessoa fez (estado, células, linhas adicionadas, notas, progresso, ordem, largura) e um resumo legível; o app guarda e oferece "Enviar alterações". |
+| canvas → app | `state {canvas, changes, changed}` | O que a pessoa fez (estado, células, linhas adicionadas, notas, progresso, ordem, largura), `canvas.summary` (resumo em texto puro para acessibilidade) e um resumo legível das alterações; o app guarda e oferece "Enviar alterações". |
 | canvas → app | `action {text}` | Texto de um botão "perguntar no chat" para a caixa de mensagem; nunca enviado sozinho. |
 | canvas → app | `fullscreen {}` | A pessoa pediu para ampliar. |
 | app → canvas | `hello {theme, state, locale}` | Tema claro ou escuro do app e o estado guardado da última vez. |

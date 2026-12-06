@@ -111,10 +111,10 @@ GET = {
     "name": "atlas_get",
     "description": (
         "Read a saved canvas with the user's current interaction state (ticked items, form answers, "
-        "selections, edited text and table cells, cards they moved, blocks they reordered, resized or "
-        "folded). `view`: 'full' JSON (default), 'outline' (block ids, types and "
-        "titles) or 'text' (a Markdown rendering). Use before atlas_update, and whenever the user "
-        "refers to something they did on a canvas."
+        "selections, edited text and table cells, added table rows, personal block notes, Gantt task "
+        "progress, cards they moved, blocks they reordered, resized or folded). `view`: 'full' JSON "
+        "(default), 'outline' (block ids, types and titles) or 'text' (a Markdown rendering). Use "
+        "before atlas_update, and whenever the user refers to something they did on a canvas."
     ),
     "parameters": {
         "type": "object",

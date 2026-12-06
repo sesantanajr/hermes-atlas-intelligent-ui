@@ -17,6 +17,12 @@ import { downloadTextFile, safeName } from "./exporters";
 
 type TableBlock = Extract<Block, { type: "table" }>;
 
+const foldAccents = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
 export function TableView({
   block,
   state,
@@ -29,12 +35,13 @@ export function TableView({
   const preview = useContext(PreviewContext);
   const [editing, setEditing] = useState<{ row: number; column: number; value: string } | null>(null);
   const query = state.query || "";
+  const needle = foldAccents(query);
   const cells = state.cells ?? {};
   const addedRows = state.added_rows ?? [];
   const locale = getLocale();
   const all = tableRows(block, state);
   const visible = all
-    .filter((row) => row.cells.some((c) => c.toLowerCase().includes(query.toLowerCase())))
+    .filter((row) => !needle || row.cells.some((c) => foldAccents(c).includes(needle)))
     .sort((a, b) =>
       state.sort_column != null && state.sort_column < block.columns.length
         ? (state.sort_reverse ? -1 : 1) * compare(a.cells[state.sort_column], b.cells[state.sort_column], locale)

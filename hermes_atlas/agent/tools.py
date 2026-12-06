@@ -97,7 +97,7 @@ class Toolbox:
         self.settings = settings
 
     # -- how to show a canvas where the user is ------------------------------------------------
-    def _presentation(self, store, record, session_id):
+    def _presentation(self, store, record, session_id, session_key=""):
         surface = surfaces.current_surface(self.ctx)
         client_known, client = surfaces.current_client(self.ctx)
         desktop = store.client("desktop") or {}
@@ -105,7 +105,7 @@ class Toolbox:
             surface, style=self.settings.reply_style,
             desktop_extension=bool(desktop),
             desktop_media="tool_media" in (desktop.get("features") or []),
-            atlas_chat=bool(session_id) and session_id.startswith("atlas-" + store.scope),
+            atlas_chat=surfaces.is_atlas_chat(session_id, scope=store.scope, session_key=session_key, surface=surface),
             client_known=client_known, client=client)
         line = inline.directive(record["id"], record["revision"])
         library = "It is saved in the user's Atlas library (Hermes Desktop or dashboard, Atlas page)."
@@ -168,7 +168,8 @@ class Toolbox:
         result = {"id": record["id"], "revision": record["revision"], "title": canvas.get("title", ""),
                   "blocks": len(canvas.get("blocks", [])), "status": verb}
         try:
-            return {**result, **self._presentation(store, record, session_id)}
+            session_key = surfaces.current_session_key(kwargs)
+            return {**result, **self._presentation(store, record, session_id, session_key)}
         except Exception as exc:
             logger.warning("Atlas saved canvas %s but could not prepare its presentation: %s", record["id"], exc)
             line = inline.directive(record["id"], record["revision"])

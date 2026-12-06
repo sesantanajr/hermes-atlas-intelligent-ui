@@ -27,6 +27,11 @@ STYLES = ("auto", "file", "directive", "text")
 # lib/client-identity.ts). Kinds are checked too, for forks that rename the app.
 HERMES_APPS = frozenset({"hermes-desktop", "hermes-webapp"})
 HERMES_APP_KINDS = frozenset({"desktop", "webapp"})
+# Atlas apps calling Hermes's API server (``/v1/chat/completions`` and ``/v1/runs``) draw the
+# ``::atlas{...}`` directive themselves; background perception and health probes do not.
+ATLAS_DESKTOP_INTERNAL_SESSIONS = ("atlas-desktop-percepcao-", "atlas-desktop-saude-")
+ATLAS_DESKTOP_INTERNAL_KEYS = (":percepcao", ":saude")
+ATLAS_PORTAL_KEY_PREFIXES = ("atlas:personal:", "atlas:bot:")
 
 
 def current_surface(ctx):
@@ -48,6 +53,48 @@ def current_surface(ctx):
     except Exception as exc:
         logger.debug("Atlas could not read the session platform: %s", exc)
         return ""
+
+
+def current_session_key(kwargs=None):
+    """The turn's ``HERMES_SESSION_KEY`` (from tool kwargs or Hermes's session contextvar)."""
+    if isinstance(kwargs, dict):
+        direct = kwargs.get("session_key")
+        if isinstance(direct, str) and direct:
+            return direct
+    try:
+        from gateway.session_context import get_session_env
+    except ImportError:
+        return ""
+    try:
+        return str(get_session_env("HERMES_SESSION_KEY") or "")
+    except Exception as exc:
+        logger.debug("Atlas could not read the session key: %s", exc)
+        return ""
+
+
+def is_atlas_chat(session_id="", *, scope="", session_key="", surface=""):
+    """Whether this turn belongs to an interactive Atlas chat that draws ``::atlas{...}`` inline.
+
+    Covers Atlas's own workspace chat (``atlas-<scope>-...``), the Atlas Desktop app
+    (``atlas-desktop-...`` / ``atlas-desktop:<device>:<bot>``, excluding background perception and
+    health sessions) and the Atlas web portal's API-server chats (``atlas:personal:...``,
+    ``atlas:bot:...``). Messaging platforms (Telegram, WhatsApp, Discord, Slack) never draw
+    directives even if a custom key is set.
+    """
+    sid = str(session_id or "")
+    key = str(session_key or "")
+    if scope and sid.startswith("atlas-" + scope):
+        return True
+    if surface in ("telegram", "whatsapp", "discord", "slack", "signal", "matrix", "cli", "tui", "cron"):
+        return False
+    if sid.startswith("atlas-desktop-") and not sid.startswith(ATLAS_DESKTOP_INTERNAL_SESSIONS):
+        return True
+    if key.startswith("atlas-desktop:"):
+        if not key.endswith(ATLAS_DESKTOP_INTERNAL_KEYS) and not any(tag + ":" in key for tag in ATLAS_DESKTOP_INTERNAL_KEYS):
+            return True
+    if key == "atlas:personal" or key.startswith(ATLAS_PORTAL_KEY_PREFIXES):
+        return True
+    return False
 
 
 def current_client(ctx):

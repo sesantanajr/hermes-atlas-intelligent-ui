@@ -355,4 +355,5 @@ export const en: Record<string, string> = {
   "nova linha ({values})": "new row ({values})",
   "Em {block}, atualizei o progresso: {updates}.": "In {block}, I updated progress: {updates}.",
   "Em {block}, restaurei o progresso original.": "In {block}, I restored the original progress.",
+  "Nota: {note}": "Note: {note}",
 };

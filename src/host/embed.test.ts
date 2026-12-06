@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canvasMessage, changesMessage, describeChanges, readHostMessage, restoreCanvas } from "./embed";
+import { canvasMessage, changesMessage, describeChanges, readHostMessage, restoreCanvas, summarizeCanvas } from "./embed";
+import { setLocale } from "../i18n";
 import type { Canvas } from "../types";
 
 const ORIGINAL: Canvas = {
@@ -108,5 +109,34 @@ describe("frame protocol", () => {
       "Editei a tabela “Custos”: nova linha (Item: “Trem”, Valor: “35”).",
       "Em “Cronograma”, atualizei o progresso: Piloto: 100%.",
     ]);
+  });
+
+  it("summarises the canvas for text-alternative panels and strips summary on restore", () => {
+    const rich: Canvas = {
+      ...ORIGINAL,
+      description: "Orçamento e preparativos da viagem.",
+      state: {
+        l: { checked: [0], note: "Urgente" },
+        t: { added_rows: [["Trem", "35"]] },
+      },
+    };
+    const ptSummary = summarizeCanvas(rich);
+    expect(ptSummary).toContain("Orçamento e preparativos da viagem.");
+    expect(ptSummary).toContain("Lista (1/2): Passaporte, Seguro [Nota: Urgente]");
+    expect(ptSummary).toContain("Custos (2): Hotel / 100; Trem / 35");
+    expect(ptSummary.length).toBeLessThanOrEqual(960);
+
+    setLocale("en");
+    try {
+      const enSummary = summarizeCanvas(rich);
+      expect(enSummary).toContain("[Note: Urgente]");
+    } finally {
+      setLocale("pt-BR");
+    }
+
+    const withSummary = { ...rich, summary: ptSummary };
+    const restored = restoreCanvas(ORIGINAL, withSummary);
+    expect("summary" in (restored as Record<string, unknown>)).toBe(false);
+    expect(restored.state?.l?.checked).toEqual([0]);
   });
 });

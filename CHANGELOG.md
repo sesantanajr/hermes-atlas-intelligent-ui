@@ -3,6 +3,55 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] - 2026-12-06
+
+Versão de estabilidade e compatibilidade total entre **Atlas** (Atlas Desktop, portal web Atlas e
+bots especialistas) e **Hermes Agent 0.23.6**: corrige a entrega da diretiva `::atlas{…}` em
+conversas pelo servidor de API, completa o protocolo do quadro com resumo para alternativa em texto
+e sincronização imediata de idioma e estado, blinda exportações PNG/PDF com mídias externas e amplia
+os diagnósticos do `hermes atlas doctor`.
+
+### Corrigido
+
+- **Canvases em conversas do Atlas Desktop e do portal Atlas pela API (`api_server`):** quando o
+  Atlas Desktop (`atlas-desktop-…` / `atlas-desktop:<dispositivo>:<bot>`) ou o portal Atlas e seus
+  bots especialistas (`atlas:personal:…`, `atlas:bot:…`) chamavam `/v1/chat/completions` ou
+  `/v1/runs`, a superfície reportada era `api_server` e `atlas_render` respondia `show: "text"`
+  pedindo ao modelo para **não** escrever a linha `::atlas{…}`. Agora `surfaces.is_atlas_chat`
+  reconhece essas sessões interativas (inclusive após rotação/compressão de sessão pelo
+  `HERMES_SESSION_KEY`), preservando `show: "text"` em sondas internas (`percepcao`, `saude`),
+  terminais e apps de mensagem.
+- **Alternativa em texto, idioma e `reset` no protocolo do quadro (`embed.ts`, `viewer.tsx`):**
+  ao receber `hello`, a página exportada agora aplica `hello.locale` imediatamente, re-renderiza no
+  idioma do host e publica `state` sem atraso inicial com `canvas.summary` (resumo em texto puro
+  localizado para o painel **Alternativa em texto** do portal Atlas) e as alterações restauradas;
+  `reset` também confirma `changed: false` na hora, sem espera de 400 ms, e `restoreCanvas`
+  descarta chaves extras como `summary`.
+- **Falso aviso de erro do bridge RPC durante `hermes plugins update` (`agent/rpc.py`):** durante
+  atualizações, o Hermes inspeciona a cópia temporária sob `.update-<id>/plugin`, que não é um ID
+  válido para métodos RPC; o registro agora ignora IDs temporários de staging em `DEBUG` em vez de
+  registrar `WARNING` nos logs.
+- **Exportação PNG e PDF com mídias externas e `blob:` (`exporters.ts`, `scripts/build.mjs`):**
+  imagens externas, vídeos e áudios dentro de `<foreignObject>` não derrubam nem contaminam mais o
+  `<canvas>` na geração de PNG/PDF (imagens acessíveis são convertidas em `data:` e mídias de outra
+  origem viram rótulos limpos no documento exportado), e a CSP de `viewer.html` passa a aceitar
+  `blob:` em `img-src` e `media-src`.
+
+### Melhorado
+
+- **Exportação completa no painel do workspace (`CanvasPane.tsx`):** o painel lateral do Atlas
+  (dashboard, página do Desktop e app independente) agora exporta também em **PNG**, **PDF** e
+  **CSV** (inclusive em rascunhos ainda não salvos), além de HTML interativo, Markdown e JSON.
+- **Busca sem acentos nas tabelas (`table.tsx`):** o filtro de linhas agora ignora acentos e caixa,
+  alinhado à barra rápida do canvas (`migracao` encontra `Migração`).
+- **Diagnósticos ampliados em `hermes atlas doctor` (`doctor.py`):** novas verificações somente
+  leitura apontam quando `desktop-plugins/atlas-intelligent-ui/plugin.js` está ausente ou defasado
+  em relação a `desktop/plugin.js` e quando `plugins/.install-metadata.json` ficou atrás do `HEAD`
+  do repositório Git.
+- **Instruções e schemas atualizados (`server/protocol.py`, `agent/tool_schemas.py`):** `protocol.py`
+  lista os 77 tipos de bloco (incluindo `gantt`, `calendar`, `matrix` e `tree`) e `atlas_get`
+  documenta explicitamente `added_rows`, `note` e `progress`.
+
 ## [1.2.0] - 2026-11-30
 
 Canvases mais vivos na ida e volta com o agente — notas pessoais em qualquer bloco, busca ao vivo

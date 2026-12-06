@@ -68,10 +68,66 @@ function tokenStyle(element: Element): string {
 
 const XHTML = "http://www.w3.org/1999/xhtml";
 
+function mediaHost(src: string | null): string {
+  if (!src) return "";
+  try {
+    return new URL(src).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function mediaPlaceholder(doc: Document, label: string): HTMLElement {
+  const box = doc.createElement("div");
+  box.setAttribute(
+    "style",
+    "padding:12px 14px;border:1px dashed var(--atlas-line);border-radius:10px;color:var(--atlas-muted);font-size:13px;background:var(--atlas-surface)",
+  );
+  box.textContent = label;
+  return box;
+}
+
+function inlineOrReplaceExternalMedia(liveRoot: HTMLElement, cloneRoot: HTMLElement) {
+  const doc = cloneRoot.ownerDocument;
+  const liveImages = liveRoot.querySelectorAll("img");
+  cloneRoot.querySelectorAll("img").forEach((img, index) => {
+    const src = img.getAttribute("src") ?? "";
+    if (!src || src.startsWith("data:")) return;
+    const liveImg = liveImages[index];
+    if (liveImg && liveImg.complete && liveImg.naturalWidth > 0) {
+      try {
+        const w = Math.min(liveImg.naturalWidth, 1600);
+        const h = Math.max(1, Math.round((liveImg.naturalHeight / liveImg.naturalWidth) * w));
+        const snap = doc.createElement("canvas");
+        snap.width = w;
+        snap.height = h;
+        const ctx = snap.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(liveImg, 0, 0, w, h);
+          img.setAttribute("src", snap.toDataURL("image/png"));
+          img.removeAttribute("srcset");
+          return;
+        }
+      } catch {
+        /* cross-origin image: fall back to an accessible placeholder so foreignObject never fails */
+      }
+    }
+    const label = img.getAttribute("alt")?.trim() || mediaHost(src) || "image";
+    img.replaceWith(mediaPlaceholder(doc, `[${label}]`));
+  });
+  cloneRoot.querySelectorAll("video, audio").forEach((media) => {
+    const label =
+      media.getAttribute("aria-label")?.trim() ||
+      mediaHost(media.getAttribute("src")) ||
+      media.tagName.toLowerCase();
+    media.replaceWith(mediaPlaceholder(doc, `[${label}]`));
+  });
+}
+
 /**
  * Draw `element` (an Atlas canvas) onto a `<canvas>`. Form values are copied into attributes
- * first, since a clone keeps attributes but not what was typed. External images make the image
- * unreadable to scripts (a browser rule), which is reported as an error.
+ * first, since a clone keeps attributes but not what was typed. External media that cannot be
+ * inlined safely is replaced by a clean label so `foreignObject` rendering never fails or taints.
  */
 export async function renderElement(element: HTMLElement, options: { scale?: number; background?: string } = {}) {
   const rect = element.getBoundingClientRect();
@@ -92,6 +148,7 @@ export async function renderElement(element: HTMLElement, options: { scale?: num
     }
   });
   clone.querySelectorAll("[data-export-skip]").forEach((node) => node.remove());
+  inlineOrReplaceExternalMedia(element, clone);
   clone.querySelectorAll("*").forEach((node) => {
     (node as HTMLElement).style?.setProperty("animation", "none");
     (node as HTMLElement).style?.setProperty("transition", "none");

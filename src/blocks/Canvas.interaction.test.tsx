@@ -60,4 +60,32 @@ describe("persistent interactions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar ao Hermes" }));
     expect(action).toHaveBeenCalledWith("Formulário “Plan”:\nName: Atlas");
   });
+  it("filters table rows accent-insensitively", () => {
+    function TableHarness() {
+      const [canvas, setCanvas] = useState<Data>({
+        id: "t-acc",
+        title: "Equipe",
+        description: "",
+        schema_version: "1.0",
+        blocks: [
+          {
+            id: "tbl",
+            type: "table",
+            title: "Responsáveis",
+            columns: ["Nome", "Área"],
+            rows: [
+              ["João Conceição", "Migração"],
+              ["Maria Silva", "Operações"],
+            ],
+          },
+        ],
+      });
+      return <Canvas canvas={canvas} onChange={setCanvas} />;
+    }
+    render(<TableHarness />);
+    const filter = screen.getByRole("textbox", { name: "Filtrar Responsáveis" });
+    fireEvent.change(filter, { target: { value: "migracao" } });
+    expect(screen.getByText("João Conceição")).toBeTruthy();
+    expect(screen.queryByText("Maria Silva")).toBeNull();
+  });
 });

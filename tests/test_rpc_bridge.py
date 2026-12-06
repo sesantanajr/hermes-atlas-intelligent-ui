@@ -70,3 +70,14 @@ def test_runs_even_when_called_on_a_thread_with_a_running_loop():
 
     answer = asyncio.run(inside())
     assert answer["status"] == 200 and [m["type"] for m in answer["body"]] == ["gantt"]
+
+
+def test_staging_update_probe_skips_rpc_registration_without_warning(caplog):
+    import logging
+
+    ctx = HostContext()
+    ctx.plugin_id = ".update-3l8e1g28/plugin"
+    with caplog.at_level(logging.WARNING):
+        assert rpc.register(ctx) is False
+    assert ctx.rpc_methods == {}
+    assert caplog.records == []

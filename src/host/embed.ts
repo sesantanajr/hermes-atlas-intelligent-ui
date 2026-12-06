@@ -23,6 +23,7 @@
  * content always comes from the page itself.
  */
 import type { Block, Canvas, Interaction } from "../types";
+import { blockTable, tableRows } from "../blocks/tabular";
 import { t } from "../i18n";
 
 export const PROTOCOL = 1;
@@ -214,4 +215,63 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
 export function changesMessage(canvas: Canvas, lines: string[]) {
   if (!lines.length) return "";
   return `${t("Atualizei o canvas “{title}”:", { title: canvas.title })}\n${lines.map((line) => `- ${line}`).join("\n")}`;
+}
+
+function cleanText(value: unknown, limit = 140): string {
+  const plain = String(value ?? "").replace(/\s+/g, " ").trim();
+  return plain.length > limit ? plain.slice(0, limit - 1).trimEnd() + "…" : plain;
+}
+
+/**
+ * Concise plain-text summary of a canvas (<= 960 chars) for accessible text-alternative panels in
+ * framing chat apps (such as the Atlas portal's "Alternativa em texto").
+ */
+export function summarizeCanvas(canvas: Canvas): string {
+  const parts: string[] = [];
+  if (canvas.description?.trim()) parts.push(cleanText(canvas.description, 220));
+  for (const block of canvas.blocks) {
+    const state: Interaction = canvas.state?.[block.id] ?? {};
+    let piece = block.title;
+    if (block.type === "metric") {
+      piece = `${block.title}: ${block.value}${block.detail ? ` (${cleanText(block.detail, 60)})` : ""}`;
+    } else if (block.type === "checklist") {
+      const done = (state.checked ?? []).length;
+      const sample = block.items.slice(0, 4).map((item) => cleanText(item, 40)).join(", ");
+      piece = `${block.title} (${done}/${block.items.length})${sample ? `: ${sample}` : ""}`;
+    } else if (block.type === "table") {
+      const rows = tableRows(block, state);
+      const sample = rows
+        .slice(0, 2)
+        .map((row) => row.cells.slice(0, 4).map((c) => cleanText(c, 32)).join(" / "))
+        .join("; ");
+      piece = `${block.title} (${rows.length}): ${sample || block.columns.join(", ")}`;
+    } else if (block.type === "gantt") {
+      const sample = block.tasks
+        .slice(0, 4)
+        .map((task) => `${cleanText(task.label, 36)} ${state.progress?.[task.id] ?? task.progress ?? 0}%`)
+        .join(", ");
+      piece = `${block.title}: ${sample}`;
+    } else {
+      const record = block as Record<string, unknown>;
+      const prose = record.text ?? record.body ?? record.quote ?? record.summary;
+      if (typeof prose === "string" && prose.trim()) {
+        piece = `${block.title}: ${cleanText(prose, 110)}`;
+      } else {
+        const tabular = blockTable(block, state);
+        if (tabular && tabular.rows.length) {
+          const sample = tabular.rows
+            .slice(0, 2)
+            .map((row) => row.slice(0, 3).map((c) => cleanText(c, 32)).join(": "))
+            .join("; ");
+          piece = `${block.title}: ${sample}`;
+        }
+      }
+    }
+    if (state.note?.trim()) {
+      piece += ` [${t("Nota: {note}", { note: cleanText(state.note, 80) })}]`;
+    }
+    parts.push(piece);
+  }
+  const joined = parts.filter(Boolean).join(" · ");
+  return joined.length > 960 ? joined.slice(0, 959).trimEnd() + "…" : joined;
 }
