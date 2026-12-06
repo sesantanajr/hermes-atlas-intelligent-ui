@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .. import PLUGIN_NAME, runtime
+from .. import PLUGIN_NAME
 from .api import router
 from . import gateway, runs
 
@@ -46,7 +46,6 @@ if dist.is_dir():
 def serve(port=7331):
     """Run the standalone app. It binds to loopback only: there is no login of its own."""
     import uvicorn
-    runtime.mark_standalone()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

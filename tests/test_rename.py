@@ -307,12 +307,11 @@ def test_the_secret_scope_refusal_is_never_bypassed(monkeypatch):
         runtime.setting("API_SERVER_KEY")
 
 
-def test_the_standalone_app_reads_the_api_key_where_hermes_keeps_it(isolated_hermes_home, monkeypatch):
+def test_api_server_key_uses_secret_scope_or_env_and_never_reads_dotenv(isolated_hermes_home, monkeypatch):
     (isolated_hermes_home / ".env").write_text('OTHER=1\nexport API_SERVER_KEY="from-dotenv" # comment\n',
                                               encoding="utf-8")
-    monkeypatch.setattr(runtime, "_standalone", False)
-    assert runtime.api_server_key() == "", "inside Hermes the key comes from the secret scope only"
-    monkeypatch.setattr(runtime, "_standalone", True)
-    assert runtime.api_server_key() == "from-dotenv"
-    monkeypatch.setenv("ATLAS_HERMES_API_KEY", "explicit")
+    assert runtime.api_server_key() == "", "credential files such as .env are never read directly"
+    secret_scope(monkeypatch, lambda name, default=None: "from-scope" if name == "API_SERVER_KEY" else "")
+    assert runtime.api_server_key() == "from-scope"
+    secret_scope(monkeypatch, lambda name, default=None: "explicit" if name == "ATLAS_HERMES_API_KEY" else "")
     assert runtime.api_server_key() == "explicit"

@@ -14,15 +14,6 @@ from . import LEGACY_PLUGIN_NAMES, PLUGIN_NAME
 
 DEFAULT_GATEWAY = "http://127.0.0.1:8642"
 
-# Set by ``hermes atlas serve``. Only that process may read the API server key from the profile's
-# dotenv file: inside Hermes the key comes through the profile's secret scope instead.
-_standalone = False
-
-
-def mark_standalone() -> None:
-    global _standalone
-    _standalone = True
-
 
 def inside_hermes() -> bool:
     """Whether this process can reach Hermes's own modules (plugin, dashboard or plugin host)."""
@@ -78,34 +69,9 @@ def gateway_url(home: Path | None = None) -> str:
 
 def api_server_key() -> str:
     """Bearer key for the Hermes API server: ``ATLAS_HERMES_API_KEY``, else Hermes's own
-    ``API_SERVER_KEY``. The standalone app also looks in the profile's dotenv file, where Hermes
-    keeps it, so a service needs no copy of the secret in its own environment."""
-    key = setting("ATLAS_HERMES_API_KEY") or setting("API_SERVER_KEY")
-    if key or not _standalone:
-        return key
-    return profile_dotenv_value("API_SERVER_KEY")
-
-
-def profile_dotenv_value(name: str) -> str:
-    """One value of the profile's dotenv file: ``NAME=value``, quoted or not, optionally ``export``-ed."""
-    path = profile_home() / ".env"
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        return ""
-    prefix = name + "="
-    for line in lines:
-        line = line.strip()
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        if not line.startswith(prefix):
-            continue
-        value = line[len(prefix):].strip()
-        if value[:1] in ("'", '"'):
-            end = value.find(value[0], 1)
-            return value[1:end] if end > 0 else value[1:]
-        return value.split(" #", 1)[0].strip()
-    return ""
+    ``API_SERVER_KEY``, resolved through Hermes's profile secret scope (or the process environment
+    when running standalone outside Hermes). Never reads dotenv or credential files."""
+    return setting("ATLAS_HERMES_API_KEY") or setting("API_SERVER_KEY")
 
 
 def legacy_library(root: Path) -> Path | None:

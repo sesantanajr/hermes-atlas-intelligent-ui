@@ -66,10 +66,10 @@ Para ver o canvas enquadrado por outro app (o protocolo do quadro), gere uma pá
 
 ## App independente como serviço
 
-`hermes atlas serve` (ou `python -m hermes_atlas serve`) atende só em loopback e lê a chave do
-servidor de API do Hermes como o próprio Hermes: `ATLAS_HERMES_API_KEY`, depois `API_SERVER_KEY`
-do ambiente e, por último, `API_SERVER_KEY` no `.env` do perfil (`HERMES_HOME`). Uma unidade
-systemd não precisa de lançador próprio nem de uma cópia da chave:
+`hermes atlas serve` (ou `python -m hermes_atlas serve`) atende só em loopback e obtém a chave do
+servidor de API pelo escopo de segredos do perfil no Hermes (`ATLAS_HERMES_API_KEY` ou
+`API_SERVER_KEY`), ou pelas variáveis de ambiente do processo quando executado fora do Hermes
+(nunca lê arquivos `.env` diretamente). Em uma unidade systemd:
 
 ```ini
 [Unit]

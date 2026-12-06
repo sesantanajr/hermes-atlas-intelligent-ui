@@ -127,7 +127,7 @@ def test_doctor_leaves_an_older_library_for_atlas_to_upgrade():
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
 
 
-@pytest.mark.parametrize("name", ["README.md", "README.en.md", "CHANGELOG.md", "after-install.md"])
+@pytest.mark.parametrize("name", ["README.md", "README.pt-BR.md", "CHANGELOG.md", "after-install.md"])
 def test_documents_link_only_to_files_that_exist(name):
     text = (ROOT / name).read_text(encoding="utf-8")
     for target in re.findall(r"\]\(((?!https?:|#|mailto:)[^)\s]+)\)", text):
