@@ -1,39 +1,124 @@
-![Atlas Intelligent UI. Um cartógrafo conecta um globo a cartões interativos.](docs/hermes-atlas-cover.jpg)
+<div align="center">
+
+![Atlas Intelligent UI — Canvases interativos para Hermes Agent e Atlas UI](docs/hermes-atlas-cover.jpg)
 
 # Atlas Intelligent UI
 
-[![Verificações](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
+**Transforme respostas de IA em painéis vivos, tabelas editáveis, cronogramas e mini-apps interativos — com retorno automático do que você alterou para o agente.**
+
+[![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
 ![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.1-0b7a5c)
-![Blocos](https://img.shields.io/badge/blocos-77%20tipos-0f766e)
-![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%200.23.6-1f2937)
-[![Wiki](https://img.shields.io/badge/docs-Wiki-2563eb)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)
-![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-informational)
+![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
+![Hermes Agent](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)
+![Atlas UI](https://img.shields.io/badge/Atlas%20UI-Desktop%20%26%20Web-1d4ed8)
+[![Wiki](https://img.shields.io/badge/docs-Wiki%20PT%20%2F%20EN-2563eb)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-64748b)
 
-**[English](README.en.md)** · **[Wiki Completa](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Catalogo-dos-77-Blocos)** · **[Instalar](#instalar)** · **[Superfícies](#usar)** · **[Ferramentas](#ferramentas-do-agente)** · **[Changelog](CHANGELOG.md)**
+**🇧🇷 Português** · **[🇺🇸 Read in English](README.en.md)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
-**Canvases interativos, declarativos e bidirecionais para o [Hermes Agent](https://github.com/NousResearch/hermes-agent), Atlas Desktop e Portal Atlas.** Peça um painel executivo, um cronograma Gantt, uma comparação, uma matriz de prioridades ou um orçamento, e o agente responde com um canvas vivo que você marca, anota, edita, reorganiza, filtra e exporta — dentro da conversa no Hermes Desktop, no Webapp, no Portal Atlas, no Atlas Desktop, numa aba do dashboard ou como página HTML autossuficiente. Na mensagem seguinte, o agente já sabe exatamente o que você mudou.
-
-![Um painel "Migração para o Microsoft 365" dentro de uma resposta no Hermes Desktop, com busca rápida, indicadores e um cronograma](docs/screenshots/desktop-conversation.png)
-
-> **Novidades na versão `1.2.1`**: compatibilidade integral com **Hermes Agent `v0.23.6`**, **Atlas Desktop**, **Portal Atlas Web** e bots especialistas via API (`::atlas{…}` entregue automaticamente em todas as conversas interativas e em segundo plano via `session_viewers`); preservação ao vivo de rascunhos não salvos (`live_state`) em `atlas_update` e `atlas_export`; vínculo `session_key` resistente à compressão de sessão; mira vertical interativa e barra de leitura nos gráficos `series`; ordenação cronológica de datas (`ISO` e `DD/MM/AAAA`) e navegação `Tab`/`ArrowUp`/`ArrowDown` em tabelas; resumos em linguagem natural para todos os **21 blocos interativos** + botão **Enviar alterações ao chat**; busca SQLite sem acentos (`atlas_casefold`); ponte RPC com loop persistente; exportações PNG/PDF/CSV aprimoradas e extensão Desktop enxuta em **~466 KB**. Veja o [Histórico de versões](CHANGELOG.md) e a [Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki).
+</div>
 
 ---
 
-## Destaques
+## O que o Atlas Intelligent UI faz?
 
-- **77 tipos de bloco em 9 categorias**: gráficos de séries e cascata, tabelas editáveis com totais automáticos, formulários, checklists, mapas, roteiros, Kanban, cronogramas Gantt, calendários, matrizes 2×2 arrastáveis, organogramas, calculadoras, quizzes, flashcards, planejadores de orçamento e mais. Tudo é JSON declarativo validado — o modelo nunca escreve HTML nem JavaScript.
-- **Um canvas que se mexe, se edita e se anota**: filtre blocos ao vivo sem diferenciar acentos, recolha ou expanda tudo, arraste blocos para reordenar, alterne entre meia largura e largura total, prenda **notas pessoais** em qualquer cartão (`state.note`), ajuste o progresso (`0%`–`100%`) no Gantt, adicione linhas e edite células de tabela com clique duplo, `Tab` ou setas vendo os totais recalculados na hora (`Ctrl/Cmd+Z` e `Ctrl/Cmd+Y` no painel).
-- **Ida e volta real com o agente**: cada interação vira estado tipado do canvas. O agente lê tudo com `atlas_get` (marcações, células editadas, linhas adicionadas, notas, progresso e layout), o gancho `pre_llm_call` avisa o modelo quando você altera um canvas da conversa (mesmo após compressão de sessão), e `atlas_update` preserva rascunhos abertos sem sobrescrever seu trabalho. Em qualquer canvas embutido ou enquadrado, **Enviar alterações ao chat** escreve um resumo claro na caixa de mensagem (nunca envia sozinho).
-- **Exporta em 6 formatos, 100% offline**: **PNG** em alta definição, **PDF** paginado em A4 com corte inteligente em faixas limpas, **CSV** pronto para Excel (BOM UTF-8 + proteção contra fórmulas), **HTML interativo** autossuficiente (`~569 KB`, cache ~20× mais rápido), **Markdown** e **JSON**.
-- **Nativo em cada superfície**: canvas vivo na conversa do Hermes Desktop e Webapp (`desktop/plugin.js` com **467 KB**, compatível também com shells sem `readPluginSource`), quadro isolado vivo no Portal Atlas e Atlas Desktop (sem título duplicado em molduras aninhadas), aba **Atlas** no dashboard web (`dashboard/dist/index.js` com **360 KB**), aplicativo independente (`hermes atlas serve`), resumo em texto no terminal e nos mensageiros (Telegram, WhatsApp, Discord), e página HTML em anexo (`~570 KB`) quando você pedir.
-- **Bonito, acessível e bilíngue**: tema Atlas claro e escuro (ou as variáveis nativas de tema do Hermes), respeito a `prefers-reduced-motion`, navegação por teclado, anúncios para leitores de tela e suporte completo a **português (`pt-BR`) e inglês (`en`)**.
-- **Leve e seguro**: zero dependências Python ou Node para instalar; inicialização em ~19 ms; renderizador GFM próprio (`SafeMarkdown`) sem HTML bruto; CSP por hash SHA-256 sem acesso à rede na página exportada. Veja [Segurança](docs/SECURITY.md).
+Em conversas comuns com agentes de IA, toda resposta complexa vira um bloco longo de texto estático. Quando você precisa ajustar um número, marcar o que já fez, repriorizar riscos ou simular um orçamento, precisa explicar tudo de novo por escrito.
+
+O **Atlas Intelligent UI** resolve isso adicionando uma **camada visual declarativa e bidirecional** ao **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** e ao ecossistema **Atlas (Portal Web + Atlas Desktop)**:
+
+1. **Você pede naturalmente** — *"Monte o painel da migração Microsoft 365 com indicadores, ritmo semanal, ondas, custos e riscos"* ou *"Crie um simulador de orçamento Cloud e um quadro Kanban da sprint"*.
+2. **O agente responde com um canvas interativo real** — composto por **77 tipos de bloco** validados em JSON Schema/Pydantic (zero HTML ou JavaScript gerado pelo modelo), renderizado nativamente dentro da conversa.
+3. **Você interage direto na tela** — edita células com clique duplo ou `Tab`, cria novas linhas vendo somas e médias atualizarem na hora, ajusta o progresso no Gantt (`0%`–`100%`), prende notas pessoais em qualquer bloco, arrasta cartões na matriz 2×2, filtra blocos sem diferenciar acentos e inspeciona séries com mira interativa.
+4. **O agente sabe o que você mudou** — suas edições ficam salvas como rascunho vivo (`live_state`); na mensagem seguinte o Hermes avisa o agente automaticamente (`pre_llm_call`), `atlas_get` entrega o estado completo e `atlas_update` evolui o canvas preservando suas alterações. Se preferir, um clique em **Enviar alterações ao chat** escreve o resumo legível na sua caixa de mensagem (nunca envia sem sua revisão).
+
+```mermaid
+flowchart LR
+  U["👤 Você pede na conversa"] --> A["🤖 Hermes Agent / Bot Atlas"]
+  A -- "atlas_render / atlas_update<br/>(JSON validado · 77 blocos)" --> C["📊 Canvas Interativo Vivo"]
+  C -- "Edições, notas, células,<br/>progresso e escolhas" --> S[("💾 Biblioteca SQLite WAL<br/>+ Rascunho ao vivo")]
+  S -- "pre_llm_call + atlas_get<br/>(próximo turno)" --> A
+```
+
+![Conversa real no Hermes Desktop com canvas interativo, mira em gráfico de séries e envio de alterações ao chat](docs/screenshots/desktop-conversation.png)
 
 ---
 
-## As 9 Categorias e 77 Tipos de Bloco
+## Por que usar na versão `1.2.1`?
 
-Os blocos marcados com `*` (**21 tipos**) mantêm estado interativo bidirecional lido por `atlas_get` e resumido automaticamente em linguagem natural. Consulte os campos e exemplos completos no **[Catálogo dos 77 Blocos na Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Catalogo-dos-77-Blocos)**.
+| Capacidade | O que entrega na prática |
+| --- | --- |
+| **77 blocos em 9 categorias** | Gráficos (`series`, `waterfall`, `funnel`, `heatmap`, `radar`, `donut`…), tabelas editáveis, formulários, checklists, mapas, roteiros, Kanban, Gantt, calendário, matriz 2×2, organograma, calculadora, quiz, flashcards e simulador de orçamento. |
+| **Ida e volta sem perder rascunhos** | `live_state()` preserva rascunhos não salvos durante `atlas_update` e `atlas_export`; vínculos por `session_key` sobrevivem à compressão de histórico do Hermes `v0.23.6`; resumos automáticos cobrem todos os **21 blocos interativos**. |
+| **100% nativo no Hermes e no Atlas** | Extensão leve no Hermes Desktop/Webapp (`467 KB`, abaixo do teto de `512 KB`), quadro isolado vivo (`::atlas{…}`) no **Portal Atlas Web** e **Atlas Desktop** (inclusive para bots especialistas via API `/v1/runs` e `/v1/chat/completions`), aba no Dashboard Web (`360 KB`) e app loopback (`hermes atlas serve`). |
+| **6 exportações 100% offline** | **PNG** em alta definição, **PDF** A4 paginado com corte inteligente em faixas limpas, **CSV** para Excel (BOM UTF-8 + proteção contra fórmulas), **HTML interativo** único (`~570 KB`), **Markdown** e **JSON**. |
+| **Rápido, seguro e zero dependências** | ~19 ms na carga do plugin; zero pacotes Node ou Python extras para instalar; renderizador GFM próprio (`SafeMarkdown`) sem HTML bruto; CSP por hash SHA-256 sem acesso à rede na página exportada. |
+
+---
+
+## Instalação Rápida
+
+Requer **Hermes Agent `0.21.0+`** (**`0.23.6+`** recomendado para suporte multi-perfil via RPC no Desktop/Webapp e `/atlas` imediato). Os bundles já vêm compilados no repositório.
+
+```sh
+# Instalar e habilitar no perfil padrão
+hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
+
+# (Opcional) Instalar em outros perfis do Hermes (ex.: atlas-ai, atlas-code, atlas-docs)
+hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
+
+# Verificar saúde completa (13 checagens ao vivo)
+hermes atlas doctor --live
+```
+
+- **Hermes Desktop e Webapp**: em **Capacidades → Plugins**, ative as duas chaves de **Atlas Intelligent UI** (**Agente** + **Desktop**). Se instalou pelo terminal com o app aberto, clique em **Reescanear**.
+- **Portal Atlas Web e Atlas Desktop**: funcionam automaticamente assim que o plugin está ativo no perfil do bot — cada diretiva `::atlas{…}` abre o quadro interativo sincronizado ao tema claro/escuro e à caixa de mensagem.
+- **Dashboard Web (`hermes dashboard`)**: recarregue a página para exibir a aba **Atlas**.
+- **Listas explícitas de toolsets**: se o seu `config.yaml` usa `platform_toolsets`, inclua `atlas` (`hermes tools enable atlas --platform cli`).
+
+> Migrando da versão `1.0` (`hermes-atlas`)? Reinstale uma vez e execute `hermes atlas migrate` — sua biblioteca e configurações são copiadas automaticamente ([Guia de Migração](docs/MIGRATION.md)).
+
+---
+
+## Vitrine Real em Cada Superfície
+
+### 1. Atlas Desktop & Portal Atlas Web (`::atlas{…}`)
+Nos clientes Atlas, a resposta do agente abre um quadro isolado (`iframe sandbox`) que ajusta sua altura dinamicamente, acompanha o tema escuro/claro, suprime títulos duplicados na moldura dupla do Atlas Desktop e envia o resumo de alterações para revisão na caixa de mensagem:
+
+| Atlas Desktop (moldura nativa sem título duplicado) | Portal Atlas Web (tema escuro) |
+| --- | --- |
+| ![Janela real do Atlas Desktop com simulador FinOps e gráfico Waterfall](docs/screenshots/atlas-desktop-chat.png) | ![Conversa no Portal Atlas Web em tema escuro com indicadores e séries](docs/screenshots/chat-frame-dark.png) |
+| **Portal Atlas Web (tema claro)** | **Ida e volta: alterações prontas na caixa de mensagem** |
+| ![Conversa no Portal Atlas Web em tema claro](docs/screenshots/chat-frame-light.png) | ![Resumo detalhado das alterações do usuário inserido na caixa de mensagem](docs/screenshots/chat-frame-changes.png) |
+
+### 2. Hermes Desktop, Dashboard Web & Catálogo de 77 Blocos
+Um mesmo workspace React adapta-se às variáveis nativas de tema de cada host, conectado ao servidor do Hermes e exibindo biblioteca, histórico de conversas e catálogo interativo:
+
+| Página Atlas no Hermes Desktop (tema escuro) | Aba Atlas no Dashboard Web do Hermes |
+| --- | --- |
+| ![Página Atlas no Hermes Desktop com conversas recentes e canvas aberto](docs/screenshots/desktop-atlas-page.png) | ![Aba Atlas no Dashboard Web do Hermes conectada ao vivo](docs/screenshots/dashboard.png) |
+
+![Catálogo interativo dos 77 blocos lado a lado com um simulador FinOps aberto](docs/screenshots/canvas-catalog.png)
+
+---
+
+## Interatividade Real nos Blocos
+
+| | |
+| --- | --- |
+| ![Gráfico de séries com mira vertical interativa e barra de leitura ao vivo](docs/screenshots/canvas-series.png) | ![Cronograma Gantt com controle deslizante de progresso em 85% e nota presa ao bloco](docs/screenshots/canvas-gantt-note.png) |
+| **Séries com mira ao vivo (`series`)**: passe o cursor ou navegue pelo teclado para comparar todas as séries naquela data na barra inferior, ou alterne para tabela. | **Cronograma e notas pessoais (`gantt` + `state.note`)**: clique no nome ou na barra da tarefa para ajustar o progresso (`0%`–`100%`) e prenda anotações em qualquer cartão. |
+| ![Filtro ao vivo do canvas isolando a tabela editada com nova linha](docs/screenshots/canvas-filter.png) | ![Tabela editável com menu elevado opaco, nova linha e somas automáticas](docs/screenshots/canvas-table.png) |
+| **Busca rápida sem acentos**: em painéis com 4+ blocos, filtre títulos, notas e células em tempo real ou recolha tudo de uma vez. | **Tabela editável inteligente (`table`)**: edite células (`Tab` e setas navegam, `Escape` cancela), adicione linhas, ordene datas cronológicas sem soma falsa e exporte CSV. |
+| ![Simulador de orçamento mensal, gráfico de cascata e quadro Kanban FinOps](docs/screenshots/canvas-finops-apps.png) | ![Matriz 2x2 de riscos com cartões arrastáveis entre quadrantes](docs/screenshots/canvas-matrix.png) |
+| **Mini-apps declarativos (`budget_planner`, `waterfall`, `kanban`)**: simule quantidades frente a um teto de gastos, visualize decomposição financeira e mova tarefas da sprint. | **Matriz 2×2 (`matrix`)**: arraste riscos ou prioridades entre quadrantes (ou use as setas do teclado); o agente lê onde cada cartão ficou. |
+
+![Calendário operacional mensal com detalhe da janela de corte MX DNS aberto](docs/screenshots/canvas-calendar.png)
+
+---
+
+## Catálogo das 9 Categorias e 77 Blocos
+
+Os **21 blocos marcados com `*`** possuem estado interativo bidirecional lido por `atlas_get` e descrito automaticamente em linguagem natural. Veja esquemas e exemplos completos na **[Wiki: Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)**.
 
 | Categoria | Qtd. | Tipos de bloco (`type`) |
 | --- | :---: | --- |
@@ -42,157 +127,91 @@ Os blocos marcados com `*` (**21 tipos**) mantêm estado interativo bidirecional
 | **Formulários** (`forms`) | 8 | `form`*, `short_answer`*, `long_answer`*, `number_input`*, `date_picker`*, `date_range`*, `single_choice`*, `multi_choice`* |
 | **Controles interativos** (`controls`) | 10 | `checklist`*, `checklist_group`*, `flashcards`*, `toggle`*, `slider`*, `rating`*, `segmented`*, `poll`*, `quiz`*, `timer` |
 | **Visualização de dados** (`data`) | 18 | `metric`, `chart`, `series`, `donut`, `pie`, `scatter`, `bubble`, `radar`, `heatmap`, `histogram`, `waterfall`, `funnel`, `gauge`, `progress`, `sparkline`, `ranking`, `treemap`, `dashboard` |
-| **Mídia e conteúdo visual** (`media`) | 5 | `image`, `gallery`, `video`, `audio`, `diagram` |
+| **Mídia e visual** (`media`) | 5 | `image`, `gallery`, `video`, `audio`, `diagram` |
 | **Informações conectadas** (`info`) | 10 | `map`, `places`, `route`, `product`*, `collection`*, `entity`, `bibliography`, `glossary`, `timeline`, `comparison` |
 | **Aplicações e documentos** (`apps`) | 6 | `document`*, `code`, `calculator`*, `kanban`*, `decision_tree`*, `budget_planner`* |
 | **Planejamento** (`planning`) | 4 | `gantt`*, `calendar`, `matrix`*, `tree` |
 
+<details>
+<summary><b>Ver exemplo de JSON declarativo enviado pelo agente (<code>atlas_render</code>)</b></summary>
+
+```json
+{
+  "title": "Operação Cloud & Migração Microsoft 365 — Q4",
+  "description": "Acompanhamento executivo de caixas, ritmo semanal e licenciamento.",
+  "blocks": [
+    { "type": "metric", "id": "caixas", "title": "Caixas migradas", "value": "384 de 420", "detail": "91,4% concluído" },
+    { "type": "metric", "id": "custo", "title": "Custo mensal", "value": "R$ 41.280", "detail": "−11,8% vs. legado" },
+    {
+      "type": "series",
+      "id": "ritmo",
+      "title": "Ritmo semanal vs. Meta",
+      "kind": "line",
+      "x_axis": "date",
+      "unit": "caixas",
+      "labels": ["2026-11-23", "2026-11-30", "2026-12-06", "2026-12-13"],
+      "datasets": [
+        { "id": "real", "label": "Caixas migradas", "values": [234, 318, 384, 420] },
+        { "id": "meta", "label": "Meta acumulada", "values": [210, 300, 370, 420] }
+      ]
+    }
+  ]
+}
+```
+</details>
+
 ---
 
-## Instalar
+## Ferramentas do Agente, Comandos e Configuração
 
-Requer **Hermes Agent `0.21.0`** ou mais recente (**`0.23.6+`** recomendado para suporte multi-perfil completo via RPC no Desktop/Webapp e `/atlas` imediato). Não é preciso Node.js nem pacotes Python extras: os bundles da interface já vêm compilados no repositório.
+### As 7 ferramentas do toolset `atlas`
 
-```sh
-hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
-```
-
-Sem `--enable`, o Hermes instala o plugin desligado; ative com `hermes plugins enable atlas-intelligent-ui`. Cada perfil do Hermes possui seus próprios plugins e sua biblioteca isolada: para usar em outros perfis (como `atlas-ai`, `atlas-code`, `atlas-docs`), instale neles com `hermes -p <perfil> plugins install sesantanajr/hermes-atlas-intelligent-ui --enable`.
-
-- **Hermes Desktop e Webapp**: em **Capacidades → Plugins**, ative as duas chaves da linha **Atlas Intelligent UI**: **Agente** (ferramentas, `/atlas` e skill) e **Desktop** (canvas vivo na conversa e página **Atlas** na barra lateral). Após instalar pelo terminal, clique em **Reescanear** e ligue a chave **Desktop**.
-- **Portal Atlas Web e Atlas Desktop**: funcionam automaticamente assim que o plugin está habilitado no perfil do bot — toda resposta com `::atlas{…}` abre o quadro interativo sincronizado ao tema e à caixa de mensagem.
-- **Dashboard web**: recarregue o navegador para exibir a aba **Atlas** (se rodar como serviço `systemd`, reinicie `hermes-dashboard.service` na primeira instalação).
-- **Lista explícita de toolsets**: se seu `config.yaml` define `platform_toolsets`, inclua `atlas` (`hermes tools enable atlas --platform cli`).
-
-Conferir saúde (13 verificações), atualizar e remover:
-
-```sh
-hermes plugins doctor atlas-intelligent-ui
-hermes atlas doctor --live
-hermes plugins update atlas-intelligent-ui
-hermes plugins remove atlas-intelligent-ui   # preserva a biblioteca em plugin-data/atlas-intelligent-ui
-```
-
-Vindo da versão `1.0` (`hermes-atlas`)? Veja [Migração](docs/MIGRATION.md#da-10-para-a-11): reinstale uma única vez e execute `hermes atlas migrate` para copiar sua biblioteca e opções automaticamente.
-
----
-
-## Usar
-
-Peça naturalmente, como pediria a um colega:
-
-- *“Monte um painel da migração para o Microsoft 365 com indicadores, cronograma Gantt, custos e matriz de riscos.”*
-- *“Compare três notebooks de até R$ 6.500 num canvas, com tabela pesquisável e pontuação para cada um.”*
-- *“Organize minhas tarefas da semana numa matriz de urgência e importância.”*
-- *“Crie um calendário de estudos para a prova AZ-104 com flashcards e um simulado.”*
-- *“Transforme este CSV num gráfico de séries por mês com metas.”* (com o arquivo anexado)
-
-A skill `atlas-intelligent-ui:canvas` orienta o agente sobre quando criar um canvas, quais blocos combinar e como atualizá-lo sem recriar do zero:
-
-| Onde você conversa | O que aparece |
+| Ferramenta | Finalidade |
 | --- | --- |
-| **Hermes Desktop / Webapp** (com extensão ligada) | Canvas vivo dentro da resposta (`InlineCanvas`), com rascunho automático, exportações e **Enviar alterações ao chat**, além da página **Atlas** na barra lateral. |
-| **Hermes Desktop** (sem extensão) | Cartão com a página interativa do canvas aberta na pré-visualização. |
-| **Portal Atlas Web, Atlas Desktop e bots via API** | A linha `::atlas{…}` vira um quadro isolado (`iframe` sandbox) que ajusta a altura automaticamente, acompanha o tema claro/escuro, salva o estado da conversa e oferece **Enviar alterações ao Atlas**. Veja o [protocolo do quadro](docs/ARCHITECTURE.md#o-canvas-enquadrado-por-outro-app). |
-| **Dashboard web e `hermes atlas serve`** | Aba **Atlas** (ou app em `127.0.0.1:7331`): biblioteca, catálogo dos 77 blocos e conversa durável via Runs API com o canvas aberto ao lado. |
-| **Terminal (CLI e TUI)** | Resumo conciso em texto. `/atlas show <id>` exibe o canvas inteiro em Markdown. |
-| **Telegram, WhatsApp, Discord e outros** | Resumo em texto. Peça *“me mande o canvas”* e o agente anexa a página HTML autossuficiente, que abre interativa no celular ou computador. |
+| `atlas_components` | Lista os 77 blocos, filtra por categoria, busca em PT/EN por sinônimos ou devolve schema + exemplo de até 6 tipos. |
+| `atlas_render` | Valida e grava a revisão `1` de um canvas (até 32 blocos), orientando como exibi-lo na superfície ativa. |
+| `atlas_update` | Aplica até 40 operações atômicas (`add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) preservando rascunhos ao vivo. |
+| `atlas_get` | Lê o canvas (`full`, `outline` ou `text`) fundido ao estado atual do usuário. |
+| `atlas_list` | Pesquisa canvases na biblioteca do perfil sem diferenciar maiúsculas ou acentos. |
+| `atlas_export` | Exporta o canvas (com rascunhos ao vivo) em `html`, `markdown` ou `json` e devolve `MEDIA:<caminho>`. |
+| `atlas_resources` | Mede disco, RAM disponível, swap, CPUs e carga da máquina do Hermes (somente leitura). |
 
-![O mesmo canvas enquadrado na conversa de um app de chat, no tema escuro](docs/screenshots/chat-frame-dark.png)
-
-### Interagir com o canvas
-
-| | |
-| --- | --- |
-| ![Gráfico de séries com mira vertical interativa e barra de leitura ao vivo](docs/screenshots/canvas-series.png) | ![Cronograma com controle de progresso da tarefa aberta e nota pessoal presa ao bloco](docs/screenshots/canvas-gantt-note.png) |
-| **Séries com mira interativa (`1.2.1`)**: passe o cursor ou navegue pelo teclado para comparar todas as séries naquela data na barra de leitura ao vivo, ou alterne entre gráfico e tabela. | **Cronograma interativo e notas por bloco**: clique no nome ou na barra da tarefa no `gantt` para ajustar o progresso (`0%`–`100%`) e prenda notas pessoais (`state.note`) em qualquer cartão. |
-| ![Busca rápida ao vivo filtrando os blocos do canvas e tabela com linha adicionada](docs/screenshots/canvas-filter.png) | ![Tabela com célula editada, linha adicionada, totais e o menu do bloco aberto](docs/screenshots/canvas-table.png) |
-| **Busca rápida sem acentos**: em painéis com quatro ou mais blocos, filtre ao vivo por títulos, notas e dados, ou recolha/expanda todos de uma vez. | **Tabela editável inteligente**: clique duplo numa célula (`Tab` e setas navegam, `Escape` cancela), **+ Nova linha**, datas cronológicas sem soma indevida, totais por coluna e menu de ações. |
-| ![Matriz de riscos com cartões arrastáveis entre quadrantes](docs/screenshots/canvas-matrix.png) | ![Calendário do mês com eventos e o detalhe de um evento aberto](docs/screenshots/canvas-calendar.png) |
-| **Matriz de prioridades**: arraste cartões entre os quatro quadrantes (ou mova pelas setas do teclado). O agente lê onde cada item ficou. | **Calendário responsivo**: navegue entre meses e abra detalhes de janelas e marcos; em telas estreitas transforma-se em agenda. |
-
-![Alterações do canvas resumidas na caixa de mensagem do chat](docs/screenshots/chat-frame-changes.png)
-**Enviar alterações ao chat**: em todas as superfícies interativas (Hermes Desktop, Portal Atlas, Atlas Desktop e painel do Dashboard), o resumo legível de notas, progresso, linhas, marcações e escolhas entra na sua caixa de mensagem para você revisar e enviar.
-
-O canvas também acompanha automaticamente o tema claro:
-
-![O canvas no tema claro](docs/screenshots/chat-frame-light.png)
-
-### Comandos
-
-Em qualquer conversa (responde na hora mesmo durante execuções ativas no Hermes `0.23+`):
+### Comandos na conversa e no terminal
 
 ```text
-/atlas                                        resumo da biblioteca e canvases recentes
-/atlas list [texto]                           buscar por título (sem diferenciar acentos)
-/atlas show <id ou título> [revisão]          ver o canvas completo em Markdown
-/atlas export <id ou título> [html|md|json]   exportar e receber o arquivo
+# Em qualquer conversa (responde na hora mesmo com execução em andamento no Hermes 0.23+)
+/atlas                                        resumo e canvases recentes
+/atlas list [termo]                           buscar por título (sem acentos)
+/atlas show <id ou título> [revisão]          exibir em Markdown completo
+/atlas export <id ou título> [html|md|json]   exportar e anexar arquivo
+
+# No terminal
+hermes atlas status | list | show | export | doctor [--live] | migrate | serve
+hermes plugins config atlas-intelligent-ui    # opções: reply_style, context_hints, resources_tool, locale
 ```
 
-No terminal: `hermes atlas status`, `list`, `show`, `export`, `doctor [--live]`, `migrate` e `serve`. Este último abre o Atlas como aplicativo independente em `http://127.0.0.1:7331` (apenas loopback, lendo `API_SERVER_KEY` do `.env` do perfil; veja [Desenvolvimento](docs/DEVELOPMENT.md#app-independente-como-serviço)).
-
-![A aba Atlas no dashboard web do Hermes, com o canvas aberto ao lado](docs/screenshots/dashboard.png)
-
-![A página Atlas no Hermes Desktop, no tema escuro: descobrir, biblioteca, catálogo de blocos e o canvas aberto ao lado](docs/screenshots/desktop-atlas-page.png)
+### Dados locais e privacidade
+Toda a biblioteca fica isolada por perfil em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db` (SQLite `WAL`) e `exports/` (60 exportações mais recentes). Nenhum dado ou telemetria sai da sua máquina.
 
 ---
 
-## Configurar
+## Documentação Completa (Wiki PT-BR & English)
 
-```sh
-hermes plugins config atlas-intelligent-ui
-```
-
-Todas as opções já iniciam no modo recomendado:
-
-| Opção | Padrão | O que faz |
+| 🇧🇷 Wiki em Português | 🇺🇸 Wiki in English | 📁 Docs no Repositório |
 | --- | --- | --- |
-| `reply_style` | `auto` | Como o canvas entra na resposta: `auto` escolhe pela superfície e pelo cliente do turno; `file` sempre anexa a página HTML; `directive` sempre usa `::atlas{…}`; `text` responde apenas em texto. |
-| `context_hints` | `true` | Avisa o agente, uma única vez por alteração, quando você modifica um canvas criado naquela sessão. |
-| `resources_tool` | `true` | Habilita `atlas_resources` (leitura de disco, RAM, swap e carga da máquina do Hermes). |
-| `locale` | `auto` | Idioma de `/atlas`, `hermes atlas` e exportações: `auto` (segue o Hermes/host), `pt-BR` ou `en`. |
-
-O chat embutido da aba do dashboard e do app independente usa o servidor de API do Hermes (`API_SERVER_ENABLED=true` e `API_SERVER_KEY` no `.env` do perfil; padrão `http://127.0.0.1:8642/v1` ou `/p/<perfil>/v1`). Canvases na conversa, biblioteca e ferramentas funcionam mesmo sem ele.
-
----
-
-## Ferramentas do Agente
-
-| Ferramenta | Para quê |
-| --- | --- |
-| `atlas_components` | Lista os 77 tipos de bloco, filtra por categoria, pesquisa em PT/EN com sinônimos ou devolve schema + exemplo de até 6 tipos por chamada. |
-| `atlas_render` | Cria um canvas (até 32 blocos), valida com dicas claras de correção, salva a revisão `1` e informa como apresentá-lo na superfície atual. |
-| `atlas_update` | Aplica até 40 operações atômicas (`add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) preservando rascunhos ao vivo do usuário. |
-| `atlas_get` | Lê um canvas (`full`, `outline` ou `text`) com todo o estado atual do usuário (marcações, células editadas, novas linhas, notas, progresso e layout). |
-| `atlas_list` | Busca na biblioteca do perfil ativo sem diferenciar maiúsculas ou acentos. |
-| `atlas_export` | Grava o canvas (incluindo rascunhos ao vivo) em HTML interativo, Markdown ou JSON e devolve a linha `MEDIA:` para anexar. |
-| `atlas_resources` | Mede disco, memória disponível, swap, CPUs e carga da máquina do Hermes (somente leitura). |
-
-Detalhes completos de parâmetros e respostas em [docs/TOOLS.md](docs/TOOLS.md) e na [Wiki de Ferramentas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Ferramentas-Comandos-e-Skill).
+| [Início da Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki) | [Wiki Home (Bilingual)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki) | [Arquitetura (`ARCHITECTURE.md`)](docs/ARCHITECTURE.md) |
+| [Visão Geral e Como Funciona](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Visao-Geral-e-Como-Funciona) | [Overview & How It Works](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works) | [Compatibilidade (`COMPATIBILITY.md`)](docs/COMPATIBILITY.md) |
+| [Instalação e Início Rápido](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Instalacao-e-Inicio-Rapido) | [Installation & Quick Start](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Installation-and-Quick-Start) | [Ferramentas (`TOOLS.md`)](docs/TOOLS.md) |
+| [Superfícies: Hermes e Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Superficies-Hermes-e-Atlas) | [Surfaces: Hermes & Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Surfaces-Hermes-and-Atlas) | [Segurança (`SECURITY.md`)](docs/SECURITY.md) |
+| [Interatividade e Exportação](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Interatividade-e-Exportacao) | [Interactivity & Exports](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Interactivity-and-Exports) | [Migração (`MIGRATION.md`)](docs/MIGRATION.md) |
+| [Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos) | [Complete 77-Block Catalogue](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue) | [Desenvolvimento (`DEVELOPMENT.md`)](docs/DEVELOPMENT.md) |
+| [Ferramentas, Comandos e Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Ferramentas-Comandos-e-Configuracao) | [Tools, Commands & Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Tools-Commands-and-Configuration) | [Changelog (`CHANGELOG.md`)](CHANGELOG.md) |
+| [Arquitetura, Segurança e Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Arquitetura-Seguranca-e-Desenvolvimento) | [Architecture, Security & Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Architecture-Security-and-Development) | [Licença MIT (`LICENSE`)](LICENSE) |
 
 ---
 
-## Seus Dados e Privacidade
+<div align="center">
 
-Tudo permanece localmente em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/`: a biblioteca SQLite em modo WAL (`atlas.db`, com revisões imutáveis, rascunhos e conversas) e as 60 exportações mais recentes (`exports/`). Cada perfil do Hermes tem sua própria pasta isolada, acessível apenas pelo usuário do sistema. Nenhum dado ou telemetria é enviado a terceiros.
+Licença **[MIT](LICENSE)** © 2026 **sesantanajr** · Hermes Agent é um projeto da Nous Research; Atlas Intelligent UI é um plugin independente da comunidade.
 
----
-
-## Documentação e Wiki
-
-### Wiki Oficial no GitHub
-- **[Início da Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[English Guide](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/English-Guide)**
-- **[Instalação e Primeiros Passos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Instalacao-e-Primeiros-Passos)** · **[Superfícies: Hermes e Atlas UI](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Superficies-Hermes-e-Atlas-UI)**
-- **[Catálogo Completo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Catalogo-dos-77-Blocos)** · **[Interatividade, Ida e Volta e Exportação](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Interatividade-Ida-e-Volta-e-Exportacao)**
-- **[Ferramentas, Comandos e Skill](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Ferramentas-Comandos-e-Skill)** · **[Configuração, Perfis e Diagnóstico](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Configuracao-Perfis-e-Diagnostico)**
-- **[Arquitetura e Protocolo do Quadro](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Arquitetura-e-Protocolo-do-Quadro)** · **[Segurança e Privacidade](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Seguranca-e-Privacidade)**
-- **[Migração e Atualização](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Migracao-e-Atualizacao)** · **[Desenvolvimento, Testes e Contribuição](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/Desenvolvimento-Testes-e-Contribuicao)**
-
-### Documentos no Repositório
-- [Arquitetura](docs/ARCHITECTURE.md) · [Compatibilidade](docs/COMPATIBILITY.md) · [Ferramentas](docs/TOOLS.md) · [Segurança](docs/SECURITY.md) · [Migração](docs/MIGRATION.md) · [Desenvolvimento](docs/DEVELOPMENT.md) · [Histórico de versões](CHANGELOG.md)
-
----
-
-## Licença
-
-[MIT](LICENSE) © 2026 sesantanajr. Hermes Agent é um projeto da Nous Research; o Atlas Intelligent UI é um plugin da comunidade, sem vínculo oficial.
+</div>
