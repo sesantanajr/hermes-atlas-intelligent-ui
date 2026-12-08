@@ -661,8 +661,7 @@
   background: var(--atlas-surface-2);
   white-space: pre-wrap;
 }
-.atlas-shell .approval-card > div,
-.atlas-shell .approval-card fieldset {
+.atlas-shell .approval-card > div {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -670,6 +669,7 @@
 }
 .atlas-shell .approval-card fieldset {
   display: grid;
+  gap: 8px;
 }
 .atlas-shell .approval-card legend {
   padding: 0;
@@ -707,6 +707,40 @@
   font-size: 13px;
   color: var(--atlas-muted);
 }
+.atlas-shell .inline-confirm {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--atlas-warning);
+  border-radius: var(--atlas-radius-sm);
+  background: var(--atlas-warning-soft);
+  font-size: 13.5px;
+}
+.atlas-shell .inline-confirm > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.atlas-shell .confirm-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-color: var(--atlas-danger);
+  background: var(--atlas-danger-soft);
+}
+.atlas-shell .confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.atlas-shell .btn.danger {
+  border-color: var(--atlas-danger);
+  background: var(--atlas-danger);
+  color: var(--atlas-on-accent);
+}
+.atlas-shell .message-usage {
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---- Composer --------------------------------------------------------------------------- */
 .atlas-shell .composer-wrap {
@@ -721,6 +755,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   margin: 0 6px 8px 0;
   padding: 4px 10px;
   border: 1px solid var(--atlas-line);
@@ -728,6 +763,19 @@
   background: var(--atlas-surface);
   font-size: 12.5px;
   color: var(--atlas-muted);
+}
+.atlas-shell .context-chip > svg {
+  flex-shrink: 0;
+}
+.atlas-shell .context-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.atlas-shell .attachment small {
+  color: var(--atlas-faint);
+  font-size: 11px;
 }
 .atlas-shell .attachment:hover {
   border-color: var(--atlas-danger);
@@ -943,7 +991,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: nowrap;
   gap: 10px;
+  margin-bottom: 0;
   min-height: 48px;
   padding: 6px 10px 6px 16px;
   border-bottom: 1px solid var(--atlas-line);
@@ -1045,9 +1095,6 @@
   border-bottom-color: var(--atlas-accent);
   color: var(--atlas-text);
 }
-.atlas-shell .canvas-tabs > .btn {
-  margin-bottom: 6px;
-}
 .atlas-shell .version-picker {
   display: flex;
   align-items: center;
@@ -1072,7 +1119,35 @@
   font-size: 12.5px;
 }
 
-/* ---- Narrow frames ------------------------------------------------------------------------ */
+/* ---- Touch visibility & narrow frames ----------------------------------------------------- */
+@media (hover: none) {
+  .atlas-shell .message-meta .icon-button,
+  .atlas-shell .saved-delete {
+    opacity: 0.85;
+  }
+}
+.atlas-shell .sidebar-close {
+  margin-left: auto;
+}
+.atlas-shell .sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: var(--atlas-overlay);
+}
+.atlas-shell.narrow .atlas-sidebar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: min(86vw, 290px);
+  box-shadow: var(--atlas-shadow);
+  background: var(--atlas-surface);
+}
+.atlas-shell.narrow .connection {
+  font-size: 0;
+  gap: 0;
+  padding: 8px;
+}
 @media (max-width: 760px) {
   .atlas-shell .atlas-sidebar {
     position: absolute;
@@ -1081,9 +1156,6 @@
     width: min(86vw, 290px);
     box-shadow: var(--atlas-shadow);
     background: var(--atlas-surface);
-  }
-  .atlas-shell {
-    position: relative;
   }
   .atlas-shell .connection {
     font-size: 0;

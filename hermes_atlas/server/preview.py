@@ -3,8 +3,8 @@ import json
 import re
 
 from ..schema.canvas import Canvas
-from .. import directive
 from ..chat.delivery import display_text
+from .protocol import hide_directives
 
 _FENCE = re.compile(r"(?m)^```atlas[ \t]*\r?\n")
 _SPACE = re.compile(r"[ \r\t\n]*")
@@ -57,9 +57,7 @@ def decorate_live(snapshot):
     text = snapshot.get("text") or ""
     match = _FENCE.search(text)
     if not match:
-        visible = display_text(text, streaming=True)
-        if "::atlas{" in visible:  # the saved canvas is shown by its own card, not as text
-            visible = directive.strip(visible, directive.find(visible))
+        visible = hide_directives(display_text(text, streaming=True))
         return snapshot if visible == text else {**snapshot, 'text': visible}
     public = {**snapshot, "text": display_text(text[:match.start()].rstrip())}
     try:

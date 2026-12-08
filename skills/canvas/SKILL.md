@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "Build interactive Atlas canvases (charts, tables, forms, checklists, Gantt, calendars, matrices, trees, maps, boards, calculators) when exploration beats prose."
-version: 1.2.2
+version: 1.2.3
 author: sesantanajr
 license: MIT
 metadata:
@@ -16,7 +16,7 @@ Use `atlas_render` for validated JSON blocks when exploration, comparison, plann
 ## Workflow (minimize tool calls)
 
 1. **Render directly for common blocks.** Use the shapes below and call `atlas_render` immediately — do **not** call `atlas_components` for blocks listed here.
-2. **Look up specialized blocks only when needed.** Call `atlas_components(types=[...])` (up to 6) for the other 49 specialized types, or `atlas_components(q=...)` / `atlas_components()` to browse all 77.
+2. **Look up specialized blocks only when needed.** Call `atlas_components(types=[...])` (up to 6) for the other 38 specialized types, or `atlas_components(q=...)` / `atlas_components()` to browse all 77.
 3. **Follow `present` in the tool result:**
    - `show: "file"`: end with the `media` line alone (`MEDIA:/...html`).
    - `show: "directive"`: write the `directive` line alone (`::atlas{id="..." rev="1"}`), no code formatting or extra text on that line.
@@ -44,11 +44,13 @@ Use `atlas_render` for validated JSON blocks when exploration, comparison, plann
 Every block requires `type`, `id`, `title`:
 
 ```text
+text: {text}
 metric: {value, detail?}
 callout: {body, tone?: "neutral"|"info"|"success"|"warning"}
 facts: {entries: [{label, value}]}
 markdown: {body}
-tabs|timeline: {items: [{id, title, body, points?: [str], when?, status?: "done"|"current"|"upcoming"}]}
+tabs: {items: [{id, title, body, points?: [str]}]} # 2..10
+timeline: {items: [{id, title, body, points?: [str], when?, status?: "done"|"current"|"upcoming"}]}
 accordion: {items: [{id, title, body}]}
 steps_list: {steps: [{id, title, body}]}
 cards: {items: [{id, title, body, prompt?}]}
@@ -59,8 +61,8 @@ checklist: {items: [str]}
 checklist_group: {groups: [{id, label, tasks: [{id, label, detail?}]}]}
 series: {kind?: "line"|"bar"|"area", x_axis?: "category"|"date", labels: [str], datasets: [{id, label, values: [num|null]}], unit?}
 chart: {points: [{label, value}], unit?}
-donut|pie|treemap|funnel: {items: [{label, value}], unit?} # funnel non-increasing
-ranking|waterfall: {items: [{label, value}], start?: num, unit?}
+donut|pie|treemap|funnel|ranking: {items: [{label, value}], unit?} # funnel non-increasing
+waterfall: {items: [{label, value}], start?: num, unit?}
 radar: {axes: [{label, value, max}]} # 3..12
 gauge: {min?: num, max?: num, value: num, unit?}
 progress: {completed: num, total: num, unit?}

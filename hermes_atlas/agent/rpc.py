@@ -104,9 +104,17 @@ def _run(coroutine):
     done = threading.Event()
     outcome = {}
 
+    task_holder = []
+    timed_out = threading.Event()
+
     def _schedule():
+        if timed_out.is_set():
+            coroutine.close()
+            done.set()
+            return
         try:
             task = context.run(loop.create_task, coroutine)
+            task_holder.append(task)
         except BaseException as exc:
             outcome["error"] = exc
             done.set()
@@ -122,8 +130,14 @@ def _run(coroutine):
 
         task.add_done_callback(_finished)
 
+    def _cancel():
+        if task_holder:
+            task_holder[0].cancel()
+
     loop.call_soon_threadsafe(_schedule)
     if not done.wait(90):
+        timed_out.set()
+        loop.call_soon_threadsafe(_cancel)
         raise TimeoutError("The Atlas API did not answer in time.")
     if "error" in outcome:
         raise outcome["error"]

@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
 from .. import LEGACY_PLUGIN_NAMES, PLUGIN_NAME
-from ..changes import describe_changes
+from ..changes import describe_changes, meaningful_canvas
 from ..chat.activity import summarize
 from ..chat.delivery import present_conversation, present_reply
 from ..compact import compact_stored_canvas
@@ -336,7 +336,7 @@ class Store:
             for (run_id,) in run_ids:
                 self._retire_run(db, self.scope, run_id)
             self._mark_deleted(db, self.scope, 'deleted_conversation', id)
-            db.execute("DELETE FROM documents WHERE kind='conversation' AND owner=? AND id=?", (self.scope, id))
+            db.execute("DELETE FROM documents WHERE kind IN ('conversation','chat_context') AND owner=? AND id=?", (self.scope, id))
             db.execute("""
                 UPDATE documents SET payload=json_set(payload,'$.chat_id',NULL)
                 WHERE owner=? AND kind='workspace' AND id='current' AND json_extract(payload,'$.chat_id')=?
@@ -499,7 +499,8 @@ class Store:
                     draft_doc = json.loads(draft["payload"])
                     latest_canvas = compact_stored_canvas(json.loads(latest["payload"]))
                     draft_canvas = compact_stored_canvas(draft_doc.get("canvas"))
-                    if draft_doc.get("base_revision") == latest["revision"] and draft_canvas != latest_canvas:
+                    if (draft_doc.get("base_revision") == latest["revision"]
+                            and meaningful_canvas(draft_canvas) != meaningful_canvas(latest_canvas)):
                         kind = "draft"
                         changes = describe_changes(latest_canvas, draft_canvas)
                 if not kind and ws_row and ws_row["updated"] > noted and isinstance(ws_doc, dict):
@@ -508,7 +509,7 @@ class Store:
                         if latest_canvas is None:
                             latest_canvas = compact_stored_canvas(json.loads(latest["payload"]))
                         compact_ws = compact_stored_canvas(ws_canvas)
-                        if compact_ws != latest_canvas:
+                        if meaningful_canvas(compact_ws) != meaningful_canvas(latest_canvas):
                             kind = "draft"
                             changes = describe_changes(latest_canvas, compact_ws)
             if not kind:

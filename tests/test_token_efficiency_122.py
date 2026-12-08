@@ -315,4 +315,4 @@ def test_describe_changes_and_changed_block_ids_ignore_view_only_state():
     }
     sorted_only = {**base, "state": {"t": {"sort_column": 0, "sort_reverse": True, "query": "1"}}}
     assert describe_changes(base, sorted_only) == []
-    assert changed_block_ids(base, base) == []
+    assert changed_block_ids(base, sorted_only) == []

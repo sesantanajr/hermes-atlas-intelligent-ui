@@ -7,7 +7,7 @@
 **🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[🧩 77 Blocks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.2.2-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.2.3-0b7a5c)
 ![Catalogue](https://img.shields.io/badge/catalogue-77%20blocks-0f766e)
 [![Hermes Agent >= 0.21.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
@@ -39,12 +39,12 @@ flowchart LR
 
 ---
 
-## Why version `1.2.2` stands out
+## Why version `1.2.3` stands out
 
 | Capability | What it delivers |
 | --- | --- |
 | **77 blocks in 9 categories** | Charts (`series`, `waterfall`, `funnel`, `heatmap`, `radar`, `donut`…), editable tables, forms, checklists, maps, routes, Kanban, Gantt, calendar, 2×2 matrix, org trees, calculator, quiz, flashcards, and budget planner. |
-| **Token-efficient & cache-safe (`1.2.2`)** | Byte-stable chat `instructions` preserve provider prompt caching; saved canvases send compact pointers + diffs instead of full JSON; `atlas_components` returns 93%-smaller compact shapes; `pre_llm_call` delivers inline diffs; `patch_block` edits blocks without full regeneration; compact tool schemas (~1.1k tokens) and `SKILL.md` (~1.5k tokens). |
+| **Token-efficient & cache-safe (`1.2.2–1.2.3`)** | Byte-stable chat `instructions` preserve provider prompt caching; saved canvases send compact pointers + bounded diffs once (deduplicating follow-up turns and ignoring view-only clicks); `atlas_components` returns 93%-smaller compact shapes; `pre_llm_call` delivers inline diffs without duplicating user text; `patch_block` edits blocks without full regeneration; compact tool schemas (~1.1k tokens) and `SKILL.md` (~1.5k tokens). |
 | **Lossless human ↔ agent round-trip** | `live_state()` preserves unsaved user drafts across `atlas_update` and `atlas_export`; `session_key` links survive Hermes `v0.23.6` session compression; plain-language summaries cover all **21 interactive block types**. |
 | **Native across Hermes & Atlas** | Compact Hermes Desktop/Webapp extension (`467 KB`, below the `512 KB` legacy loader cap), sandboxed live frame (`::atlas{…}`) in external framed chat hosts, Web Dashboard tab (`360 KB`), and optional loopback app (`hermes atlas serve`). |
 | **6 offline export formats** | High-DPI **PNG**, paginated A4 **PDF** with smart whitespace page breaks, Excel-ready **CSV** (UTF-8 BOM + formula neutralisation), single-file **interactive HTML** (`~570 KB`), **Markdown**, and **JSON**. |

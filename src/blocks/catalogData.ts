@@ -418,11 +418,6 @@ const groups: Group[] = [
   },
 ];
 
-export const categoryList = groups.map(({ id, label, labelEn }) => ({
-  id,
-  label,
-  label_en: labelEn,
-}));
 export const categories = groups.map((group) => group.label);
 const samples = new Map(
   [

@@ -7,7 +7,7 @@
 **[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.2-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.3-0b7a5c)
 ![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
 [![Hermes Agent >= 0.21.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
@@ -39,12 +39,12 @@ flowchart LR
 
 ---
 
-## Por que usar na versão `1.2.2`?
+## Por que usar na versão `1.2.3`?
 
 | Capacidade | O que entrega na prática |
 | --- | --- |
 | **77 blocos em 9 categorias** | Gráficos (`series`, `waterfall`, `funnel`, `heatmap`, `radar`, `donut`…), tabelas editáveis, formulários, checklists, mapas, roteiros, Kanban, Gantt, calendário, matriz 2×2, organograma, calculadora, quiz, flashcards e simulador de orçamento. |
-| **Alta eficiência de tokens e Prompt Cache (`1.2.2`)** | Instruções de chat estáveis preservam o Prompt Cache do provedor; canvases salvos enviam referência compacta + delta em vez de JSON inteiro; `atlas_components` entrega assinaturas compactas ~93% menores; `pre_llm_call` traz o resumo direto das edições; `patch_block` altera blocos sem regerar tudo; schemas de tools (~1,1k tokens) e `SKILL.md` (~1,5k tokens) enxutos. |
+| **Alta eficiência de tokens e Prompt Cache (`1.2.2–1.2.3`)** | Instruções de chat estáveis preservam o Prompt Cache do provedor; canvases salvos enviam referência compacta + delta limitado uma única vez (sem duplicar turnos seguidos nem reagir a cliques de ordenação/filtro); `atlas_components` entrega assinaturas compactas ~93% menores; `pre_llm_call` traz o resumo direto das edições sem duplicar o texto do usuário; `patch_block` altera blocos sem regerar tudo; schemas de tools (~1,1k tokens) e `SKILL.md` (~1,5k tokens) enxutos. |
 | **Ida e volta sem perder rascunhos** | `live_state()` preserva rascunhos não salvos durante `atlas_update` e `atlas_export`; vínculos por `session_key` sobrevivem à compressão de histórico do Hermes `v0.23.6`; resumos automáticos cobrem todos os **21 blocos interativos**. |
 | **100% nativo no Hermes e no Atlas** | Extensão leve no Hermes Desktop/Webapp (`467 KB`, abaixo do teto de `512 KB`), quadro isolado vivo (`::atlas{…}`) em clientes de chat com suporte a moldura, aba no Dashboard Web (`360 KB`) e app loopback (`hermes atlas serve`). |
 | **6 exportações 100% offline** | **PNG** em alta definição, **PDF** A4 paginado com corte inteligente em faixas limpas, **CSV** para Excel (BOM UTF-8 + proteção contra fórmulas), **HTML interativo** único (`~570 KB`), **Markdown** e **JSON**. |

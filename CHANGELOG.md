@@ -3,6 +3,63 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.3] - 2026-12-08
+
+Evolução completa de eficiência de tokens, estabilidade de streaming, UX de chat/layout,
+compatibilidade com Hermes Desktop e limpeza de código morto após auditoria forense da série `1.2.x`.
+
+### Corrigido
+
+- **Zero falsos alertas por cliques somente de visualização (`changes.py`, `storage/store.py`,
+  `agent/tools.py`, `src/host/viewer.tsx`):** ordenar tabelas, filtrar listas, trocar abas ou
+  alternar tipos de gráfico não dispara mais `pre_llm_call`, não marca o canvas com alterações
+  pendentes em `atlas_get` e não emite `changed: true` com `changes: []` no iframe embutido; além
+  disso, `viewer.tsx` elimina o `postState` duplicado no handshake `hello`/`reset`.
+- **Fim da injeção duplicada/triplicada de contexto e diffs (`server/api.py`, `agent/hooks.py`):**
+  turnos consecutivos no mesmo canvas não reenviam o bloco `[Atlas active canvas]` (nem o JSON de
+  rascunhos não salvos inalterados), usando ponteiro curto `unchanged` rastreado em `chat_context`;
+  `create_run` marca as edições como vistas após reservar o run e `pre_llm_call` detecta quando a
+  mensagem do usuário já inclui `"Atualizei o canvas"` / `"I updated the canvas"`, encerrando
+  duplicações 2×/3× no mesmo turno. `delete_conversation` agora limpa `chat_context` órfãos.
+- **Limites de payload e schemas exatos (`agent/tools.py`, `src/host/embed.ts`, `skills/canvas/SKILL.md`):**
+  `atlas_components(q=...)` limita buscas amplas a 20 resultados com `total` e `truncated: true`;
+  `describeChanges` limita resumos enviados ao Portal/Desktop a 12 linhas / 1.200 caracteres;
+  `SKILL.md` corrige os shapes estritos de `tabs` vs `timeline` e `ranking` vs `waterfall` (eliminando
+  retries de validação Pydantic).
+- **Streaming SSE, tempestade de retentativas e cancelamento RPC (`server/gateway.py`, `server/runs.py`,
+  `agent/rpc.py`):** `gateway.events()` remove o timeout de leitura de 20s em conexões SSE (evitando
+  quedas silenciosas durante raciocínio ou execução longa de ferramentas); `runs.py` aplica backoff
+  exponencial por run (2s–30s) em erros 502/503/504, acorda imediatamente em eventos SSE terminais e
+  usa polling adaptativo; `rpc._run()` elimina a condição de corrida ao cancelar coroutines após 90s.
+- **Estabilidade Desktop e troca de perfil (`src/host/InlineCanvas.tsx`, `src/host/desktop.tsx`,
+  `src/app/App.tsx`):** o flush ao desmontar `InlineCanvas` usa a API capturada no efeito (evitando
+  gravar rascunho no gateway errado); `desktop.tsx` vincula a sonda RPC à época do gateway e move
+  `sayHello` para `useEffect`; `openSaved` evita respostas fora de ordem e codifica o ID na URL;
+  blips transitórios em `/status` não descartam mais execuções ativas em andamento.
+- **Confirmações compatíveis com Desktop e layout responsivo (`src/app/App.tsx`, `src/app/ChatView.tsx`,
+  `src/app/Sidebar.tsx`, `src/app/shell.css`, `src/theme/tokens.css`, `src/blocks/chrome.css`):**
+  substitui `window.confirm` por barras inline acessíveis (`role="alertdialog"`) para excluir
+  conversas/canvases e reenviar execuções `unknown`; unifica o breakpoint estreito (`760px`) com
+  backdrop, botão de fechar e `Escape`; corrige o recorte horizontal entre 901–918px ao calcular
+  `compact` pela largura real do painel principal; corrige a colisão de CSS em `.canvas-toolbar`,
+  melhora o contraste WCAG AA de `--atlas-faint` e torna ações de lista visíveis em telas touch.
+
+### Melhorado
+
+- **Chat mais transparente e responsivo (`src/app/ChatView.tsx`, `src/app/Composer.tsx`, `src/app/App.tsx`):**
+  mensagens exibem uso de tokens com percentual real de Prompt Cache (`{total} tokens · {pct}% cache`)
+  e tooltip com detalhamento (`Entrada / Saída / Leitura de cache / Escrita de cache`), estado
+  `waiting_for_clarification`, auto-expansão cross-browser do campo de mensagem (62–240px), tamanho em
+  KB nos anexos, auto-scroll ao surgir cartões de aprovação/atividade e envio nativo ao Desktop com
+  diffs compactos preservados mesmo após mais de 20 edições (`baselineCanvas` separado da pilha undo).
+
+### Removido
+
+- Código e CSS mortos ou redundantes (`runtime.py:inside_hermes`, `agent/plugin.py:HOOKS`,
+  `agent/surfaces.py:STYLES`, `agent/tools.py:_live_state`, duplicação em `server/preview.py`,
+  `catalogData.ts:categoryList`, seletores/variáveis/keyframes CSS não utilizados) e timers pendentes
+  ao desmontar `Canvas.tsx`.
+
 ## [1.2.2] - 2026-12-07
 
 Otimização profunda de consumo de tokens e preservação do **Prompt Cache** em toda a jornada entre

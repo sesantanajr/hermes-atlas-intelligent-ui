@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = PLUGIN_ROOT / "skills"
-HOOKS = ("pre_llm_call",)
 EMOJI = "🧭"
 
 

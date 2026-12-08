@@ -30,14 +30,6 @@
     transform: scaleX(1);
   }
 }
-@keyframes atlas-grow-y {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
 @keyframes atlas-pulse {
   0%,
   100% {
@@ -61,8 +53,7 @@
   animation: atlas-grow-x 0.55s var(--atlas-ease) both;
 }
 .atlas-app .atlas-menu,
-.atlas-app .viewer-notice,
-.atlas-app .block-notice {
+.atlas-app .viewer-notice {
   animation: atlas-fade 0.16s ease-out both;
 }
 .atlas-app .atlas-block.dropping {
