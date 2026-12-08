@@ -81,21 +81,21 @@ def test_native_tool_discovers_a_type_then_renders_and_reads_it():
     from hermes_host import registered
 
     ctx, _ = registered()
-    assert [m["type"] for m in ctx.call("atlas_components", {"q": "timer"})["matches"]] == [e["type"] for e in search(q="timer")]
-    record = ctx.call("atlas_components", {"type": "timer"})["blocks"][0]
+    assert [m["type"] for m in ctx.call("atlas_ui_components", {"q": "timer"})["matches"]] == [e["type"] for e in search(q="timer")]
+    record = ctx.call("atlas_ui_components", {"type": "timer"})["blocks"][0]
     assert record["schema"] == detail("timer")["schema"] and record["example"] == detail("timer")["example"]
     block = record["example"]
     canvas = {"id": "sample", "title": "Tempo", "blocks": [block],
               "state": {block["id"]: {"values": {"remaining_ms": "500"}}}}
-    rendered = ctx.call("atlas_render", {"canvas": canvas})
+    rendered = ctx.call("atlas_ui_render", {"canvas": canvas})
     assert rendered["success"]
-    fetched = ctx.call("atlas_get", {"id": rendered["id"]})["canvas"]
+    fetched = ctx.call("atlas_ui_get", {"id": rendered["id"]})["canvas"]
     assert fetched["state"][block["id"]]["values"] == {"remaining_ms": "500"}
-    # Atlas 0.x replaced a canvas through atlas_render(expected_revision); that call still validates state.
+    # Atlas 0.x replaced a canvas through atlas_ui_render(expected_revision); that call still validates state.
     fetched["state"][block["id"]]["values"]["remaining_ms"] = "-5"
-    assert ctx.call("atlas_render", {"canvas": fetched, "expected_revision": 1})["success"] is False
+    assert ctx.call("atlas_ui_render", {"canvas": fetched, "expected_revision": 1})["success"] is False
     fetched["state"][block["id"]]["values"]["remaining_ms"] = "250"
-    replaced = ctx.call("atlas_render", {"canvas": fetched, "expected_revision": 1})
+    replaced = ctx.call("atlas_ui_render", {"canvas": fetched, "expected_revision": 1})
     assert replaced["success"] and replaced["revision"] == 2 and replaced["status"] == "updated"
 
 

@@ -27,13 +27,13 @@ tags:
   - dashboard
   - desktop
 provides_tools:
-  - atlas_components
-  - atlas_render
-  - atlas_update
-  - atlas_get
-  - atlas_list
-  - atlas_export
-  - atlas_resources
+  - atlas_ui_components
+  - atlas_ui_render
+  - atlas_ui_update
+  - atlas_ui_get
+  - atlas_ui_list
+  - atlas_ui_export
+  - atlas_ui_resources
 provides_hooks:
   - pre_llm_call
 config_schema:
@@ -52,10 +52,10 @@ config_schema:
     type: bool
     default: true
     label: "Host metrics tool"
-    description: "Offer atlas_resources (disk, memory, swap and load of the machine running Hermes) to the agent."
+    description: "Offer atlas_ui_resources (disk, memory, swap and load of the machine running Hermes) to the agent."
   locale:
     type: str
     choices: [auto, pt-BR, en]
     default: auto
-    label: "Language of /atlas and hermes atlas"
+    label: "Language of /atlas-ui and hermes atlas-ui"
     description: "auto follows Hermes's display language, then the system locale."

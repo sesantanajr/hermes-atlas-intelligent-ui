@@ -1,6 +1,6 @@
 import type { PlanningBlock } from "./planning";
 
-/** Working examples of the planning blocks (catalogue entries and `atlas_components`). */
+/** Working examples of the planning blocks (catalogue entries and `atlas_ui_components`). */
 export const planningSamples: PlanningBlock[] = [
   {
     type: "gantt",

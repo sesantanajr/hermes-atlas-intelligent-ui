@@ -1,16 +1,16 @@
 """What the model reads to decide when and how to call Atlas.
 
 Every description is sent with each request, so they are kept short: the full field list of a
-block lives in ``atlas_components``, and the workflow lives in the bundled ``atlas-intelligent-ui:canvas``
+block lives in ``atlas_ui_components``, and the workflow lives in the bundled ``atlas-intelligent-ui:canvas``
 skill. Standard library only.
 """
 
-TOOLSET = "atlas"
+TOOLSET = "atlas_ui"
 
 _ID = {"type": "string", "maxLength": 64, "description": "Letters, digits, _ and - only."}
 _BLOCK = {
     "type": "object",
-    "description": "One UI block. Required: type, id, title. Other fields depend on the type: call atlas_components(type) first.",
+    "description": "One UI block. Required: type, id, title. Other fields depend on the type: call atlas_ui_components(type) first.",
     "properties": {"type": {"type": "string"}, "id": _ID, "title": {"type": "string", "maxLength": 160}},
     "required": ["type", "id", "title"],
     "additionalProperties": True,
@@ -22,11 +22,11 @@ _SOURCES = {
 }
 
 COMPONENTS = {
-    "name": "atlas_components",
+    "name": "atlas_ui_components",
     "description": (
         "Look up the UI blocks an Atlas canvas can contain. With no arguments: the 77 block types "
         "grouped by category with a one-line purpose each. With `type` (or `types`): the exact JSON "
-        "schema and a working example of that block. Call this before atlas_render for any block "
+        "schema and a working example of that block. Call this before atlas_ui_render for any block "
         "type you have not used in this conversation."
     ),
     "parameters": {
@@ -43,14 +43,14 @@ COMPONENTS = {
 }
 
 RENDER = {
-    "name": "atlas_render",
+    "name": "atlas_ui_render",
     "description": (
         "Create an interactive canvas for the user: charts, tables, forms, checklists, maps, "
         "Gantt charts, calendars, kanban boards and 70+ other blocks, saved in their Atlas library. Use it when "
         "the answer is easier to explore than to read: comparisons, data, plans, study material, "
         "anything the user will tick, filter, adjust or fill in. Blocks are declarative JSON only; "
         "label sample data as such and add `sources` for facts. The result tells you how to show "
-        "the canvas in your reply. To change an existing canvas use atlas_update."
+        "the canvas in your reply. To change an existing canvas use atlas_ui_update."
     ),
     "parameters": {
         "type": "object",
@@ -72,10 +72,10 @@ RENDER = {
 }
 
 UPDATE = {
-    "name": "atlas_update",
+    "name": "atlas_ui_update",
     "description": (
         "Change a saved canvas without resending it: add, replace, remove or move blocks, or edit "
-        "its title, description and sources. Saves a new revision. Read the canvas with atlas_get "
+        "its title, description and sources. Saves a new revision. Read the canvas with atlas_ui_get "
         "first and pass the revision you read as `expected_revision`; a stale revision is refused "
         "so the user's own edits are never overwritten."
     ),
@@ -108,13 +108,13 @@ UPDATE = {
 }
 
 GET = {
-    "name": "atlas_get",
+    "name": "atlas_ui_get",
     "description": (
         "Read a saved canvas with the user's current interaction state (ticked items, form answers, "
         "selections, edited text and table cells, added table rows, personal block notes, Gantt task "
         "progress, cards they moved, blocks they reordered, resized or folded). `view`: 'full' JSON "
         "(default), 'outline' (block ids, types and titles) or 'text' (a Markdown rendering). Use "
-        "before atlas_update, and whenever the user refers to something they did on a canvas."
+        "before atlas_ui_update, and whenever the user refers to something they did on a canvas."
     ),
     "parameters": {
         "type": "object",
@@ -130,7 +130,7 @@ GET = {
 }
 
 LIST = {
-    "name": "atlas_list",
+    "name": "atlas_ui_list",
     "description": "Search the user's Atlas library by title, newest first. Returns id, title, revision and update time.",
     "parameters": {
         "type": "object",
@@ -143,7 +143,7 @@ LIST = {
 }
 
 EXPORT = {
-    "name": "atlas_export",
+    "name": "atlas_ui_export",
     "description": (
         "Write a canvas to a file the user can keep or receive as an attachment: 'html' (one "
         "self-contained interactive page), 'markdown' or 'json'. Returns the file path and a "
@@ -161,7 +161,7 @@ EXPORT = {
 }
 
 RESOURCES = {
-    "name": "atlas_resources",
+    "name": "atlas_ui_resources",
     "description": (
         "Measure the machine Hermes runs on: free and used disk, available memory, swap, load "
         "averages and CPU count. Read-only and instant (OS counters, no directory scan). Use it "

@@ -79,13 +79,13 @@ def test_plugin_registers_and_renders():
     from hermes_host import registered
 
     ctx, _ = registered()
-    assert set(ctx.tools) == {"atlas_render", "atlas_update", "atlas_list", "atlas_get", "atlas_components",
-                              "atlas_export", "atlas_resources"}
-    resources = ctx.call("atlas_resources")
+    assert set(ctx.tools) == {"atlas_ui_render", "atlas_ui_update", "atlas_ui_list", "atlas_ui_get", "atlas_ui_components",
+                              "atlas_ui_export", "atlas_ui_resources"}
+    resources = ctx.call("atlas_ui_resources")
     assert 'observed_at' in resources and 'disk' in resources
-    result = ctx.call("atlas_render", {"canvas": payload()})
+    result = ctx.call("atlas_ui_render", {"canvas": payload()})
     assert result["success"] and result["revision"] == 1
-    assert not ctx.call("atlas_render", {})["success"]
+    assert not ctx.call("atlas_ui_render", {})["success"]
 
 
 def load_dashboard_api(name):

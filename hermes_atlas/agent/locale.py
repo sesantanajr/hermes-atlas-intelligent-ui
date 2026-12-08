@@ -1,4 +1,4 @@
-"""Which language Atlas speaks to the user outside the UI (``/atlas``, ``hermes atlas``, exports)."""
+"""Which language Atlas speaks to the user outside the UI (``/atlas-ui``, ``hermes atlas-ui``, exports)."""
 import locale as _system_locale
 import logging
 import os

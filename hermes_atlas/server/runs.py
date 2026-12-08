@@ -185,7 +185,7 @@ async def follow(store, id):
                                 events.canvas_saved(record, 'agent')
                                 final['artifact'] = record
                             else:
-                                # The model used atlas_render and pointed at the result with ::atlas{...}.
+                                # The model used atlas_ui_render and pointed at the result with ::atlas{...}.
                                 text, referenced = await asyncio.to_thread(resolve_directive, text, store.get)
                                 if referenced:
                                     final['artifact'] = referenced

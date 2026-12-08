@@ -11,7 +11,7 @@ Three ways, best first:
   renderers, the Atlas chat resolves it on the server, and chat apps built on Hermes's local
   sessions (the Atlas portal among them) replace it with the canvas page.
 - ``text``: the model summarises the canvas in prose (terminals, messaging platforms), and
-  ``atlas_export`` sends the page when the user asks for it.
+  ``atlas_ui_export`` sends the page when the user asks for it.
 
 Since Hermes 0.23, every session a client opens with ``source: gui`` answers ``desktop`` as its
 surface, whether the client is Hermes Desktop or another app. The client that submitted the turn

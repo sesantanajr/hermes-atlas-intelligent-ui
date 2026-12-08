@@ -8,10 +8,10 @@ orçamentos) nas respostas do Hermes. / Interactive canvases in Hermes replies.
 2. Hermes Desktop ou Webapp: em **Capacidades → Plugins**, ligue as chaves **Agente** e
    **Desktop** do Atlas Intelligent UI. / In **Capabilities → Plugins**, turn on both switches.
 3. Dashboard web: recarregue a página para ver a aba **Atlas**. / Reload to see the **Atlas** tab.
-4. Confira / Check: `hermes atlas doctor`
+4. Confira / Check: `hermes atlas-ui doctor`
 
 Tinha a 1.0 (`hermes-atlas`)? / Had 1.0 (`hermes-atlas`)? `hermes plugins remove hermes-atlas`,
-depois / then `hermes atlas migrate`: seus canvases vêm junto / your canvases come along.
+depois / then `hermes atlas-ui migrate`: seus canvases vêm junto / your canvases come along.
 
 Experimente / Try: “Monte um painel do projeto com cronograma, custos e riscos.”
 

@@ -12,7 +12,7 @@ metadata:
 # Atlas canvases
 
 An Atlas canvas is a small interactive page made of validated blocks. You describe it as JSON
-with the `atlas_render` tool; Hermes Atlas draws it for the user and keeps it in their library.
+with the `atlas_ui_render` tool; Hermes Atlas draws it for the user and keeps it in their library.
 The user can tick, sort, filter, fill in and adjust it, and you can read what they did.
 
 ## When a canvas helps
@@ -33,12 +33,12 @@ A canvas complements your reply; it does not replace a direct answer to a direct
 
 ## Workflow
 
-1. **Choose blocks.** `atlas_components()` lists the 77 block types by category with a one-line
+1. **Choose blocks.** `atlas_ui_components()` lists the 77 block types by category with a one-line
    purpose each. Skip this when you already know the types you need.
-2. **Read their schemas.** `atlas_components(types=["series", "table"])` returns the exact JSON
+2. **Read their schemas.** `atlas_ui_components(types=["series", "table"])` returns the exact JSON
    schema and a working example for up to six types. Do this once per type in a conversation;
    field names differ between blocks and unknown fields are rejected.
-3. **Build it.** `atlas_render(canvas={title, description, blocks, sources})`. Every block needs
+3. **Build it.** `atlas_ui_render(canvas={title, description, blocks, sources})`. Every block needs
    `type`, `id` and `title`. Use short stable ids such as `budget` or `day-2`.
 4. **Show it.** The result has `show` and `present`. Follow `present`:
    - `show: "file"`: end your reply with the `media` line by itself, for example
@@ -51,7 +51,7 @@ A canvas complements your reply; it does not replace a direct answer to a direct
      portal). Never wrap it in code formatting or put text on the same line.
    - `show: "text"`: this chat cannot draw canvases (terminal, WhatsApp, Telegram). Do not write
      the `::atlas` line. Give the essential content in plain text and mention it is saved in the
-     Atlas library. If the user wants the interactive page, call `atlas_export` (format `html`)
+     Atlas library. If the user wants the interactive page, call `atlas_ui_export` (format `html`)
      and send its `media` line: it arrives as a page that opens in the phone's browser.
    - `show: "either"`: the surface is unknown; `present` says what to write in each case.
 5. **If validation fails**, the error names the block and field. Fix that and call again;
@@ -61,8 +61,8 @@ A canvas complements your reply; it does not replace a direct answer to a direct
 
 Never rebuild a canvas to change part of it.
 
-1. `atlas_get(id)` returns the latest revision and the user's current state.
-2. `atlas_update(id, expected_revision, operations)` with one or more of:
+1. `atlas_ui_get(id)` returns the latest revision and the user's current state.
+2. `atlas_ui_update(id, expected_revision, operations)` with one or more of:
    `add_block`, `replace_block`, `remove_block`, `move_block`, `set` (title or description),
    `set_sources`, `set_state`.
 
@@ -70,7 +70,7 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
 
 ## What the user did
 
-- `atlas_get` returns `state` per block: ticked items, form answers, chosen options, edited
+- `atlas_ui_get` returns `state` per block: ticked items, form answers, chosen options, edited
   text, moved cards, personal block notes (`note`), rows appended to tables (`added_rows`) and
   task progress adjusted on Gantt schedules (`progress`). `unsaved_user_changes` means they are
   still working on it.
@@ -81,9 +81,9 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
   the canvas.
 - In chat apps without a server-side draft (the Atlas portal), the user sends their changes as a
   message that starts with "Atualizei o canvas" / "I updated the canvas" and lists them. Treat
-  that list as the current state, and update the canvas with `atlas_update` if they ask.
+  that list as the current state, and update the canvas with `atlas_ui_update` if they ask.
 - A line starting with `[Atlas]` in a user message tells you they changed a canvas you made.
-  Read it with `atlas_get` before you talk about it.
+  Read it with `atlas_ui_get` before you talk about it.
 - When the user submits a form or picks cards, their choice arrives as a normal message.
 
 ## Rules that keep a canvas valid
@@ -118,8 +118,8 @@ A stale `expected_revision` is refused. That means the user changed the canvas: 
 
 ## Quick block shapes
 
-Every block requires `type`, `id`, `title`. For the common blocks below you can call `atlas_render`
-directly; call `atlas_components(types=[...])` only when you need one of the other 49 specialized
+Every block requires `type`, `id`, `title`. For the common blocks below you can call `atlas_ui_render`
+directly; call `atlas_ui_components(types=[...])` only when you need one of the other 49 specialized
 blocks or are unsure about constraints:
 
 ```text

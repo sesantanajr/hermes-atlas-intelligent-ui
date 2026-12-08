@@ -1,13 +1,13 @@
 # Ferramentas do agente
 
-Sete ferramentas no toolset `atlas`. Todas respondem com um objeto JSON que tem `success`; quando
+Sete ferramentas no toolset `atlas_ui`. Todas respondem com um objeto JSON que tem `success`; quando
 algo dá errado, `success` é `false` e `error` diz ao modelo o que corrigir. As descrições que o
 modelo vê estão em inglês ([`hermes_atlas/agent/tool_schemas.py`](../hermes_atlas/agent/tool_schemas.py));
 juntas, as sete definições somam cerca de 1.800 tokens.
 
 Os exemplos abaixo são resultados reais, com os caminhos encurtados.
 
-## `atlas_components`
+## `atlas_ui_components`
 
 Consulta o catálogo de blocos.
 
@@ -21,10 +21,10 @@ Sem parâmetros, lista os 77 tipos agrupados por categoria, com uma frase de fin
 
 ```json
 { "success": true, "count": 77, "categories": [ … ],
-  "next": "Call atlas_components(type=...) or types=[...] for the exact schema and a working example." }
+  "next": "Call atlas_ui_components(type=...) or types=[...] for the exact schema and a working example." }
 ```
 
-## `atlas_render`
+## `atlas_ui_render`
 
 Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
 
@@ -60,7 +60,7 @@ Invalid canvas. blocks[0].table: each row needs the same column count | blocks[1
 type 'hologram' | blocks[2].metric.onclick: this field does not exist
 ```
 
-## `atlas_update`
+## `atlas_ui_update`
 
 Muda partes de um canvas e salva uma nova revisão.
 
@@ -80,14 +80,14 @@ Muda partes de um canvas e salva uma nova revisão.
 | `set_sources` | `sources` |
 | `set_state` | `id` do bloco e `state` (objeto; vazio limpa o estado) |
 
-O resultado tem os mesmos campos de `atlas_render`, com `status: "updated"`. Revisão desatualizada:
+O resultado tem os mesmos campos de `atlas_ui_render`, com `status: "updated"`. Revisão desatualizada:
 
 ```json
 { "success": false,
-  "error": "The canvas is now at revision 2, not 1: the user or another turn changed it. Read it again with atlas_get, then retry." }
+  "error": "The canvas is now at revision 2, not 1: the user or another turn changed it. Read it again with atlas_ui_get, then retry." }
 ```
 
-## `atlas_get`
+## `atlas_ui_get`
 
 Lê um canvas com o estado atual do usuário.
 
@@ -112,7 +112,7 @@ lista `blocks`. Um canvas grande demais para a resposta volta como esboço, com
               { "id": "cost", "type": "metric", "title": "Custo" } ] }
 ```
 
-## `atlas_list`
+## `atlas_ui_list`
 
 Busca na biblioteca, do mais recente ao mais antigo.
 
@@ -126,7 +126,7 @@ Busca na biblioteca, do mais recente ao mais antigo.
   "canvases": [ { "id": "canvas-81f7…", "revision": 2, "title": "Viagem a Lisboa", "updated": "2026-11-22T01:55:42+00:00" } ] }
 ```
 
-## `atlas_export`
+## `atlas_ui_export`
 
 Grava um canvas em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/`.
 
@@ -143,7 +143,7 @@ Grava um canvas em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/`.
   "present": "To deliver the file, write the `media` line by itself in your reply: …" }
 ```
 
-## `atlas_resources`
+## `atlas_ui_resources`
 
 Mede a máquina onde o Hermes roda: disco da raiz (usado e livre), memória disponível, swap,
 carga média de 1, 5 e 15 minutos e número de CPUs. Só lê contadores do sistema operacional; não

@@ -2,11 +2,11 @@
 
 Two forms are understood, and the model may use either:
 
-* **directive** (preferred): the model calls the ``atlas_render`` tool, which saves the canvas, and
+* **directive** (preferred): the model calls the ``atlas_ui_render`` tool, which saves the canvas, and
   writes ``::atlas{id="..." rev="..."}`` in its reply. The same line is what Hermes Desktop turns
   into an inline canvas, so one habit serves every surface.
 * **fenced JSON**: one fenced ``atlas`` block holding the canvas itself. It needs no tool, so it
-  still works when the ``atlas`` toolset is switched off, and it streams (blocks appear as they
+  still works when the ``atlas_ui`` toolset is switched off, and it streams (blocks appear as they
   arrive). A JSON decoder, not a fence regex, owns the JSON boundary.
 """
 import json
@@ -17,9 +17,9 @@ from ..catalog import suggestions
 from ..chat.delivery import display_text
 from ..schema.canvas import Canvas
 
-INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, either call atlas_render and write its `directive` line by itself in your reply, or, without that tool, emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]}. Each block has type,id,title. Never emit HTML or claim an unperformed action. Keep the active canvas state when relevant. Common blocks:
+INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, either call atlas_ui_render and write its `directive` line by itself in your reply, or, without that tool, emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]}. Each block has type,id,title. Never emit HTML or claim an unperformed action. Keep the active canvas state when relevant. Common blocks:
 text{text}; metric{value:string,detail?}; chart{points:[{label,value}],unit?}; series{kind:line|bar|area,x_axis:category|date,labels:[string],datasets:[{id,label,values:[number|null]}],unit?}; table{columns:[string],rows:[[string]]}; checklist{items:[string]}; comparison{options:[{name,description,features:[string]}]}; collection{items:[{id,title,description?,score?:0..100,source?:{title,url}}]}.
-calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[string],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[string]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:string|null,detail?,tone?}]}; tabs or timeline{items:[{id,title,body,points?:[string]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_components lists 77 block types with schemas.'''
+calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[string],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[string]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:string|null,detail?,tone?}]}; tabs or timeline{items:[{id,title,body,points?:[string]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_ui_components lists 77 block types with schemas.'''
 
 
 def instructions_for(prompt):

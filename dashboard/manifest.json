@@ -5,7 +5,7 @@
   "icon": "Sparkles",
   "version": "1.2.1",
   "tab": {
-    "path": "/atlas",
+    "path": "/atlas-ui",
     "position": "after:chat"
   },
   "entry": "dist/index.js",

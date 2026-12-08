@@ -1,9 +1,9 @@
 """``register(ctx)``: everything Atlas adds to a Hermes profile.
 
-* seven tools in the ``atlas`` toolset;
+* seven tools in the ``atlas_ui`` toolset;
 * the ``atlas-intelligent-ui:canvas`` skill, which teaches the model the workflow;
-* the ``/atlas`` slash command, on every surface;
-* the ``hermes atlas`` terminal command;
+* the ``/atlas-ui`` slash command, on every surface;
+* the ``hermes atlas-ui`` terminal command;
 * a ``pre_llm_call`` hook that tells the agent when the user changed one of its canvases;
 * the ``plugin.atlas-intelligent-ui.http`` RPC method, the Atlas API for Hermes Desktop and the
   Webapp on every profile (Hermes 0.23+).
@@ -144,7 +144,7 @@ def register(ctx):
     handlers = tools.handlers(ctx, settings)
     for schema in tool_schemas.ALL:
         name = schema["name"]
-        extra = {"check_fn": lambda: settings.resources_tool} if name == "atlas_resources" else {}
+        extra = {"check_fn": lambda: settings.resources_tool} if name == "atlas_ui_resources" else {}
         ctx.register_tool(name=name, toolset=tool_schemas.TOOLSET, schema=schema, handler=handlers[name],
                           description=schema["description"].split(". ")[0] + ".", emoji=EMOJI, **extra)
     ctx.register_hook("pre_llm_call", hooks.make_pre_llm_call(settings))
@@ -153,7 +153,7 @@ def register(ctx):
     # Under plugins.isolation: host, Hermes runs terminal commands of plugins only from its own
     # process and logs a warning for every registration attempted inside the plugin host.
     if os.environ.get("HERMES_PLUGIN_HOST_PROCESS") != "1":
-        cli.bind(ctx)  # `hermes atlas migrate` writes settings through it
+        cli.bind(ctx)  # `hermes atlas-ui migrate` writes settings through it
         _optional(ctx, "register_cli_command", name=cli.NAME, help=cli.HELP, setup_fn=cli.setup,
                   handler_fn=cli.handle, description=cli.HELP)
     register_skills(ctx)

@@ -28,7 +28,7 @@ def host(surface="", **kwargs):
 ])
 def test_desktop_surface_follows_the_turn_client(client, expected):
     ctx = host("desktop", client=client)
-    result = ctx.call("atlas_render", {"canvas": TRIP})
+    result = ctx.call("atlas_ui_render", {"canvas": TRIP})
     assert result["show"] == expected
     if expected == "directive":
         assert "file" not in result and result["directive"] in result["present"]
@@ -38,21 +38,21 @@ def test_desktop_surface_follows_the_turn_client(client, expected):
 
 def test_a_forced_style_still_wins_over_the_client():
     assert host("desktop", client=False, settings={"reply_style": "file"}).call(
-        "atlas_render", {"canvas": TRIP})["show"] == "file"
+        "atlas_ui_render", {"canvas": TRIP})["show"] == "file"
     assert host("desktop", client=False, settings={"reply_style": "text"}).call(
-        "atlas_render", {"canvas": TRIP})["show"] == "text"
+        "atlas_ui_render", {"canvas": TRIP})["show"] == "text"
 
 
 def test_the_extension_on_an_older_desktop_still_gets_the_directive():
     ctx = host("desktop")
     Store().touch_client("desktop", {"version": "1.0.0", "features": []})
-    assert ctx.call("atlas_render", {"canvas": TRIP})["show"] == "directive"
+    assert ctx.call("atlas_ui_render", {"canvas": TRIP})["show"] == "directive"
 
 
 def test_messaging_text_never_offers_a_line_the_chat_cannot_draw():
-    result = host("whatsapp").call("atlas_render", {"canvas": TRIP})
+    result = host("whatsapp").call("atlas_ui_render", {"canvas": TRIP})
     assert result["show"] == "text"
-    assert "do not write the ::atlas line" in result["present"] and "atlas_export" in result["present"]
+    assert "do not write the ::atlas line" in result["present"] and "atlas_ui_export" in result["present"]
 
 
 def test_reading_the_client_never_breaks_a_tool():
@@ -77,7 +77,7 @@ def test_atlas_desktop_and_portal_api_server_sessions_get_the_directive(monkeypa
 
     ctx = host("api_server")
     # Interactive Atlas Desktop turn (direct session id).
-    desktop_turn = ctx.call("atlas_render", {"canvas": TRIP}, session_id="atlas-desktop-d952ef73-20261201-141705")
+    desktop_turn = ctx.call("atlas_ui_render", {"canvas": TRIP}, session_id="atlas-desktop-d952ef73-20261201-141705")
     assert desktop_turn["show"] == "directive" and desktop_turn["directive"] in desktop_turn["present"]
 
     # Compressed/rotated session id where HERMES_SESSION_KEY still identifies Atlas Desktop or Atlas Portal.
@@ -95,17 +95,17 @@ def test_atlas_desktop_and_portal_api_server_sessions_get_the_directive(monkeypa
         "atlas:bot:atlas-code:chat-42:Atlas",
     ):
         env_state["HERMES_SESSION_KEY"] = key
-        res = ctx.call("atlas_render", {"canvas": TRIP}, session_id="20261206_110000_rotated")
+        res = ctx.call("atlas_ui_render", {"canvas": TRIP}, session_id="20261206_110000_rotated")
         assert res["show"] == "directive", key
 
     # Background perception/health probes and generic API callers stay plain text.
     env_state["HERMES_SESSION_KEY"] = "atlas-desktop:d952ef73:percepcao"
-    assert ctx.call("atlas_render", {"canvas": TRIP}, session_id="atlas-desktop-percepcao-d952ef73")["show"] == "text"
+    assert ctx.call("atlas_ui_render", {"canvas": TRIP}, session_id="atlas-desktop-percepcao-d952ef73")["show"] == "text"
     env_state["HERMES_SESSION_KEY"] = "atlas-desktop:d952ef73:saude"
-    assert ctx.call("atlas_render", {"canvas": TRIP}, session_id="atlas-desktop-saude-d952ef73")["show"] == "text"
+    assert ctx.call("atlas_ui_render", {"canvas": TRIP}, session_id="atlas-desktop-saude-d952ef73")["show"] == "text"
     env_state["HERMES_SESSION_KEY"] = ""
-    assert ctx.call("atlas_render", {"canvas": TRIP}, session_id="chatcmpl-plain")["show"] == "text"
+    assert ctx.call("atlas_ui_render", {"canvas": TRIP}, session_id="chatcmpl-plain")["show"] == "text"
 
     # Messaging platforms never emit ::atlas even if a session key resembles Atlas.
     env_state["HERMES_SESSION_KEY"] = "atlas:personal:chat-42:Atlas"
-    assert host("telegram").call("atlas_render", {"canvas": TRIP}, session_id="atlas-desktop-123")["show"] == "text"
+    assert host("telegram").call("atlas_ui_render", {"canvas": TRIP}, session_id="atlas-desktop-123")["show"] == "text"

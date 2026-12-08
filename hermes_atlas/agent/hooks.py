@@ -26,7 +26,7 @@ def _describe(change):
 def user_changes_note(changes):
     lines = "\n".join(_describe(change) for change in changes)
     return ("[Atlas] The user changed canvases you created in this conversation:\n" + lines +
-            "\nRead the current content with atlas_get before you refer to it or update it.")
+            "\nRead the current content with atlas_ui_get before you refer to it or update it.")
 
 
 def make_pre_llm_call(settings):
