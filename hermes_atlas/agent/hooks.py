@@ -38,6 +38,16 @@ def user_changes_note(changes):
     return "[Atlas] The user changed canvases you created in this conversation:\n" + lines + "\n" + guidance
 
 
+def _already_in_user_message(change, text):
+    if not isinstance(text, str) or not text:
+        return False
+    title = change.get("title") or ""
+    if not title or title not in text:
+        return False
+    lower = text.lower()
+    return "atualizei o canvas" in lower or "updated the canvas" in lower
+
+
 def make_pre_llm_call(settings):
     def atlas_pre_llm_call(session_id="", **kwargs):
         try:
@@ -53,6 +63,8 @@ def make_pre_llm_call(settings):
                 return None  # Atlas has never been used in this profile: stay out of the way
             from ..storage.store import Store
             changes = Store().user_changes(sessions)
+            user_message = kwargs.get("user_message") or kwargs.get("message") or ""
+            changes = [c for c in changes if not _already_in_user_message(c, user_message)]
             return {"context": user_changes_note(changes)} if changes else None
         except Exception as exc:  # a hook must never disturb the turn
             logger.debug("Atlas pre_llm_call skipped: %s", exc)

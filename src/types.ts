@@ -139,7 +139,13 @@ export type Message = {
   created: string;
   status?: string;
   warning?: string;
-  usage?: { total_tokens?: number };
+  usage?: {
+    total_tokens?: number;
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_tokens?: number;
+    cache_write_tokens?: number;
+  };
 };
 export type Conversation = {
   id: string;

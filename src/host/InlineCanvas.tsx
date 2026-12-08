@@ -10,7 +10,7 @@
  * unmounts) runs through one queue, one after another: each reads the draft token and the revision
  * the previous one left, so two of them can never race each other into a conflict.
  */
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -166,7 +166,7 @@ export function InlineCanvas({
   }, [path]);
 
   /** Hand the person's latest change to the queue; the write reads the token the last one left. */
-  const flush = () =>
+  const flush = (callApi: Api = client.current) =>
     enqueue(async () => {
       const pending = latest.current;
       const base = current.current;
@@ -174,7 +174,7 @@ export function InlineCanvas({
       latest.current = null;
       if (alive.current) setSaving(true);
       try {
-        const saved = await client.current<Draft>(
+        const saved = await callApi<Draft>(
           `${path}/draft`,
           { canvas: pending, base_revision: base.revision, expected_token: token.current },
           "PUT",
@@ -197,6 +197,7 @@ export function InlineCanvas({
     });
 
   useEffect(() => {
+    const effectApi = api;
     alive.current = true;
     void load();
     const listener = (id: string, saved?: number) => {
@@ -217,9 +218,9 @@ export function InlineCanvas({
       alive.current = false;
       changes.delete(listener);
       clearTimeout(timer.current);
-      // A transcript unmounts cards it scrolls away from: write the last change instead of dropping
-      // it, after whatever write is still under way.
-      if (latest.current) void flush();
+      // A transcript unmounts cards it scrolls away from: write the last change to the same
+      // connection it came from, never to a newly switched gateway/profile.
+      if (latest.current) void flush(effectApi);
     };
   }, [load, api]);
 
@@ -349,6 +350,12 @@ export function InlineCanvas({
     </section>
   );
 
+  const locale = getLocale();
+  const changedLines = useMemo(
+    () => (record && canvas ? describeChanges(record.canvas, canvas) : []),
+    [record, canvas, locale],
+  );
+
   if (phase === "loading")
     return frame(
       <p className="inline-status" role="status">
@@ -371,8 +378,6 @@ export function InlineCanvas({
         )}
       </p>,
     );
-
-  const changedLines = describeChanges(record.canvas, canvas);
 
   return frame(
     <>

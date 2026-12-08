@@ -228,6 +228,26 @@ def _describe_block(old_block, block, was_raw, now_raw):
     return lines
 
 
+def meaningful_canvas(canvas):
+    """Return a normalized canvas dict with view-only interaction keys stripped for diff detection."""
+    if not isinstance(canvas, dict):
+        return canvas
+    blocks = [b for b in (canvas.get("blocks") or []) if isinstance(b, dict)]
+    kind_by_id = {b["id"]: b.get("type", "") for b in blocks if b.get("id")}
+    raw_state = canvas.get("state") if isinstance(canvas.get("state"), dict) else {}
+    cleaned_state = {}
+    for bid, entry in raw_state.items():
+        if bid not in kind_by_id:
+            continue
+        cleaned = _meaningful_state(kind_by_id[bid], entry)
+        if cleaned:
+            cleaned_state[bid] = cleaned
+    result = {k: v for k, v in canvas.items() if k != "state"}
+    if cleaned_state:
+        result["state"] = cleaned_state
+    return result
+
+
 def changed_block_ids(original, current):
     """Block ids whose content or non-view state differs between *original* and *current*."""
     if not isinstance(original, dict) or not isinstance(current, dict):
@@ -240,8 +260,9 @@ def changed_block_ids(original, current):
         if not isinstance(block, dict) or not block.get("id"):
             continue
         bid = block["id"]
+        kind = block.get("type", "")
         prev = old_blocks.get(bid)
-        if prev is None or prev != block or compact_interaction(old_state.get(bid)) != compact_interaction(new_state.get(bid)):
+        if prev is None or prev != block or _meaningful_state(kind, old_state.get(bid)) != _meaningful_state(kind, new_state.get(bid)):
             changed.append(bid)
     return changed
 

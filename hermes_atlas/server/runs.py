@@ -12,7 +12,9 @@ from .protocol import extract, resolve_directive
 logger = logging.getLogger(__name__)
 
 TERMINAL = {'completed', 'failed', 'cancelled', 'interrupted'}
+_WAITING = {'waiting_for_approval', 'waiting_for_clarification'}
 _tasks = {}
+_retry_after = {}
 
 
 def _visible_event(event):
@@ -38,10 +40,14 @@ def public(run):
 
 def ensure(store, id):
     key = (str(store.path), store.scope, id)
-    if key not in _tasks or _tasks[key].done():
-        task = asyncio.create_task(follow(store, id))
-        _tasks[key] = task
-        task.add_done_callback(lambda done: _tasks.pop(key, None) if _tasks.get(key) is done else None)
+    if key in _tasks and not _tasks[key].done():
+        return
+    backoff = _retry_after.get(key)
+    if backoff and time.monotonic() < backoff[1]:
+        return
+    task = asyncio.create_task(follow(store, id))
+    _tasks[key] = task
+    task.add_done_callback(lambda done: _tasks.pop(key, None) if _tasks.get(key) is done else None)
 
 
 async def shutdown():
@@ -50,15 +56,19 @@ async def shutdown():
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     _tasks.clear()
+    _retry_after.clear()
 
 
 async def follow(store, id):
+    key = (str(store.path), store.scope, id)
     run = await asyncio.to_thread(store.doc, 'run', id)
     if not run or run['status'] in TERMINAL or run['status'] == 'unknown':
+        _retry_after.pop(key, None)
         return
     stream_task = None
     stream_revision = 0
     terminal_seen = False
+    terminal_event = asyncio.Event()
     def append_event(event):
         current = run['events']
         if len(current) >= 60:
@@ -88,6 +98,7 @@ async def follow(store, id):
                         run['terminal_output'] = event['output']
                     terminal_seen = True
                     stream_revision += 1
+                    terminal_event.set()
                     return
                 elif kind == 'message.interim' and not event.get('already_streamed'):
                     visible = present_event(event)
@@ -108,6 +119,7 @@ async def follow(store, id):
             if age >= run.get('retry_window', 23 * 3600):
                 run.update(status='unknown', warning='A admissão ficou sem confirmação e a janela segura de repetição expirou. Verifique a sessão no Hermes antes de continuar.')
                 await persist()
+                _retry_after.pop(key, None)
                 return
             result = await gateway.request('POST', '/runs', {k: v for k, v in run['payload'].items() if not k.startswith('_atlas_')}, key='atlas-' + store.scope + '-' + id)
             remote = result.get('run_id')
@@ -115,6 +127,7 @@ async def follow(store, id):
                 raise HTTPException(502, 'O gateway não retornou uma identidade de execução válida.')
             # A replay can return 'completed' before we have its final output.
             # Keep the local run observable until Store.finish commits both records.
+            _retry_after.pop(key, None)
             run.update(remote_id=remote, status='running')
             if not await persist():
                 return
@@ -202,6 +215,7 @@ async def follow(store, id):
                     else:
                         final['warning'] = final.get('warning') or FAILURE_NOTICE[remote_status]
                     await asyncio.to_thread(store.finish, final)
+                    _retry_after.pop(key, None)
                     return
                 dirty = dirty or run['status'] != remote_status
                 run['status'] = remote_status
@@ -210,11 +224,25 @@ async def follow(store, id):
                     if not await persist():
                         return
                 if remote_status == 'unknown':
+                    _retry_after.pop(key, None)
                     return
                 if stream_task.done() and time.monotonic() - stream_started > 5:
                     stream_task = asyncio.create_task(consume())
                     stream_started = time.monotonic()
-                await asyncio.sleep(0.5)
+                if not terminal_event.is_set():
+                    if remote_status in _WAITING:
+                        poll_delay = 2.0
+                    elif not stream_task.done():
+                        poll_delay = 1.5
+                    else:
+                        poll_delay = 0.5
+                    if not stream_task.done():
+                        try:
+                            await asyncio.wait_for(terminal_event.wait(), timeout=poll_delay)
+                        except TimeoutError:
+                            pass
+                    else:
+                        await asyncio.sleep(poll_delay)
             except HTTPException as exc:
                 failures += 1
                 if run.get('connection_error') != str(exc.detail):
@@ -229,11 +257,18 @@ async def follow(store, id):
         if exc.status_code in {400,401,403,409,429} and not run['remote_id']:
             run.update(status='failed', warning=str(exc.detail))
             await asyncio.to_thread(store.finish, run)
+            _retry_after.pop(key, None)
         else:
+            if not run['remote_id']:
+                attempts = (_retry_after.get(key, (0, 0.0))[0]) + 1
+                _retry_after[key] = (attempts, time.monotonic() + min(30.0, 2.0 * (2 ** min(attempts - 1, 4))))
             await persist()
     except Exception:
         logger.exception("Atlas failed to follow run %s", id)
         run['connection_error'] = 'Falha ao acompanhar a execução. Reabra a conversa para consultar o estado no Hermes.'
+        if not run['remote_id']:
+            attempts = (_retry_after.get(key, (0, 0.0))[0]) + 1
+            _retry_after[key] = (attempts, time.monotonic() + min(30.0, 2.0 * (2 ** min(attempts - 1, 4))))
         await persist()
     finally:
         if stream_task:

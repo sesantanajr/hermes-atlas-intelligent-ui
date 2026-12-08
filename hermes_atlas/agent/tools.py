@@ -207,9 +207,14 @@ class Toolbox:
         if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
             raise ToolError("`q` and `category` must be short strings.")
         if query or category:
-            matches = [{"type": m["type"], "label": m.get("label_en") or m["label"], "category": m.get("category_en", m["category"]),
-                        "purpose": m.get("summary", "")} for m in catalog.search(query, category)]
+            all_matches = [{"type": m["type"], "label": m.get("label_en") or m["label"], "category": m.get("category_en", m["category"]),
+                            "purpose": m.get("summary", "")} for m in catalog.search(query, category)]
+            limit = 20 if query else len(all_matches)
+            matches = all_matches[:limit]
             result = {"matches": matches, "next": "Call atlas_components(types=[...]) for compact shapes and examples."}
+            if len(all_matches) > len(matches):
+                result["total"] = len(all_matches)
+                result["truncated"] = True
             if category and not matches:
                 result["valid_categories"] = [g["id"] for g in catalog.categories()]
             return result
@@ -276,12 +281,13 @@ class Toolbox:
         if revision is None:
             live = store.live_state(record)
             if live:
-                canvas = live["canvas"]
-                result["unsaved_user_changes"] = live["updated"]
-                live_changes = describe_changes(record["canvas"], canvas)
-                changed_ids = changed_block_ids(record["canvas"], canvas)
-                if live_changes:
-                    result["changes"] = live_changes
+                live_changes = describe_changes(record["canvas"], live["canvas"])
+                changed_ids = changed_block_ids(record["canvas"], live["canvas"])
+                if live_changes or changed_ids:
+                    canvas = live["canvas"]
+                    result["unsaved_user_changes"] = live["updated"]
+                    if live_changes:
+                        result["changes"] = live_changes
         result["title"] = canvas.get("title", "")
         if view == "text":
             from ..render import render_canvas
@@ -341,11 +347,6 @@ class Toolbox:
     def resources(self, args, **kwargs):
         from ..resources import snapshot
         return snapshot()
-
-
-def _live_state(store, record):
-    """Backwards-compatible alias for :meth:`Store.live_state`."""
-    return store.live_state(record)
 
 
 def _slug(text):

@@ -114,7 +114,8 @@ async def events(remote_id, after=-1):
     url, headers = upstream()
     if after >= 0:
         headers['Last-Event-ID'] = str(after)
-    async with client().stream('GET', url + '/runs/' + remote_id + '/events', headers=headers) as response:
+    sse_timeout = httpx.Timeout(None, connect=5.0, write=20.0, pool=20.0)
+    async with client().stream('GET', url + '/runs/' + remote_id + '/events', headers=headers, timeout=sse_timeout) as response:
         response.raise_for_status()
         data, event, sse_id, size = [], '', None, 0
 

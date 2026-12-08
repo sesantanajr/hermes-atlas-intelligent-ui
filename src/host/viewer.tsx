@@ -98,17 +98,17 @@ function Viewer({ data }: { data: Exported }) {
   const canvasRef = useRef(canvas);
   canvasRef.current = canvas;
   const stateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const skipStatePost = useRef(false);
   const changes = useMemo(() => describeChanges(original, canvas), [original, canvas, locale]);
   const changed = changes.length > 0;
   const postState = useCallback(
     (current: CanvasData) => {
       if (!framed) return;
       const nextChanges = describeChanges(original, current);
-      const dirty = nextChanges.length > 0 || JSON.stringify(current) !== JSON.stringify(original);
       post("state", {
         canvas: { ...current, summary: summarizeCanvas(current) },
         changes: nextChanges,
-        changed: dirty,
+        changed: nextChanges.length > 0,
       });
     },
     [original],
@@ -159,6 +159,7 @@ function Viewer({ data }: { data: Exported }) {
         }
         const next = message.state ? restoreCanvas(original, message.state) : canvasRef.current;
         if (message.state) {
+          skipStatePost.current = true;
           canvasRef.current = next;
           setCanvas(next);
         }
@@ -174,6 +175,7 @@ function Viewer({ data }: { data: Exported }) {
         );
       } else if (message.type === "reset") {
         clearTimeout(stateTimer.current);
+        skipStatePost.current = true;
         canvasRef.current = original;
         setCanvas(original);
         postState(original);
@@ -209,10 +211,14 @@ function Viewer({ data }: { data: Exported }) {
       first.current = false;
       return;
     }
+    if (skipStatePost.current) {
+      skipStatePost.current = false;
+      return;
+    }
     if (!framed) return;
     stateTimer.current = setTimeout(() => postState(canvas), 400);
     return () => clearTimeout(stateTimer.current);
-  }, [canvas, changes, changed, postState]);
+  }, [canvas, postState]);
 
   const onAction = useCallback(
     (text: string) => {

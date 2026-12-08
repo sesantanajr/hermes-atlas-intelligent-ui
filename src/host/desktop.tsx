@@ -14,7 +14,7 @@
  * release that has the plugin loader and simply offers less on older ones.
  */
 import * as sdk from "@hermes/plugin-sdk";
-import React, { useMemo, useReducer } from "react";
+import React, { useEffect, useMemo, useReducer } from "react";
 import "../theme";
 import { App } from "../app/App";
 import { detectLocale, serverText, setLocale, t } from "../i18n";
@@ -59,9 +59,9 @@ export const RPC_METHOD = `plugin.${PLUGIN_ID}.http`;
  * launched with, so on Atlas IA, Atlas Code and every other secondary profile the RPC door is the
  * only one that works. Older Hermes releases (no plugin RPC) answer -32601 and keep `ctx.rest`.
  */
-let rpcAvailable: boolean | null = null;
+let rpcProbe: { epoch: number; available: boolean } | null = null;
 export function resetRpcProbe() {
-  rpcAvailable = null;
+  rpcProbe = null;
 }
 const unknownMethod = (error: unknown) =>
   /-32601|unknown[_ ]method|method not found|not supported/i.test(error instanceof Error ? error.message : String(error));
@@ -70,9 +70,11 @@ async function viaRpc(
   path: string,
   init: RequestInit | undefined,
   scope: string | null,
+  startedAt: number,
 ): Promise<{ answered: true; value: unknown } | { answered: false }> {
   const request = sdk.host?.request;
-  if (!request || rpcAvailable === false) return { answered: false };
+  const known = rpcProbe && rpcProbe.epoch === startedAt ? rpcProbe.available : null;
+  if (!request || known === false) return { answered: false };
   const [bare, query = ""] = path.split("?");
   let answer: unknown;
   try {
@@ -84,8 +86,8 @@ async function viaRpc(
       ...(scope ? { scope } : {}),
     });
   } catch (error) {
-    if (rpcAvailable !== true && unknownMethod(error)) {
-      rpcAvailable = false;
+    if (known !== true && unknownMethod(error)) {
+      rpcProbe = { epoch: startedAt, available: false };
       return { answered: false };
     }
     throw hostError(error);
@@ -93,10 +95,10 @@ async function viaRpc(
   const reply = answer as { status?: unknown; body?: unknown } | null;
   if (!reply || typeof reply.status !== "number") {
     // Not our bridge answering (a host double, a gateway that ignores the method): keep REST.
-    rpcAvailable = false;
+    rpcProbe = { epoch: startedAt, available: false };
     return { answered: false };
   }
-  rpcAvailable = true;
+  rpcProbe = { epoch: startedAt, available: true };
   if (reply.status >= 400) {
     const detail =
       reply.body && typeof (reply.body as { detail?: unknown }).detail === "string"
@@ -125,7 +127,7 @@ function restTransport(ctx: Context, startedAt: number, onStale?: () => void): T
   return async (path, init) => {
     if (replaced()) throw new Error(t("A conexão do Desktop mudou. Reabra o Atlas."));
     const scope = new Headers(init?.headers).get("X-Atlas-Workspace");
-    const rpc = await viaRpc(path, init, scope);
+    const rpc = await viaRpc(path, init, scope, startedAt);
     if (rpc.answered) {
       if (replaced()) throw new Error(t("Resposta descartada porque a conexão mudou."));
       return rpc.value;
@@ -240,12 +242,15 @@ function DirectiveCanvas({
 }: sdk.TranscriptDirectiveProps & { ctx: Context }) {
   useActivation(); // a new route activation hands the card a client on the new connection
   const id = attrs.id ?? "";
+  const valid = CANVAS_ID.test(id);
   const api = inlineApi(ctx);
   const host = useMemo(() => desktopHost(ctx, sessionId ?? null), [ctx, sessionId]);
+  useEffect(() => {
+    if (valid) sayHello(api, "desktop");
+  }, [api, valid]);
   // Attributes are model output: draw nothing rather than guess at a malformed reference.
-  if (!CANVAS_ID.test(id)) return null;
+  if (!valid) return null;
   const revision = /^[1-9]\d{0,8}$/.test(attrs.rev ?? "") ? Number(attrs.rev) : undefined;
-  sayHello(api, "desktop");
   return (
     <InlineCanvas
       key={`${id}:${revision ?? "latest"}`}
@@ -288,9 +293,11 @@ function FileCanvas({
   const target = canvasOfResult(result);
   const api = inlineApi(ctx);
   const host = useMemo(() => desktopHost(ctx, sessionId ?? null), [ctx, sessionId]);
+  useEffect(() => {
+    if (target) sayHello(api, "desktop");
+  }, [api, target]);
   // Anything this is not sure about keeps Desktop's own file card.
   if (!target) return <>{fallback}</>;
-  sayHello(api, "desktop");
   return (
     <InlineCanvas
       key={`${target.id}:${target.revision ?? "latest"}`}

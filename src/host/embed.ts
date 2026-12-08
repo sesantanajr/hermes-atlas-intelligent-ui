@@ -145,7 +145,7 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
     if ((now.note ?? "") !== (was.note ?? "")) {
       lines.push(
         now.note
-          ? t("Anotei em {block}: “{note}”.", { block: name, note: now.note })
+          ? t("Anotei em {block}: “{note}”.", { block: name, note: cleanText(now.note, 100) })
           : t("Removi a nota de {block}.", { block: name }),
       );
     }
@@ -153,7 +153,7 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       const done = (now.checked ?? []).map((i) => block.items[i]).filter(Boolean);
       lines.push(
         done.length
-          ? t("Em {block}, marquei: {items}.", { block: name, items: done.join("; ") })
+          ? t("Em {block}, marquei: {items}.", { block: name, items: done.slice(0, 8).map((v) => cleanText(v, 45)).join("; ") })
           : t("Em {block}, desmarquei todos os itens.", { block: name }),
       );
       continue;
@@ -163,18 +163,22 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       (JSON.stringify(now.cells ?? {}) !== JSON.stringify(was.cells ?? {}) ||
         JSON.stringify(now.added_rows ?? []) !== JSON.stringify(was.added_rows ?? []))
     ) {
-      const edits = Object.entries(now.cells ?? {}).map(([key, value]) => {
-        const [row, column] = key.split(":").map(Number);
-        return t("linha {row}, {column}: “{value}”", {
-          row: row + 1,
-          column: block.columns[column] ?? column + 1,
-          value,
+      const edits = Object.entries(now.cells ?? {})
+        .slice(0, 6)
+        .map(([key, value]) => {
+          const [row, column] = key.split(":").map(Number);
+          return t("linha {row}, {column}: “{value}”", {
+            row: row + 1,
+            column: block.columns[column] ?? column + 1,
+            value: cleanText(value, 50),
+          });
         });
-      });
-      const added = (now.added_rows ?? []).map((row) =>
-        t("nova linha ({values})", { values: row.map((v, i) => `${block.columns[i] ?? i + 1}: “${v}”`).join(", ") }),
+      const added = (now.added_rows ?? []).slice(0, 5).map((row) =>
+        t("nova linha ({values})", {
+          values: row.map((v, i) => `${block.columns[i] ?? i + 1}: “${cleanText(v, 35)}”`).join(", "),
+        }),
       );
-      const allEdits = [...edits, ...added];
+      const allEdits = [...edits, ...added].slice(0, 6);
       lines.push(
         allEdits.length
           ? t("Editei a tabela {block}: {edits}.", { block: name, edits: allEdits.join("; ") })
@@ -183,10 +187,12 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       continue;
     }
     if (block.type === "gantt" && JSON.stringify(now.progress ?? {}) !== JSON.stringify(was.progress ?? {})) {
-      const updates = Object.entries(now.progress ?? {}).map(([id, pct]) => {
-        const task = block.tasks.find((item) => item.id === id)?.label ?? id;
-        return `${task}: ${pct}%`;
-      });
+      const updates = Object.entries(now.progress ?? {})
+        .slice(0, 8)
+        .map(([id, pct]) => {
+          const task = block.tasks.find((item) => item.id === id)?.label ?? id;
+          return `${cleanText(task, 40)}: ${pct}%`;
+        });
       lines.push(
         updates.length
           ? t("Em {block}, atualizei o progresso: {updates}.", { block: name, updates: updates.join("; ") })
@@ -197,29 +203,33 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
     if (block.type === "form" && JSON.stringify(now.fields ?? {}) !== JSON.stringify(was.fields ?? {})) {
       const answers = Object.entries(now.fields ?? {})
         .filter(([, value]) => String(value).trim())
-        .map(([id, value]) => `${block.fields.find((f) => f.id === id)?.label ?? id}: ${value}`);
+        .slice(0, 8)
+        .map(([id, value]) => `${cleanText(block.fields.find((f) => f.id === id)?.label ?? id, 35)}: ${cleanText(value, 60)}`);
       lines.push(t("Preenchi o formulário {block}: {answers}.", { block: name, answers: answers.join("; ") || "—" }));
       continue;
     }
     if ((block.type === "kanban" || block.type === "matrix") && JSON.stringify(now.values ?? {}) !== JSON.stringify(was.values ?? {})) {
-      const moves = Object.entries(now.values ?? {}).map(([id, target]) => {
-        if (block.type === "kanban") {
-          const task = block.tasks.find((item) => item.id === id)?.label ?? id;
-          return `${task} → ${block.columns.find((c) => c.id === target)?.label ?? target}`;
-        }
-        const item = block.items.find((entry) => entry.id === id)?.label ?? id;
-        return `${item} → ${block.quadrants.find((q) => q.id === target)?.label ?? target}`;
-      });
+      const moves = Object.entries(now.values ?? {})
+        .slice(0, 8)
+        .map(([id, target]) => {
+          if (block.type === "kanban") {
+            const task = block.tasks.find((item) => item.id === id)?.label ?? id;
+            return `${cleanText(task, 35)} → ${cleanText(block.columns.find((c) => c.id === target)?.label ?? target, 30)}`;
+          }
+          const item = block.items.find((entry) => entry.id === id)?.label ?? id;
+          return `${cleanText(item, 35)} → ${cleanText(block.quadrants.find((q) => q.id === target)?.label ?? target, 30)}`;
+        });
       lines.push(t("Em {block}, movi: {moves}.", { block: name, moves: moves.join("; ") || "—" }));
       continue;
     }
     if (block.type === "comparison" && now.selected !== was.selected && now.selected != null) {
-      lines.push(t("Em {block}, escolhi {option}.", { block: name, option: block.options[now.selected]?.name ?? "" }));
+      lines.push(t("Em {block}, escolhi {option}.", { block: name, option: cleanText(block.options[now.selected]?.name ?? "", 50) }));
       continue;
     }
     if (block.type === "collection" && JSON.stringify(now.selected_ids ?? []) !== JSON.stringify(was.selected_ids ?? [])) {
       const picked = (now.selected_ids ?? [])
-        .map((id) => block.items.find((item) => item.id === id)?.title ?? id)
+        .slice(0, 8)
+        .map((id) => cleanText(block.items.find((item) => item.id === id)?.title ?? id, 40))
         .filter(Boolean);
       lines.push(
         picked.length
@@ -230,7 +240,8 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
     }
     if (block.type === "flashcards" && JSON.stringify(now.known_ids ?? []) !== JSON.stringify(was.known_ids ?? [])) {
       const known = (now.known_ids ?? [])
-        .map((id) => block.items.find((card) => card.id === id)?.question ?? id)
+        .slice(0, 8)
+        .map((id) => cleanText(block.items.find((card) => card.id === id)?.question ?? id, 45))
         .filter(Boolean);
       lines.push(
         known.length
@@ -245,7 +256,7 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         lines.push(
           t("Ajustei a simulação {block}: {values}.", {
             block: name,
-            values: block.inputs.map((input) => `${input.label} = ${input.value}`).join("; "),
+            values: block.inputs.map((input) => `${cleanText(input.label, 30)} = ${input.value}`).join("; "),
           }),
         );
         continue;
@@ -258,7 +269,8 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         const tasks = block.groups
           .flatMap((g) => g.tasks)
           .filter((task) => chosen.has(task.id))
-          .map((task) => task.label);
+          .slice(0, 8)
+          .map((task) => cleanText(task.label, 40));
         lines.push(
           tasks.length
             ? t("Em {block}, marquei: {items}.", { block: name, items: tasks.join("; ") })
@@ -267,7 +279,10 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         continue;
       }
       if (block.type === "steps_list") {
-        const done = block.steps.filter((step) => nv[step.id] === "1").map((step) => step.title);
+        const done = block.steps
+          .filter((step) => nv[step.id] === "1")
+          .slice(0, 8)
+          .map((step) => cleanText(step.title, 40));
         lines.push(
           done.length
             ? t("Em {block}, marquei: {items}.", { block: name, items: done.join("; ") })
@@ -277,7 +292,10 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       }
       if (block.type === "multi_choice") {
         const chosen = new Set(readJsonIds(nv.selected));
-        const labels = block.options.filter((o) => chosen.has(o.id)).map((o) => o.label);
+        const labels = block.options
+          .filter((o) => chosen.has(o.id))
+          .slice(0, 8)
+          .map((o) => cleanText(o.label, 40));
         lines.push(
           labels.length
             ? t("Em {block}, escolhi {option}.", { block: name, option: labels.join("; ") })
@@ -289,20 +307,20 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         const id = nv.vote ?? nv.value ?? nv.choice;
         const opt = block.options.find((o) => o.id === id)?.label ?? id;
         if (opt) {
-          lines.push(t("Em {block}, escolhi {option}.", { block: name, option: opt }));
+          lines.push(t("Em {block}, escolhi {option}.", { block: name, option: cleanText(opt, 50) }));
           continue;
         }
       }
       if (block.type === "product" && nv.variant) {
         const variant = block.variants.find((v) => v.id === nv.variant)?.label ?? nv.variant;
-        lines.push(t("Em {block}, escolhi {option}.", { block: name, option: variant }));
+        lines.push(t("Em {block}, escolhi {option}.", { block: name, option: cleanText(variant, 50) }));
         continue;
       }
       if (block.type === "decision_tree" && nv.path) {
         const byId = new Map(block.nodes.map((n) => [n.id, n.label]));
         const trail = nv.path
           .split(",")
-          .map((id) => byId.get(id) ?? id)
+          .map((id) => cleanText(byId.get(id) ?? id, 30))
           .join(" → ");
         lines.push(t("Em {block}, escolhi {option}.", { block: name, option: trail }));
         continue;
@@ -310,7 +328,8 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
       if (block.type === "budget_planner") {
         const items = block.items
           .filter((item) => Object.hasOwn(nv, item.id))
-          .map((item) => `${item.label} × ${nv[item.id]}`);
+          .slice(0, 8)
+          .map((item) => `${cleanText(item.label, 35)} × ${nv[item.id]}`);
         if (items.length) {
           lines.push(t("Em {block}, ajustei o orçamento: {items}.", { block: name, items: items.join("; ") }));
           continue;
@@ -324,7 +343,7 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
         const id = nv.answer ?? nv.choice;
         const opt = block.options.find((o) => o.id === id)?.label ?? id;
         if (opt) {
-          lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: opt }));
+          lines.push(t("Em {block}, respondi: {answer}.", { block: name, answer: cleanText(opt, 50) }));
           continue;
         }
       }
@@ -360,7 +379,51 @@ export function describeChanges(original: Canvas, current: Canvas): string[] {
     const rest = (state: Interaction) => ({ ...meaningful(block, state), width: undefined, collapsed: undefined, note: undefined });
     if (JSON.stringify(rest(now)) !== JSON.stringify(rest(was))) lines.push(t("Mexi no bloco {block}.", { block: name }));
   }
-  return lines;
+  const bounded: string[] = [];
+  let total = 0;
+  for (const line of lines) {
+    if (bounded.length >= 12 || total + line.length + 3 > 1200) {
+      const remaining = lines.length - bounded.length;
+      if (remaining > 0) bounded.push(t("… e mais {n} alterações.", { n: remaining }));
+      break;
+    }
+    bounded.push(line);
+    total += line.length + 3;
+  }
+  return bounded;
+}
+
+/** Strip empty / default interaction entries before embedding an unsaved canvas in a prompt. */
+export function compactCanvasForPrompt(canvas: Canvas): Record<string, unknown> {
+  const byId = new Map(canvas.blocks.map((block) => [block.id, block]));
+  const compactState: Record<string, Record<string, unknown>> = {};
+  for (const [id, entry] of Object.entries(canvas.state ?? {})) {
+    const block = byId.get(id);
+    if (!block || !isObject(entry)) continue;
+    const cleaned = meaningful(block, entry);
+    for (const [key, val] of Object.entries(cleaned)) {
+      if (
+        val === null ||
+        val === "" ||
+        val === false ||
+        (key === "width" && val === "auto") ||
+        (Array.isArray(val) && val.length === 0) ||
+        (isObject(val) && Object.keys(val).length === 0)
+      ) {
+        delete cleaned[key];
+      }
+    }
+    if (Object.keys(cleaned).length > 0) compactState[id] = cleaned;
+  }
+  const out: Record<string, unknown> = {
+    id: canvas.id,
+    title: canvas.title,
+    ...(canvas.description ? { description: canvas.description } : {}),
+    blocks: canvas.blocks,
+    ...(Object.keys(compactState).length > 0 ? { state: compactState } : {}),
+    ...(canvas.sources?.length ? { sources: canvas.sources } : {}),
+  };
+  return out;
 }
 
 /** The message the person can send: a header naming the canvas, then the changes. */

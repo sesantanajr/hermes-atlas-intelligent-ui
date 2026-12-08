@@ -1,4 +1,4 @@
-import React, { useContext, useLayoutEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronsDownUp, ChevronsUpDown, Search, SlidersHorizontal, StickyNote, Trash2, X } from "lucide-react";
 import { Block, Canvas as CanvasData, Interaction } from "../types";
 import { CollectionView } from "./collection";
@@ -509,6 +509,8 @@ export function Canvas({
         .map((node) => [node.dataset.blockId!, node.getBoundingClientRect()]),
     );
   };
+  const landedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(landedTimer.current), []);
   const reorder = (from: number, to: number) => {
     if (!onChange || to < 0 || to >= canvas.blocks.length || from === to) return;
     snapshot();
@@ -520,7 +522,8 @@ export function Canvas({
       total: canvas.blocks.length,
     }));
     setLanded(moved.id);
-    setTimeout(() => setLanded((current) => (current === moved.id ? null : current)), 800);
+    clearTimeout(landedTimer.current);
+    landedTimer.current = setTimeout(() => setLanded((current) => (current === moved.id ? null : current)), 800);
   };
   const setState = (block: Block, patch: Partial<Interaction>) => {
     const merged: Record<string, unknown> = { ...(canvas.state?.[block.id] || {}), ...patch };

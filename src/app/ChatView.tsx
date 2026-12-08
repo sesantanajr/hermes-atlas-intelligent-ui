@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, Copy, Download, LayoutGrid, Pencil, Trash2 } from "lucide-react";
 import { LiveCanvasPreview } from "../blocks/LiveCanvasPreview";
 import { intlLocale, serverText, t } from "../i18n";
@@ -24,11 +24,32 @@ export function runStateLabel(status: string): string {
       return t("Interrompendo com segurança");
     case "waiting_for_approval":
       return t("Aguardando sua decisão");
+    case "waiting_for_clarification":
+      return t("Aguardando sua resposta");
     case "unknown":
       return t("Execução sem desfecho confirmado");
     default:
       return status;
   }
+}
+
+function formatUsage(usage: NonNullable<Message["usage"]>): { text: string; detail?: string } | null {
+  if (usage.total_tokens == null) return null;
+  const loc = intlLocale();
+  const total = usage.total_tokens.toLocaleString(loc);
+  const cacheRead = usage.cache_read_tokens ?? 0;
+  const cacheWrite = usage.cache_write_tokens ?? 0;
+  const promptTotal = Math.max(usage.input_tokens ?? 0, cacheRead + cacheWrite);
+  const cachePct =
+    cacheRead > 0 && promptTotal > 0 ? Math.min(100, Math.round((cacheRead / promptTotal) * 100)) : null;
+  const parts = [`${total} ${t("tokens")}`];
+  if (cachePct != null) parts.push(`${cachePct}% cache`);
+  const detailParts: string[] = [];
+  if (usage.input_tokens != null) detailParts.push(`${t("Entrada")}: ${usage.input_tokens.toLocaleString(loc)}`);
+  if (usage.output_tokens != null) detailParts.push(`${t("Saída")}: ${usage.output_tokens.toLocaleString(loc)}`);
+  if (cacheRead > 0) detailParts.push(`${t("Leitura de cache")}: ${cacheRead.toLocaleString(loc)}`);
+  if (cacheWrite > 0) detailParts.push(`${t("Escrita de cache")}: ${cacheWrite.toLocaleString(loc)}`);
+  return { text: parts.join(" · "), detail: detailParts.length ? detailParts.join(" · ") : undefined };
 }
 
 function MessageItem({
@@ -55,6 +76,7 @@ function MessageItem({
         {t("O Hermes concluiu o pedido sem enviar uma resposta.")}
       </p>
     );
+  const usageInfo = m.usage ? formatUsage(m.usage) : null;
   return (
     <article className={`message ${m.role}`}>
       <span className="avatar">{m.role === "user" ? t("Você") : <AtlasMark size={18} />}</span>
@@ -103,9 +125,9 @@ function MessageItem({
             <LayoutGrid size={16} /> {t("Abrir canvas")} · v{m.artifact.revision}
           </button>
         )}
-        {m.usage?.total_tokens != null && (
-          <small>
-            {m.usage.total_tokens.toLocaleString(intlLocale())} {t("tokens")}
+        {usageInfo && (
+          <small className="message-usage" title={usageInfo.detail}>
+            {usageInfo.text}
           </small>
         )}
       </div>
@@ -152,6 +174,11 @@ export function ChatView({
   const live = run && !terminal.has(run.status);
   // The new name being typed, in place of the title (Hermes Desktop has no `window.prompt`).
   const [naming, setNaming] = useState<string | null>(null);
+  const [confirmUnknown, setConfirmUnknown] = useState(false);
+  useEffect(() => {
+    setNaming(null);
+    setConfirmUnknown(false);
+  }, [conversation?.id, run?.id]);
   const editing = naming !== null && !!conversation;
   const typed = (naming ?? "").trim();
   return (
@@ -251,29 +278,47 @@ export function ChatView({
                 respond={control}
               />
             ))}
-            {run.status === "unknown" && (
-              <button
-                className="inline-action"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      t("Reconhecer que esta execução foi interrompida? Verifique seus efeitos no Hermes antes de continuar."),
-                    )
-                  )
-                    void control(
-                      "resolve-unknown",
-                      run.remote_id
-                        ? {
-                            admission_id: run.admission_id,
-                            execution_generation: run.execution_generation,
-                          }
-                        : {},
-                    );
-                }}
-              >
-                {t("Reconhecer interrupção")}
-              </button>
-            )}
+            {run.status === "unknown" &&
+              (confirmUnknown ? (
+                <div className="inline-confirm" role="alertdialog" aria-label={t("Reconhecer interrupção")}>
+                  <p>
+                    {t(
+                      "Reconhecer que esta execução foi interrompida? Verifique seus efeitos no Hermes antes de continuar.",
+                    )}
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => {
+                        setConfirmUnknown(false);
+                        void control(
+                          "resolve-unknown",
+                          run.remote_id
+                            ? {
+                                admission_id: run.admission_id,
+                                execution_generation: run.execution_generation,
+                              }
+                            : {},
+                        );
+                      }}
+                    >
+                      {t("Confirmar")}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn small ghost"
+                      onClick={() => setConfirmUnknown(false)}
+                    >
+                      {t("Cancelar")}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button className="inline-action" onClick={() => setConfirmUnknown(true)}>
+                  {t("Reconhecer interrupção")}
+                </button>
+              ))}
           </div>
         </article>
       )}

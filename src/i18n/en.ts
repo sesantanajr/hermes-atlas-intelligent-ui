@@ -359,4 +359,18 @@ export const en: Record<string, string> = {
   "Em {block}, respondi: {answer}.": "In {block}, I answered: {answer}.",
   "Em {block}, ajustei o orçamento: {items}.": "In {block}, I adjusted the budget: {items}.",
   "Editei o documento {block} ({n} caracteres).": "I edited the document {block} ({n} characters).",
+  "… e mais {n} alterações.": "… and {n} more changes.",
+
+  // 1.2.3 evolution: sidebar close, inline confirmation, usage telemetry & composer accessibility
+  "Fechar menu": "Close menu",
+  "Confirmar ação": "Confirm action",
+  Confirmar: "Confirm",
+  Excluir: "Delete",
+  "Aguardando sua resposta": "Waiting for your answer",
+  Entrada: "Input",
+  Saída: "Output",
+  "Leitura de cache": "Cache read",
+  "Escrita de cache": "Cache write",
+  "Remover anexo {name}": "Remove attachment {name}",
+  "Alterações não salvas": "Unsaved changes",
 };

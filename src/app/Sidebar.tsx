@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Settings2,
+  X,
 } from "lucide-react";
 import { t } from "../i18n";
 import type { ChatSummary } from "../types";
@@ -37,6 +38,7 @@ export function Sidebar({
   chats,
   currentChat,
   openChat,
+  onClose,
 }: {
   view: View;
   go: (view: View) => void;
@@ -46,6 +48,7 @@ export function Sidebar({
   chats: ReturnType<typeof useDirectory<ChatSummary>>;
   currentChat?: string;
   openChat: (id: string) => void;
+  onClose?: () => void;
 }) {
   const item = (target: View, icon: React.ReactNode, label: string) => (
     <button
@@ -66,6 +69,15 @@ export function Sidebar({
           hermes <b>atlas</b>
           <small>INTELLIGENT UI</small>
         </div>
+        {onClose && (
+          <button
+            className="icon-button sidebar-close"
+            aria-label={t("Fechar menu")}
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
       <button className="new-chat" onClick={newChat} disabled={!ready || submitting}>
         <Plus size={17} /> {t("Nova conversa")}

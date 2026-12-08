@@ -15,15 +15,6 @@ from . import LEGACY_PLUGIN_NAMES, PLUGIN_NAME
 DEFAULT_GATEWAY = "http://127.0.0.1:8642"
 
 
-def inside_hermes() -> bool:
-    """Whether this process can reach Hermes's own modules (plugin, dashboard or plugin host)."""
-    try:
-        import hermes_constants  # noqa: F401
-    except ImportError:
-        return False
-    return True
-
-
 def setting(name: str, default: str = "") -> str:
     """A secret or environment setting, read through the profile's secret scope inside Hermes."""
     try:

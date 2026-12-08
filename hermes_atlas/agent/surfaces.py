@@ -22,7 +22,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-STYLES = ("auto", "file", "directive", "text")
 # The names Hermes Desktop and the Webapp announce in ``client.capabilities`` (apps/desktop,
 # lib/client-identity.ts). Kinds are checked too, for forks that rename the app.
 HERMES_APPS = frozenset({"hermes-desktop", "hermes-webapp"})

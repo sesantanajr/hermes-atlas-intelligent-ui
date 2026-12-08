@@ -29,7 +29,7 @@
   /* Text and lines. */
   --atlas-text: #111317;
   --atlas-muted: #4f5660;
-  --atlas-faint: #69707a;
+  --atlas-faint: #59616c;
   --atlas-line: #e2e5ea;
   --atlas-line-strong: #cfd4db;
 
@@ -74,13 +74,11 @@
   --atlas-duration: 0.28s;
 
   /* Names used by block styles written before 1.0. */
-  --bg: var(--atlas-bg);
   --surface: var(--atlas-surface);
   --text: var(--atlas-text);
   --muted: var(--atlas-muted);
   --line: var(--atlas-line);
   --green: var(--atlas-accent-text);
-  --lime: var(--atlas-accent-soft);
 }
 
 .atlas-app[data-theme="dark"] {
@@ -94,7 +92,7 @@
 
   --atlas-text: #e7e9ec;
   --atlas-muted: #a2a8b0;
-  --atlas-faint: #7e858e;
+  --atlas-faint: #8e96a0;
   --atlas-line: #23262b;
   --atlas-line-strong: #33373e;
 

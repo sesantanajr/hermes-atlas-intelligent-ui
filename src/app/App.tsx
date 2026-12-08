@@ -21,6 +21,7 @@ import {
   type Host,
 } from "../host/context";
 import { createClient, download, downloadText } from "../host/client";
+import { compactCanvasForPrompt, describeChanges } from "../host/embed";
 import { sayHello } from "../host/hello";
 import { useAvailableHeight, useResolvedTheme } from "../host/theme";
 import { detectLocale, getLocale, setLocale, t, useLocale } from "../i18n";
@@ -51,6 +52,18 @@ import { useWorkspace, type WorkspaceSnapshot } from "./useWorkspace";
 const BlockCatalog = React.lazy(() =>
   import("../blocks/BlockCatalog").then((module) => ({ default: module.BlockCatalog })),
 );
+
+const NARROW_WIDTH = 760;
+const SIDEBAR_WIDTH = 248;
+const SPLIT_MIN_MAIN_WIDTH = 680;
+const SLOW_POLL_STATUSES = new Set(["waiting_for_approval", "waiting_for_clarification", "unknown"]);
+
+type ConfirmAction = {
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  run: () => Promise<void>;
+};
 
 function viewTitle(view: View): string {
   switch (view) {
@@ -83,15 +96,26 @@ export function App({
   const client = useMemo(() => createClient(transport), [transport]);
   const api = client.request;
   const [view, setView] = useState<View>("home");
-  const [sidebar, setSidebar] = useState(() => window.innerWidth > 800);
+  const [appElement, setAppElement] = useState<HTMLDivElement | null>(null);
+  const [appWidth, setAppWidth] = useState(() => window.innerWidth);
+  const narrow = appWidth <= NARROW_WIDTH;
+  const [sidebar, setSidebar] = useState(() => window.innerWidth > NARROW_WIDTH);
+  const wasNarrow = useRef(narrow);
   useEffect(() => {
-    const overlay = window.matchMedia("(max-width: 650px)");
-    const closeOnNarrowScreen = (event: MediaQueryListEvent) => {
-      if (event.matches) setSidebar(false);
-    };
-    overlay.addEventListener?.("change", closeOnNarrowScreen);
-    return () => overlay.removeEventListener?.("change", closeOnNarrowScreen);
-  }, []);
+    if (narrow && !wasNarrow.current) setSidebar(false);
+    wasNarrow.current = narrow;
+  }, [narrow]);
+  useEffect(() => {
+    if (!appElement || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width && width > 0) setAppWidth(width);
+    });
+    observer.observe(appElement);
+    return () => observer.disconnect();
+  }, [appElement]);
+  const compact = appWidth - (sidebar && !narrow ? SIDEBAR_WIDTH : 0) <= SPLIT_MIN_MAIN_WIDTH;
+
   const [status, setStatus] = useState<Status | null>(null);
   const [current, setCurrent] = useState<Conversation | null>(null);
   const sync = useWorkspace(api);
@@ -102,42 +126,49 @@ export function App({
   const [pollFailure, setPollFailure] = useState<{ id: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [loaded, setLoaded] = useState(false);
   const chats = useDirectory<ChatSummary>(api, "/conversations", loaded ? status?.scope || "" : "");
   const records = useDirectory<Summary>(api, "/canvases", loaded ? status?.scope || "" : "");
   const [versions, setVersions] = useState<Summary[]>([]);
+  const [baselineCanvas, setBaselineCanvas] = useState<CanvasData | null>(null);
   const [past, setPast] = useState<CanvasData[]>([]);
   const [future, setFuture] = useState<CanvasData[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [appElement, setAppElement] = useState<HTMLDivElement | null>(null);
-  const [compact, setCompact] = useState(() => window.innerWidth <= 900);
   const [canvasOnly, setCanvasOnly] = useState(false);
   const promptElement = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (!appElement || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) =>
-      setCompact(entries[0].contentRect.width <= 900),
-    );
-    observer.observe(appElement);
-    return () => observer.disconnect();
-  }, [appElement]);
   const theme = useResolvedTheme(workspace.theme, host.kind, appElement);
   const height = useAvailableHeight(appElement, host.kind);
   useEffect(() => {
     // An explicit language choice wins; "auto" leaves whatever the host entry point detected.
     if (workspace.locale && workspace.locale !== "auto") setLocale(detectLocale(workspace.locale));
   }, [workspace.locale]);
+  useEffect(() => {
+    if (!confirmAction && !(narrow && sidebar)) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (confirmAction) setConfirmAction(null);
+      else if (narrow && sidebar) setSidebar(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmAction, narrow, sidebar]);
 
   const inFlight = useRef(false);
   const navigation = useRef(0);
+  const canvasLoad = useRef(0);
   const mounted = useRef(true);
   const ready = useRef(false);
   const scope = useRef("");
   const scroller = useRef<HTMLDivElement>(null);
   const followBottom = useRef(true);
   const wanted = useRef<CanvasTarget | null>(null);
+  const viewRef = useRef<View>(view);
+  viewRef.current = view;
+  const activeRunRef = useRef(false);
   const canvas = workspace.canvas;
   const busy = submitting || !!(run && !terminal.has(run.status));
+  activeRunRef.current = !!(run && !terminal.has(run.status));
   const messages = useMemo(
     () => conversationMessages(current?.messages ?? []),
     [current?.messages],
@@ -154,7 +185,8 @@ export function App({
   const refreshLists = async () => {
     await Promise.all([chats.refresh(), records.refresh()]);
   };
-  const resetHistory = () => {
+  const resetHistory = (nextBase: CanvasData | null = null) => {
+    setBaselineCanvas(nextBase);
     setPast([]);
     setFuture([]);
     setVersions([]);
@@ -164,11 +196,11 @@ export function App({
     if (record) {
       setCanvasOnly(false);
       setWorkspace((w) => ({ ...w, canvas: record.canvas, revision: record.revision }));
-      resetHistory();
+      resetHistory(record.canvas);
     }
     if (r.warning) setNotice(r.warning);
   }
-  const loadChat = async (id: string) => {
+  const loadChat = async (id: string, preserveView = false) => {
     const ticket = ++navigation.current;
     const c = await api<Conversation>(`/conversations/${id}`);
     const active = c.active_run ? await api<Run>(`/runs/${c.active_run}`) : null;
@@ -178,7 +210,7 @@ export function App({
     setCurrent(c);
     setRun(active);
     setWorkspace((w) => ({ ...w, chat_id: id }));
-    setView("chat");
+    if (!preserveView || viewRef.current === "home" || viewRef.current === "chat") setView("chat");
     if (active && terminal.has(active.status)) {
       const complete = await api<Conversation>(`/conversations/${id}`);
       if (!mounted.current || ticket !== navigation.current) return;
@@ -187,17 +219,23 @@ export function App({
     }
   };
   const openSaved = async (id: string, revision?: number) => {
+    const ticket = ++canvasLoad.current;
     try {
+      const encoded = encodeURIComponent(id);
       const r = await api<CanvasRecord>(
-        `/canvases/${encodeURIComponent(id)}${revision ? `?revision=${revision}` : ""}`,
+        `/canvases/${encoded}${revision ? `?revision=${revision}` : ""}`,
       );
+      if (!mounted.current || ticket !== canvasLoad.current) return;
       setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
       setCanvasOnly(compact);
+      setBaselineCanvas(r.canvas);
       setPast([]);
       setFuture([]);
-      setVersions(await api<Summary[]>(`/canvases/${id}/versions`));
+      const list = await api<Summary[]>(`/canvases/${encoded}/versions`).catch(() => []);
+      if (!mounted.current || ticket !== canvasLoad.current) return;
+      setVersions(list);
     } catch (e) {
-      fail(e);
+      if (mounted.current && ticket === canvasLoad.current) fail(e);
     }
   };
 
@@ -211,7 +249,7 @@ export function App({
       if (ready.current) void openSaved(target.id, target.revision);
       else wanted.current = target;
     });
-    async function boot(knownStatus?: Status) {
+    async function boot(knownStatus?: Status, reconnecting = false) {
       try {
         const s = knownStatus ?? (await api<Status>("/status"));
         if (!alive) return;
@@ -221,10 +259,18 @@ export function App({
         const remote = await api<WorkspaceSnapshot>("/workspace");
         if (!alive) return;
         const w = sync.hydrate(s.scope, remote);
+        setBaselineCanvas(w.canvas ?? null);
+        if (w.canvas && w.revision > 0) {
+          void api<CanvasRecord>(`/canvases/${encodeURIComponent(w.canvas.id)}?revision=${w.revision}`)
+            .then((saved) => {
+              if (alive && saved.canvas.id === w.canvas?.id) setBaselineCanvas(saved.canvas);
+            })
+            .catch(() => undefined);
+        }
         composer.select(s.scope, w.chat_id);
         if (w.chat_id) {
           try {
-            await loadChat(w.chat_id);
+            await loadChat(w.chat_id, reconnecting);
           } catch {
             composer.select(s.scope, null);
             setWorkspace((x) => ({ ...x, chat_id: null }));
@@ -250,32 +296,38 @@ export function App({
         const s = await api<Status>("/status");
         if (!alive) return;
         if (!ready.current || (scope.current && s.scope !== scope.current)) {
-          const changedProfile = scope.current && s.scope !== scope.current;
+          const changedProfile = Boolean(scope.current && s.scope !== scope.current);
           navigation.current++;
+          canvasLoad.current++;
           ready.current = false;
           setLoaded(false);
           setCurrent(null);
           setRun(null);
+          setConfirmAction(null);
           sync.disconnect();
           if (changedProfile) {
             composer.select("", null);
             chats.setQuery("");
             records.setQuery("");
           }
-          setPast([]);
-          setFuture([]);
-          await boot(s);
+          resetHistory(null);
+          await boot(s, !changedProfile);
         } else setStatus(s);
       } catch (e) {
         if (alive) {
           setStatus(null);
-          ready.current = false;
-          setLoaded(false);
-          setCurrent(null);
-          setRun(null);
-          navigation.current++;
-          sync.disconnect();
           fail(e);
+          // Preserve an active run and transcript during transient /status blips so the run
+          // poller can reconnect seamlessly; when idle, clear stale directory data until recovery.
+          if (!activeRunRef.current) {
+            ready.current = false;
+            setLoaded(false);
+            setCurrent(null);
+            setRun(null);
+            navigation.current++;
+            canvasLoad.current++;
+            sync.disconnect();
+          }
         }
       } finally {
         checking = false;
@@ -294,6 +346,7 @@ export function App({
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     let cursor = run.cursor;
+    let lastStatus = run.status;
     let failures = 0;
     setPollFailure(null);
     const recovered = () => {
@@ -321,6 +374,7 @@ export function App({
         }
         if (r.conversation_id !== run.conversation_id)
           throw new Error(t("A execução pertence a outra conversa."));
+        lastStatus = r.status;
         if (terminal.has(r.status)) {
           const conversation = await api<Conversation>(`/conversations/${r.conversation_id}`);
           if (!stillCurrent()) return;
@@ -348,7 +402,8 @@ export function App({
         );
       } finally {
         if (alive && !finished) {
-          const delay = failures ? Math.min(8000, 900 * 2 ** Math.min(failures - 1, 4)) : 450;
+          const baseDelay = SLOW_POLL_STATUSES.has(lastStatus) ? 1500 : 450;
+          const delay = failures ? Math.min(8000, 900 * 2 ** Math.min(failures - 1, 4)) : baseDelay;
           timer = setTimeout(poll, document.hidden ? Math.max(delay, 3000) : delay);
         }
       }
@@ -363,14 +418,22 @@ export function App({
   useEffect(() => {
     const panel = scroller.current;
     if (panel && followBottom.current) panel.scrollTop = panel.scrollHeight;
-  }, [current?.id, messages.length, liveText, run?.preview?.blocks.length]);
-  useEffect(() => {
-    if (window.innerWidth <= 800) setSidebar(false);
-  }, [view]);
+  }, [
+    current?.id,
+    messages.length,
+    liveText,
+    run?.preview?.blocks.length,
+    run?.status,
+    run?.pending_controls?.length,
+    run?.activity?.steps.length,
+    events.length,
+    connectionIssue,
+  ]);
 
   const go = (target: View) => {
     setCanvasOnly(false);
     setView(target);
+    if (narrow) setSidebar(false);
     if (target === "library") void refreshLists().catch(fail);
   };
   const setCanvas = (next: CanvasData) => {
@@ -381,23 +444,28 @@ export function App({
   const openExample = (i: number) => {
     setNotice("");
     setCanvasOnly(compact);
+    const sample: CanvasData = {
+      ...structuredClone(examples[i]),
+      id: "canvas-" + crypto.randomUUID().replaceAll("-", ""),
+    };
     setWorkspace((w) => ({
       ...w,
-      canvas: {
-        ...structuredClone(examples[i]),
-        id: "canvas-" + crypto.randomUUID().replaceAll("-", ""),
-      },
+      canvas: sample,
       revision: 0,
     }));
-    resetHistory();
+    resetHistory(sample);
   };
   const newChat = () => {
     setCanvasOnly(false);
+    setConfirmAction(null);
+    if (narrow) setSidebar(false);
     navigation.current++;
+    canvasLoad.current++;
     setCurrent(null);
     setRun(null);
     composer.select(scope.current, null);
     setWorkspace((w) => ({ ...w, chat_id: null, canvas: null, revision: 0 }));
+    resetHistory(null);
     setView("home");
     setError("");
   };
@@ -460,11 +528,14 @@ export function App({
     if (canvas) {
       if (workspace.revision > 0) {
         const blocks = canvas.blocks.map((b) => `${b.id}:${b.type}`).join(", ");
-        message.push(
-          `${t("Canvas ativo")}: “${canvas.title}” (id=${canvas.id}, rev=${workspace.revision}; blocks: ${blocks})`,
-        );
+        let note = `${t("Canvas ativo")}: “${canvas.title}” (id=${canvas.id}, rev=${workspace.revision}; blocks: ${blocks})`;
+        const diffs = baselineCanvas ? describeChanges(baselineCanvas, canvas) : [];
+        if (diffs.length) {
+          note += `\n${t("Alterações não salvas")}:\n` + diffs.map((line) => `- ${line}`).join("\n");
+        }
+        message.push(note);
       } else {
-        message.push(t("Canvas ativo") + ":\n" + JSON.stringify(canvas));
+        message.push(t("Canvas ativo") + ":\n" + JSON.stringify(compactCanvasForPrompt(canvas)));
       }
     }
     inFlight.current = true;
@@ -507,8 +578,11 @@ export function App({
         canvas,
       );
       setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
+      setBaselineCanvas(r.canvas);
+      setPast([]);
+      setFuture([]);
       setNotice(t("Versão salva com suas interações."));
-      setVersions(await api<Summary[]>(`/canvases/${r.id}/versions`));
+      setVersions(await api<Summary[]>(`/canvases/${encodeURIComponent(r.id)}/versions`));
       await refreshLists();
     } catch (e) {
       fail(e);
@@ -527,41 +601,47 @@ export function App({
       fail(e);
     }
   };
-  const remove = async () => {
-    if (
-      !current ||
-      !window.confirm(t("Excluir esta conversa do Atlas? A sessão original permanece no Hermes."))
-    )
-      return;
-    try {
-      await api(`/conversations/${current.id}`, {}, "DELETE");
-      composer.clear();
-      newChat();
-      await refreshLists();
-    } catch (e) {
-      fail(e);
-    }
+  const remove = () => {
+    if (!current) return;
+    const targetId = current.id;
+    setConfirmAction({
+      message: t("Excluir esta conversa do Atlas? A sessão original permanece no Hermes."),
+      confirmLabel: t("Excluir"),
+      danger: true,
+      run: async () => {
+        try {
+          await api(`/conversations/${targetId}`, {}, "DELETE");
+          composer.clear();
+          newChat();
+          await refreshLists();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
-  const removeCanvas = async (target: { id: string; title: string }) => {
-    if (
-      !window.confirm(
-        t('Excluir "{title}" e todas as suas versões da biblioteca? Não é possível desfazer.', {
-          title: target.title,
-        }),
-      )
-    )
-      return;
-    try {
-      await api(`/canvases/${encodeURIComponent(target.id)}`, {}, "DELETE");
-      if (canvas?.id === target.id) {
-        setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }));
-        resetHistory();
-      }
-      setNotice(t("Canvas excluído da biblioteca."));
-      await refreshLists();
-    } catch (e) {
-      fail(e);
-    }
+  const removeCanvas = (target: { id: string; title: string }) => {
+    setConfirmAction({
+      message: t(
+        'Excluir "{title}" e todas as suas versões da biblioteca? Não é possível desfazer.',
+        { title: target.title },
+      ),
+      confirmLabel: t("Excluir"),
+      danger: true,
+      run: async () => {
+        try {
+          await api(`/canvases/${encodeURIComponent(target.id)}`, {}, "DELETE");
+          if (canvas?.id === target.id) {
+            setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }));
+            resetHistory(null);
+          }
+          setNotice(t("Canvas excluído da biblioteca."));
+          await refreshLists();
+        } catch (e) {
+          fail(e);
+        }
+      },
+    });
   };
   const exportCanvas = async (format: ExportFormat) => {
     if (!canvas) return;
@@ -570,8 +650,10 @@ export function App({
       return;
     }
     try {
+      const hasEdits = baselineCanvas ? describeChanges(baselineCanvas, canvas).length > 0 : false;
+      const revParam = hasEdits ? "" : `&revision=${workspace.revision}`;
       const file = await api<ExportedFile>(
-        `/canvases/${encodeURIComponent(canvas.id)}/export?format=${format}&revision=${workspace.revision}&locale=${encodeURIComponent(getLocale())}`,
+        `/canvases/${encodeURIComponent(canvas.id)}/export?format=${format}${revParam}&locale=${encodeURIComponent(getLocale())}`,
       );
       downloadText(file.filename, file.content, file.media_type);
     } catch (e) {
@@ -604,7 +686,7 @@ export function App({
       raw.id = "canvas-" + crypto.randomUUID().replaceAll("-", "");
       const r = await api<CanvasRecord>("/canvases", raw);
       setCanvasOnly(compact);
-      resetHistory();
+      resetHistory(r.canvas);
       setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
       await refreshLists();
     } catch (e) {
@@ -634,19 +716,20 @@ export function App({
     if (canvas) {
       setCanvas({ ...canvas, state, blocks: [...canvas.blocks, block] });
     } else {
+      const created: CanvasData = {
+        schema_version: "1.0",
+        id: "canvas-" + crypto.randomUUID(),
+        title: t("Meu canvas"),
+        description: t("Exemplos do catálogo Atlas com dados ilustrativos."),
+        state,
+        blocks: [block],
+      };
       setWorkspace((w) => ({
         ...w,
         revision: 0,
-        canvas: {
-          schema_version: "1.0",
-          id: "canvas-" + crypto.randomUUID(),
-          title: t("Meu canvas"),
-          description: t("Exemplos do catálogo Atlas com dados ilustrativos."),
-          state,
-          blocks: [block],
-        },
+        canvas: created,
       }));
-      resetHistory();
+      resetHistory(created);
     }
     setCanvasOnly(compact);
     setNotice(t("Bloco adicionado ao canvas: {title}", { title: block.title }));
@@ -655,11 +738,18 @@ export function App({
   return (
     <div
       ref={setAppElement}
-      className={`atlas-app atlas-shell ${sidebar ? "" : "sidebar-hidden"}`}
+      className={`atlas-app atlas-shell ${sidebar ? "" : "sidebar-hidden"} ${narrow ? "narrow" : ""}`}
       data-theme={theme}
       data-host={host.kind === "standalone" ? undefined : host.kind}
       style={height ? ({ "--atlas-height": height + "px" } as React.CSSProperties) : undefined}
     >
+      {narrow && sidebar && (
+        <div
+          className="sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebar(false)}
+        />
+      )}
       <Sidebar
         view={view}
         go={go}
@@ -670,8 +760,10 @@ export function App({
         currentChat={current?.id}
         openChat={(id) => {
           setCanvasOnly(false);
+          if (narrow) setSidebar(false);
           void loadChat(id).catch(fail);
         }}
+        onClose={narrow && sidebar ? () => setSidebar(false) : undefined}
       />
       <main className="atlas-main">
         <header className="topbar">
@@ -692,6 +784,31 @@ export function App({
             {status?.connected ? t("Hermes conectado") : t("Hermes desconectado")}
           </button>
         </header>
+        {confirmAction && (
+          <div className="alert confirm-bar" role="alertdialog" aria-label={t("Confirmar ação")}>
+            <span>{confirmAction.message}</span>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className={`btn small${confirmAction.danger ? " danger" : ""}`}
+                onClick={() => {
+                  const task = confirmAction.run;
+                  setConfirmAction(null);
+                  void task();
+                }}
+              >
+                {confirmAction.confirmLabel}
+              </button>
+              <button
+                type="button"
+                className="btn small ghost"
+                onClick={() => setConfirmAction(null)}
+              >
+                {t("Cancelar")}
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="alert error" role="alert">
             <span>{error}</span>
@@ -719,7 +836,7 @@ export function App({
                 const remote = sync.acceptRemote();
                 if (!remote) return;
                 navigation.current++;
-                resetHistory();
+                resetHistory(remote.canvas ?? null);
                 setRun(null);
                 setCurrent(null);
                 composer.select(scope.current, remote.chat_id);
@@ -794,7 +911,7 @@ export function App({
                 exportChat={() =>
                   current && download("atlas-conversa.json", { ...current, messages })
                 }
-                remove={() => void remove()}
+                remove={remove}
                 copy={(text) => void copy(text)}
                 reuse={setDraft}
                 openCanvas={(id, revision) => void openSaved(id, revision)}
@@ -806,7 +923,7 @@ export function App({
                 ready={loaded}
                 records={records}
                 open={(id) => void openSaved(id)}
-                remove={(record) => void removeCanvas(record)}
+                remove={removeCanvas}
                 importCanvas={(file) => void importCanvas(file)}
                 explore={() => setView("home")}
               />
@@ -861,7 +978,7 @@ export function App({
             <CanvasPane
               key={canvas.id}
               canvas={canvas}
-              baseCanvas={past[0] ?? canvas}
+              baseCanvas={baselineCanvas ?? canvas}
               revision={workspace.revision}
               versions={versions}
               saving={saving}
@@ -885,8 +1002,12 @@ export function App({
               change={setCanvas}
               action={(text) => void canvasAction(text)}
               save={() => void save()}
-              close={() => setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }))}
-              remove={() => void removeCanvas({ id: canvas.id, title: canvas.title })}
+              close={() => {
+                canvasLoad.current++;
+                setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }));
+                resetHistory(null);
+              }}
+              remove={() => removeCanvas({ id: canvas.id, title: canvas.title })}
               exportAs={(format) => void exportCanvas(format)}
               openVersion={(revision) => void openSaved(canvas.id, revision)}
               copy={(text) => void copy(text)}

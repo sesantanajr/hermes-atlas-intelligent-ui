@@ -1,8 +1,13 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { ArrowUp, LayoutGrid, Paperclip, Square, X } from "lucide-react";
 import { t } from "../i18n";
 
 export const messageLimit = 12_000;
+
+function formatBytes(text: string): string {
+  const kb = Math.max(1, Math.round(new TextEncoder().encode(text).length / 1024));
+  return `${kb} KB`;
+}
 
 export function Composer({
   draft,
@@ -37,16 +42,33 @@ export function Composer({
   nativeSend?: (() => void) | null;
   input: React.RefObject<HTMLTextAreaElement | null>;
 }) {
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(240, Math.max(62, el.scrollHeight))}px`;
+  }, [draft, input]);
+
   return (
     <div className="composer-wrap">
       {context && (
-        <div className="context-chip">
-          <LayoutGrid size={14} /> {t("Canvas em contexto")}: {context.title} · {context.state}
+        <div className="context-chip" title={`${context.title} · ${context.state}`}>
+          <LayoutGrid size={14} />{" "}
+          <span>
+            {t("Canvas em contexto")}: {context.title} · {context.state}
+          </span>
         </div>
       )}
       {attachments.map((file, index) => (
-        <button className="attachment" key={index} onClick={() => removeAttachment(index)}>
-          {file.name} <X size={12} />
+        <button
+          type="button"
+          className="attachment"
+          key={index}
+          title={`${t("Remover anexo {name}", { name: file.name })} (${formatBytes(file.text)})`}
+          onClick={() => removeAttachment(index)}
+        >
+          {file.name} <small aria-hidden="true">({formatBytes(file.text)})</small>{" "}
+          <X size={12} aria-hidden="true" />
         </button>
       ))}
       <form
@@ -59,6 +81,7 @@ export function Composer({
         <textarea
           ref={input}
           id="atlas-prompt"
+          rows={2}
           disabled={!ready || submitting}
           aria-label={t("Mensagem para o Hermes")}
           placeholder={t("O que vamos explorar hoje?")}
