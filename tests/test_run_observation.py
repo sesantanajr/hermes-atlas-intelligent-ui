@@ -20,7 +20,7 @@ def test_conditional_poll_replays_updates_and_recovers_after_restart(tmp_path, m
     run.update(status='running', text='Progresso. ' * 4000, remote_id='run_example')
     assert store.checkpoint(run)
     path = '/api/plugins/atlas-intelligent-ui/runs/' + run_id
-    with TestClient(app, base_url='http://localhost') as client:
+    with TestClient(app, base_url='http://localhost', headers={'X-Atlas-Token': app.state.access_token}) as client:
         full = client.get(path)
         first = full.json()
         assert first['text'] == run['text'] and 'payload' not in first

@@ -68,7 +68,7 @@ def test_legacy_public_history_and_rename_preserve_human_input_and_artifacts(tmp
     ]
     store.put('conversation', 'history', {'id': 'history', 'title': 'Anterior', 'messages': rows})
     url = '/api/plugins/atlas-intelligent-ui/conversations/history'
-    with TestClient(app, base_url='http://localhost') as client:
+    with TestClient(app, base_url='http://localhost', headers={'X-Atlas-Token': app.state.access_token}) as client:
         viewed = client.get(url).json()['messages']
         assert viewed == client.patch(url, json={'title': 'Renomeada'}).json()['messages']
     assert viewed[:2] == rows[:2]

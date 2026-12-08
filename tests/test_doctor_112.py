@@ -1,4 +1,4 @@
-"""1.1.2 doctor checks: what this Hermes offers for canvases, and where the atlas toolset is missing."""
+"""1.1.2 doctor checks: what this Hermes offers for canvases, and where the atlas_ui toolset is missing."""
 from hermes_atlas import doctor
 
 
@@ -10,12 +10,12 @@ def test_reach_says_what_an_older_hermes_lacks():
 
 def test_toolset_lists_platforms_without_atlas(monkeypatch):
     monkeypatch.setattr(doctor, "_config_view", lambda: {"platform_toolsets": {
-        "cli": ["web", "atlas"], "whatsapp": ["web"], "telegram": ["atlas"], "cron": ["web"]}})
+        "cli": ["web", "atlas_ui"], "whatsapp": ["web"], "telegram": ["atlas_ui"], "cron": ["web"]}})
     status, name, detail = doctor.check_toolset()
     assert status == doctor.WARN and "platform_toolsets.cron, platform_toolsets.whatsapp" in detail
-    monkeypatch.setattr(doctor, "_config_view", lambda: {"platform_toolsets": {"cli": ["atlas"]}})
+    monkeypatch.setattr(doctor, "_config_view", lambda: {"platform_toolsets": {"cli": ["atlas_ui"]}})
     assert doctor.check_toolset()[0] == doctor.OK
-    monkeypatch.setattr(doctor, "_config_view", lambda: {"agent": {"disabled_toolsets": ["atlas"]}})
+    monkeypatch.setattr(doctor, "_config_view", lambda: {"agent": {"disabled_toolsets": ["atlas_ui"]}})
     assert "disabled_toolsets" in doctor.check_toolset()[2]
     monkeypatch.setattr(doctor, "_config_view", lambda: {})
     assert doctor.check_toolset() == (doctor.OK, "toolset", "default toolsets")

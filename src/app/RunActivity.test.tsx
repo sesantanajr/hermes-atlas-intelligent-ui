@@ -88,7 +88,7 @@ it("keeps missing closure and truncated histories explicit on terminal and unres
 it("shows confirmed success with the answer and retains technical details from a silent turn", () => {
   const success: RunActivity = {
     limited: false,
-    steps: [{ kind: "tool", name: "atlas_render", status: "succeeded" }],
+    steps: [{ kind: "tool", name: "atlas_ui_render", status: "succeeded" }],
   };
   const { container } = render(
     <RunActivityDetails status="completed" activity={success} delivered />,

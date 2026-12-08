@@ -19,7 +19,7 @@ def test_registers_the_bridge_when_hermes_has_plugin_rpc():
 
 def test_the_bridge_answers_like_the_rest_api():
     ctx, _ = registered(HostContext)
-    created = ctx.call("atlas_render", {"canvas": TRIP})
+    created = ctx.call("atlas_ui_render", {"canvas": TRIP})
     listing = ctx.rpc(METHOD, {"method": "GET", "path": "/canvases"})
     assert listing["status"] == 200 and [row["id"] for row in listing["body"]] == [created["id"]]
     record = ctx.rpc(METHOD, {"method": "GET", "path": f"/canvases/{created['id']}", "query": {"revision": 1}})

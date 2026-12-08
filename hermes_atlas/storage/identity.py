@@ -68,7 +68,7 @@ def bind_workspace(db, path):
         (home / 'plugin-data' / name / 'atlas.db').resolve() for name in (PLUGIN_NAME, *LEGACY_PLUGIN_NAMES)
     }
     if private_path and (can_adopt or not runtime.setting('ATLAS_HERMES_URL')):
-        # A v0.2 installation used exclusively through atlas_render contains
+        # A v0.2 installation used exclusively through atlas_ui_render contains
         # canvases but no documents at all. Only its first default local
         # binding may inherit those revisions. An unknown old owner vetoes it.
         db.execute("""

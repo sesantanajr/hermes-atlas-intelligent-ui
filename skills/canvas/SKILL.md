@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "Build interactive Atlas canvases (charts, tables, forms, checklists, Gantt, calendars, matrices, trees, maps, boards, calculators) when exploration beats prose."
-version: 1.2.3
+version: 1.3.0
 author: sesantanajr
 license: MIT
 metadata:
@@ -11,23 +11,23 @@ metadata:
 
 # Atlas canvases
 
-Use `atlas_render` for validated JSON blocks when exploration, comparison, planning, filtering, ticking, calculating, or forms beat prose. Skip for short factual replies or code snippets.
+Use `atlas_ui_render` for validated JSON blocks when exploration, comparison, planning, filtering, ticking, calculating, or forms beat prose. Skip for short factual replies or code snippets.
 
 ## Workflow (minimize tool calls)
 
-1. **Render directly for common blocks.** Use the shapes below and call `atlas_render` immediately — do **not** call `atlas_components` for blocks listed here.
-2. **Look up specialized blocks only when needed.** Call `atlas_components(types=[...])` (up to 6) for the other 38 specialized types, or `atlas_components(q=...)` / `atlas_components()` to browse all 77.
+1. **Render directly for common blocks.** Use the shapes below and call `atlas_ui_render` immediately — do **not** call `atlas_ui_components` for blocks listed here.
+2. **Look up specialized blocks only when needed.** Call `atlas_ui_components(types=[...])` (up to 6) for the other 38 specialized types, or `atlas_ui_components(q=...)` / `atlas_ui_components()` to browse all 77.
 3. **Follow `present` in the tool result:**
    - `show: "file"`: end with the `media` line alone (`MEDIA:/...html`).
    - `show: "directive"`: write the `directive` line alone (`::atlas{id="..." rev="1"}`), no code formatting or extra text on that line.
-   - `show: "text"`: omit `::atlas` and `MEDIA:`; summarize concisely. Call `atlas_export(format="html")` only if asked.
+   - `show: "text"`: omit `::atlas` and `MEDIA:`; summarize concisely. Call `atlas_ui_export(format="html")` only if asked.
    - Add 1-2 short sentences; never repeat canvas content in prose.
-4. **On validation errors**, fix directly using the shape included in the error — no extra `atlas_components` call.
+4. **On validation errors**, fix directly using the shape included in the error — no extra `atlas_ui_components` call.
 
 ## Updating & reading user changes
 
-- Never rebuild to edit part of a canvas. Call `atlas_update(id, expected_revision, operations)` with `patch_block` (`id`, `patch` and/or `append` — preferred for small edits or appending rows/items/tasks), `add_block`, `replace_block`, `remove_block`, `move_block`, `set` (`title`/`description`), `set_sources`, or `set_state`.
-- When `[Atlas]` summarizes user changes, answer directly from that summary if sufficient. Call `atlas_get(id, view="outline")` or `atlas_get(id, blocks=[...])` only when you need block JSON to edit.
+- Never rebuild to edit part of a canvas. Call `atlas_ui_update(id, expected_revision, operations)` with `patch_block` (`id`, `patch` and/or `append` — preferred for small edits or appending rows/items/tasks), `add_block`, `replace_block`, `remove_block`, `move_block`, `set` (`title`/`description`), `set_sources`, or `set_state`.
+- When `[Atlas]` summarizes user changes, answer directly from that summary if sufficient. Call `atlas_ui_get(id, view="outline")` or `atlas_ui_get(id, blocks=[...])` only when you need block JSON to edit.
 - Preserve user edits (`checked`, `cells`, `added_rows`, `progress`, `note`, `width`, `collapsed`, form answers, moved cards). On stale `expected_revision`, read latest and retry.
 - In framing chat apps (Atlas portal), user edits may arrive as messages starting with "Atualizei o canvas" / "I updated the canvas".
 
@@ -39,7 +39,7 @@ Use `atlas_render` for validated JSON blocks when exploration, comparison, plann
 - Label sample data in title/description; cite real facts in `sources: [{title, url}]`.
 - Prefer 4-8 focused blocks (max 32, 256 KB). Ids: `[A-Za-z0-9_-]`, unique per canvas.
 
-## Common block shapes (call `atlas_render` directly)
+## Common block shapes (call `atlas_ui_render` directly)
 
 Every block requires `type`, `id`, `title`:
 

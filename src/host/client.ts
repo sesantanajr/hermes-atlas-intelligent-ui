@@ -104,7 +104,7 @@ export const defaultTransport: Transport = async (path, init) => {
     return sdk.fetchJSON(API_BASE + path, init).catch((error: unknown) => {
       throw hostError(error);
     });
-  return decode(await fetch(API_BASE + path, init));
+  return decode(await fetch(API_BASE + path, { ...init, credentials: "same-origin" }));
 };
 
 export function createClient(transport: Transport = defaultTransport) {

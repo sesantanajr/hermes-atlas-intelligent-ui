@@ -31,17 +31,17 @@ nome anterior; por isso a 1.1 migra sozinha a biblioteca e as opções da 1.0
 | Recurso do Hermes | Uso no Atlas | Sem o recurso |
 | --- | --- | --- |
 | Manifesto v2 (`manifest_version: 2`, `provides_tools`, `provides_hooks`, `config_schema`) | Declara as 7 ferramentas, o gancho e as opções editáveis em `hermes plugins config` e no formulário do Desktop. | Campos desconhecidos são ignorados por versões antigas. |
-| `ctx.register_tool` | `atlas_components`, `atlas_render`, `atlas_update`, `atlas_get`, `atlas_list`, `atlas_export`, `atlas_resources` no toolset `atlas`. `atlas_resources` tem `check_fn` ligado à opção `resources_tool`. | — |
+| `ctx.register_tool` | `atlas_ui_components`, `atlas_ui_render`, `atlas_ui_update`, `atlas_ui_get`, `atlas_ui_list`, `atlas_ui_export`, `atlas_ui_resources` no toolset `atlas_ui`. `atlas_ui_resources` tem `check_fn` ligado à opção `resources_tool`. | — |
 | `ctx.register_hook("pre_llm_call")` | Nota única quando o usuário mudou um canvas do agente. | — |
 | `ctx.register_skill` | `atlas-intelligent-ui:canvas`. | O registro é ignorado; as ferramentas continuam autoexplicativas. |
-| `ctx.register_command` | `/atlas` em qualquer superfície (com `busy_policy="dispatch"` no Hermes 0.23+ para responder mesmo durante uma execução em andamento). | Comando ausente. |
-| `ctx.register_cli_command` | `hermes atlas …`. | Comando ausente. Com `plugins.isolation: host`, o Hermes não registra comandos de terminal de plugins; use `python -m hermes_atlas`. |
+| `ctx.register_command` | `/atlas-ui` em qualquer superfície (com `busy_policy="dispatch"` no Hermes 0.23+ para responder mesmo durante uma execução em andamento). | Comando ausente. |
+| `ctx.register_cli_command` | `hermes atlas-ui …`. | Comando ausente. Com `plugins.isolation: host`, o Hermes não registra comandos de terminal de plugins; use `python -m hermes_atlas`. |
 | `ctx.get_config` | Lê as opções a cada chamada, sem reiniciar. | Lê `plugins.entries.atlas-intelligent-ui.settings` por `load_config_readonly`. |
 | `ctx.session_surface()` + `HERMES_SESSION_KEY` | Sabe se a conversa é Desktop, terminal, app de mensagem ou sessão interativa Atlas pela API (`atlas-desktop-…`, `atlas:personal:…`, `atlas:bot:…`). | Usa `HERMES_SESSION_PLATFORM`; sem nenhum dos dois, `show: "either"`. |
 | `ctx.turn_client()` e `ctx.session_viewers()` (0.23) | Separa o Hermes Desktop e o Webapp (`hermes-desktop`, `hermes-webapp`) de outros apps que abrem sessões `gui` (o portal Atlas), inclusive em turnos de notificação em segundo plano: só os primeiros recebem o arquivo `MEDIA:`. | Comportamento da 1.1.1: superfície `desktop` sempre recebe o arquivo. |
 | `ctx.register_rpc` (0.23) | `plugin.atlas-intelligent-ui.http`: a API do Atlas pelo gateway, no perfil dono da sessão. A extensão do Desktop usa isso antes de `ctx.rest`, porque o dashboard do 0.23 só serve rotas de plugins da comunidade no perfil com que foi iniciado (PLG-3). | A extensão usa `ctx.rest` (funciona no perfil de lançamento). |
 | `broadcast_plugin_event` / `ctx.emit_to_session` | Avisa as interfaces quando um canvas muda. | As interfaces consultam o servidor. |
-| Entrega `MEDIA:` | `atlas_export` e o modo `file` anexam a página HTML do canvas. | — |
+| Entrega `MEDIA:` | `atlas_ui_export` e o modo `file` anexam a página HTML do canvas. | — |
 
 O Atlas importa do Hermes apenas nomes da lista pública de `plugin_api.json`:
 `agent.secret_scope.get_secret`, `hermes_constants.get_hermes_home`,
@@ -72,8 +72,8 @@ usar, porque um import nomeado que o Desktop em execução não tenha derrubaria
 
 | Membro do SDK | Uso | Sem ele |
 | --- | --- | --- |
-| `ROUTES_AREA`, `SIDEBAR_NAV_AREA` | Página `/atlas` e item na barra lateral. | Usa os nomes `routes` e `sidebar.nav`. |
-| `TOOL_MEDIA_RENDERER_AREA` | Troca o cartão do arquivo de `atlas_render`/`atlas_update` pelo canvas vivo. | O aperto de mão informa a ausência e as ferramentas passam a pedir a diretiva. |
+| `ROUTES_AREA`, `SIDEBAR_NAV_AREA` | Página `/atlas-ui` e item na barra lateral. | Usa os nomes `routes` e `sidebar.nav`. |
+| `TOOL_MEDIA_RENDERER_AREA` | Troca o cartão do arquivo de `atlas_ui_render`/`atlas_ui_update` pelo canvas vivo. | O aperto de mão informa a ausência e as ferramentas passam a pedir a diretiva. |
 | `TRANSCRIPT_DIRECTIVE_AREA` | Desenha `::atlas{id rev}` na conversa. | A linha fica como texto; as ferramentas pedem o arquivo ou texto. |
 | `host.composer.insertText`, `focus` | Botões do canvas colocam texto no campo de mensagem **da conversa daquele canvas**. | Copia para a área de transferência. |
 | `host.composer.submit` / `host.request("prompt.submit")` | O chat da página Atlas pode enviar para a sessão aberta no Desktop. | Recusa com explicação. |
@@ -115,14 +115,14 @@ resultado desconhecido, e rotas `/p/<perfil>/v1` para perfis secundários.
   versão das instalações atuais do Hermes; e instala o Hermes Agent em Linux pelo instalador
   oficial (última versão estável), para rodar `hermes plugins validate` e
   `hermes plugins doctor --ci` neste repositório e, depois, instalar o checkout com
-  `hermes plugins install`, ligá-lo e usar `hermes atlas migrate`, `doctor` e `status`.
+  `hermes plugins install`, ligá-lo e usar `hermes atlas-ui migrate`, `doctor` e `status`.
 
 **1.1.2.** O protocolo do quadro foi verificado de ponta a ponta no Chromium (Playwright): a página
 exportada servida com a CSP `sandbox` do portal Atlas, dentro de uma página com o CSS e o módulo
 reais do portal (`atlas-canvas-1273.js`): altura, tema, estado guardado e restaurado, resumo das
 alterações na caixa de mensagem, as cinco exportações (o PDF conferido com `pdfinfo`), ampliar e
 desfazer. Numa conversa real com um perfil do Hermes 0.23.4 aberta com `source: gui` por um cliente
-que não é o Hermes Desktop, `atlas_render` respondeu `surface: desktop`, `show: directive`, sem
+que não é o Hermes Desktop, `atlas_ui_render` respondeu `surface: desktop`, `show: directive`, sem
 gravar arquivo, e a resposta trouxe a linha `::atlas`. O caminho por RPC da extensão do Desktop foi
 verificado pelos testes de contrato e pelo código do Hermes 0.23.4, não num Desktop real.
 

@@ -52,7 +52,7 @@ def test_store_casefold_accent_insensitive_and_null_safe(tmp_path):
 
 def test_update_and_export_preserve_unsaved_inline_draft_and_workspace_edits():
     ctx = make_host(settings={"locale": "pt-BR"})
-    created = ctx.call("atlas_render", {"canvas": BASE_CANVAS})
+    created = ctx.call("atlas_ui_render", {"canvas": BASE_CANVAS})
     cid = created["id"]
     store = Store()
 
@@ -67,13 +67,13 @@ def test_update_and_export_preserve_unsaved_inline_draft_and_workspace_edits():
     store.save_draft(draft_canvas, 1)
 
     # Export without revision reflects live user edits.
-    md_export = ctx.call("atlas_export", {"id": cid, "format": "markdown"})
+    md_export = ctx.call("atlas_ui_export", {"id": cid, "format": "markdown"})
     with open(md_export["path"], encoding="utf-8") as fh:
         exported_md = fh.read()
     assert "- [x] Item 1" in exported_md and "Seguro (adicionado)" in exported_md
 
     # Agent updates canvas (adds a metric block): user draft state MUST survive into revision 2!
-    updated = ctx.call("atlas_update", {
+    updated = ctx.call("atlas_ui_update", {
         "id": cid,
         "expected_revision": 1,
         "operations": [{"op": "add_block", "block": {"type": "metric", "id": "m", "title": "Total", "value": 3930}}],
@@ -86,10 +86,10 @@ def test_update_and_export_preserve_unsaved_inline_draft_and_workspace_edits():
     assert rev2["state"]["tab"]["added_rows"] == [["Seguro", "180"]]
     assert store.draft(cid) is None
 
-    # Workspace edits also survive atlas_update and advance workspace.current atomically.
+    # Workspace edits also survive atlas_ui_update and advance workspace.current atomically.
     ws_canvas = {**rev2, "state": {**rev2["state"], "todo": {**rev2["state"]["todo"], "checked": [0, 2]}}}
     store.put("workspace", "current", {"chat_id": None, "canvas": ws_canvas, "revision": 2, "theme": "system"})
-    updated3 = ctx.call("atlas_update", {
+    updated3 = ctx.call("atlas_ui_update", {
         "id": cid,
         "expected_revision": 2,
         "operations": [{"op": "set", "field": "description", "text": "Atualizado."}],
@@ -113,7 +113,7 @@ def test_session_key_tracks_user_changes_across_session_rotation_and_skips_noop_
     monkeypatch.setitem(sys.modules, "gateway.session_context", sc_mod)
 
     ctx = make_host("api_server", session_id="session-before-compression")
-    created = ctx.call("atlas_render", {"canvas": BASE_CANVAS})
+    created = ctx.call("atlas_ui_render", {"canvas": BASE_CANVAS})
     cid = created["id"]
     store = Store()
 
@@ -126,7 +126,7 @@ def test_session_key_tracks_user_changes_across_session_rotation_and_skips_noop_
     changed = Canvas.model_validate({**store.get(cid)["canvas"], "state": {"todo": {"checked": [1]}}})
     store.save_draft(changed, 1)
     # Outline view does not mark changes as seen.
-    assert ctx.call("atlas_get", {"id": cid, "view": "outline"})["success"]
+    assert ctx.call("atlas_ui_get", {"id": cid, "view": "outline"})["success"]
     hints = ctx.fire("pre_llm_call", session_id="session-after-compression")
     assert len(hints) == 1 and cid in hints[0]["context"]
 
@@ -186,26 +186,26 @@ def test_unwrapped_render_valid_categories_delegated_hint_and_viewers():
             return [{"name": "hermes-desktop", "kind": "desktop"}]
 
     ctx, _ = registered(DelegatedDesktop, surface="desktop", client=False)
-    # Unwrapped canvas dict in atlas_render succeeds directly.
-    res = ctx.call("atlas_render", BASE_CANVAS)
+    # Unwrapped canvas dict in atlas_ui_render succeeds directly.
+    res = ctx.call("atlas_ui_render", BASE_CANVAS)
     assert res["success"] and res["show"] == "file" and res["delegated"] is True
     assert "parent agent" in res["present"]
 
     # Unknown category returns valid_categories hint.
-    comps = ctx.call("atlas_components", {"category": "charts"})
+    comps = ctx.call("atlas_ui_components", {"category": "charts"})
     assert comps["matches"] == [] and "data" in comps["valid_categories"] and "planning" in comps["valid_categories"]
 
 
 def test_slash_and_cli_commands_handle_numeric_titles_and_bad_formats(capsys):
     ctx = make_host(settings={"locale": "pt-BR"})
-    created = ctx.call("atlas_render", {"canvas": BASE_CANVAS})
-    # Title ends with "2026" — `/atlas show Orçamento 2026` must find it instead of treating 2026 as revision!
-    shown = ctx.slash("atlas", "show Orçamento 2026", platform="desktop")
+    created = ctx.call("atlas_ui_render", {"canvas": BASE_CANVAS})
+    # Title ends with "2026" — `/atlas-ui show Orçamento 2026` must find it instead of treating 2026 as revision!
+    shown = ctx.slash("atlas-ui", "show Orçamento 2026", platform="desktop")
     assert shown.startswith("# Orçamento 2026 (v1)")
     assert cli.main(["show", "Orçamento 2026"]) == 0
     assert "# Orçamento 2026 (v1)" in capsys.readouterr().out
     # Invalid export format produces bad_format instead of not_found.
-    bad = ctx.slash("atlas", f"export {created['id']} pdf")
+    bad = ctx.slash("atlas-ui", f"export {created['id']} pdf")
     assert "Formato inválido" in bad
 
 

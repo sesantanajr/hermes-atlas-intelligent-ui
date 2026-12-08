@@ -1,4 +1,4 @@
-"""``python -m hermes_atlas``: the same commands as ``hermes atlas`` for a standalone installation."""
+"""``python -m hermes_atlas``: the same commands as ``hermes atlas-ui`` for a standalone installation."""
 import sys
 
 from .agent.cli import main

@@ -3,6 +3,43 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-08
+
+Isolamento completo de namespaces públicos para convivência lado a lado com outros plugins do
+catálogo oficial do Hermes Agent e proteção criptográfica por token no app independente
+(`hermes atlas-ui serve`).
+
+### Alterado (quebra compatibilidade de nomes públicos)
+
+- **Isolamento completo de namespaces (`atlas_ui_*`, `atlas_ui`, `hermes atlas-ui`, `/atlas-ui`):**
+  - As 7 ferramentas do agente passam de `atlas_*` para `atlas_ui_components`, `atlas_ui_render`,
+    `atlas_ui_update`, `atlas_ui_get`, `atlas_ui_list`, `atlas_ui_export` e `atlas_ui_resources`
+    (no toolset `atlas_ui`), eliminando qualquer colisão com o plugin `atlas` já listado no
+    catálogo oficial do Hermes Agent.
+  - O subcomando CLI passa para `hermes atlas-ui`, o comando de barra para `/atlas-ui` e a rota
+    da página no Dashboard/Desktop para `/atlas-ui`.
+  - Mantidos inalterados o id do plugin (`atlas-intelligent-ui`), armazenamento SQLite
+    (`plugin-data/atlas-intelligent-ui/atlas.db`), rotas HTTP (`/api/plugins/atlas-intelligent-ui/`),
+    RPC (`plugin.atlas-intelligent-ui.http`) e diretiva `::atlas{id="…" rev="…"}`, garantindo
+    compatibilidade total com bibliotecas e conversas existentes.
+  - Adicionados testes de coexistência nas duas ordens de carregamento em
+    `tests/test_plugin_contract.py`.
+
+### Segurança
+
+- **Token aleatório por execução no servidor independente (`hermes_atlas/server/app.py`,
+  `hermes_atlas/agent/cli.py`, `src/host/client.ts`):**
+  - `serve()` gera um novo token criptográfico (`secrets.token_urlsafe(32)`, 256 bits) a cada
+    inicialização e imprime a URL privada (`http://127.0.0.1:<porta>/?token=<token>`).
+  - Ao abrir a URL uma vez no navegador, o middleware grava o cookie `atlas_ui_token`
+    (`HttpOnly; SameSite=Strict; Path=/`) e redireciona (`303`) removendo `token` da URL (com
+    normalização anti-open-redirect e `Cache-Control: no-store`).
+  - Todas as requisições a `/api/plugins/atlas-intelligent-ui/*` (leituras, `POST /runs` e
+    `POST /runs/{id}/{action}`) exigem esse cookie, o cabeçalho `X-Atlas-Token` ou
+    `Authorization: Bearer <token>` (comparação em tempo constante `hmac.compare_digest`),
+    retornando HTTP `401` sem credencial válida e preservando todas as checagens de `Host`,
+    `Origin`, `Sec-Fetch-Site` e `Content-Type`.
+
 ## [1.2.3] - 2026-12-08
 
 Evolução completa de eficiência de tokens, estabilidade de streaming, UX de chat/layout,
