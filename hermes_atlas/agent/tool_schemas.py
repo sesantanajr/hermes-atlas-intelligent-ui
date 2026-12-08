@@ -1,16 +1,16 @@
 """What the model reads to decide when and how to call Atlas.
 
-Every description is sent with each request, so they are kept short: the full field list of a
-block lives in ``atlas_components``, and the workflow lives in the bundled ``atlas-intelligent-ui:canvas``
-skill. Standard library only.
+Every description is sent with each request, so they are kept tight: common block shapes live
+in the bundled ``atlas-intelligent-ui:canvas`` skill and specialized block shapes live in
+``atlas_components``. Standard library only.
 """
 
 TOOLSET = "atlas"
 
-_ID = {"type": "string", "maxLength": 64, "description": "Letters, digits, _ and - only."}
+_ID = {"type": "string", "maxLength": 64}
 _BLOCK = {
     "type": "object",
-    "description": "One UI block. Required: type, id, title. Other fields depend on the type: call atlas_components(type) first.",
+    "description": "Block: type, id, title + type fields (canvas skill / atlas_components).",
     "properties": {"type": {"type": "string"}, "id": _ID, "title": {"type": "string", "maxLength": 160}},
     "required": ["type", "id", "title"],
     "additionalProperties": True,
@@ -24,20 +24,18 @@ _SOURCES = {
 COMPONENTS = {
     "name": "atlas_components",
     "description": (
-        "Look up the UI blocks an Atlas canvas can contain. With no arguments: the 77 block types "
-        "grouped by category with a one-line purpose each. With `type` (or `types`): the exact JSON "
-        "schema and a working example of that block. Call this before atlas_render for any block "
-        "type you have not used in this conversation."
+        "List 77 Atlas block types (no args) or inspect `type`/`types` (up to 6) for compact shape and example. "
+        "Skip for common blocks you already know."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "type": {"type": "string", "maxLength": 64, "description": "One block type, e.g. 'series' or 'budget_planner'."},
-            "types": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 64},
-                      "description": "Up to six block types to describe in one call."},
-            "q": {"type": "string", "maxLength": 160, "description": "Search text (English or Portuguese), e.g. 'timeline'."},
+            "type": {"type": "string", "maxLength": 64},
+            "types": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 64}},
+            "q": {"type": "string", "maxLength": 160, "description": "Search EN/PT."},
             "category": {"type": "string", "maxLength": 80,
-                         "description": "text, layout, forms, controls, data, media, info, apps or planning."},
+                         "description": "text|layout|forms|controls|data|media|info|apps|planning."},
+            "format": {"type": "string", "enum": ["compact", "json_schema"]},
         },
     },
 }
@@ -45,12 +43,9 @@ COMPONENTS = {
 RENDER = {
     "name": "atlas_render",
     "description": (
-        "Create an interactive canvas for the user: charts, tables, forms, checklists, maps, "
-        "Gantt charts, calendars, kanban boards and 70+ other blocks, saved in their Atlas library. Use it when "
-        "the answer is easier to explore than to read: comparisons, data, plans, study material, "
-        "anything the user will tick, filter, adjust or fill in. Blocks are declarative JSON only; "
-        "label sample data as such and add `sources` for facts. The result tells you how to show "
-        "the canvas in your reply. To change an existing canvas use atlas_update."
+        "Create an interactive canvas (charts, tables, forms, checklists, Gantt, calendar, matrix, tree, kanban, maps) "
+        "when visual exploration beats prose. Declarative JSON; cite facts in `sources`; follow `present`. "
+        "Edit existing canvases with atlas_update."
     ),
     "parameters": {
         "type": "object",
@@ -61,7 +56,7 @@ RENDER = {
                     "title": {"type": "string", "maxLength": 160},
                     "description": {"type": "string", "maxLength": 12000},
                     "blocks": {"type": "array", "minItems": 1, "maxItems": 32, "items": _BLOCK},
-                    "state": {"type": "object", "description": "Optional initial interaction state, keyed by block id."},
+                    "state": {"type": "object"},
                     "sources": _SOURCES,
                 },
                 "required": ["title", "blocks"],
@@ -74,10 +69,8 @@ RENDER = {
 UPDATE = {
     "name": "atlas_update",
     "description": (
-        "Change a saved canvas without resending it: add, replace, remove or move blocks, or edit "
-        "its title, description and sources. Saves a new revision. Read the canvas with atlas_get "
-        "first and pass the revision you read as `expected_revision`; a stale revision is refused "
-        "so the user's own edits are never overwritten."
+        "Edit a saved canvas (new revision). Prefer patch_block for small changes; also add/replace/remove/move_block, "
+        "set, set_sources, set_state. Pass latest `expected_revision`."
     ),
     "parameters": {
         "type": "object",
@@ -90,14 +83,17 @@ UPDATE = {
                     "type": "object",
                     "properties": {
                         "op": {"type": "string",
-                               "enum": ["add_block", "replace_block", "remove_block", "move_block", "set", "set_sources", "set_state"]},
-                        "block": {**_BLOCK, "description": "add_block / replace_block: the complete block (replace_block matches it by id)."},
-                        "id": {"type": "string", "maxLength": 64, "description": "remove_block / move_block / set_state: the block id."},
-                        "before": {"type": "string", "maxLength": 64, "description": "add_block / move_block: insert before this block id (omit to append)."},
-                        "field": {"type": "string", "enum": ["title", "description"], "description": "set: which canvas text to change."},
-                        "text": {"type": "string", "maxLength": 12000, "description": "set: the new title or description."},
-                        "sources": {**_SOURCES, "description": "set_sources: the complete new list of sources."},
-                        "state": {"type": "object", "description": "set_state: the block's new interaction state ({} clears it)."},
+                               "enum": ["add_block", "replace_block", "patch_block", "remove_block",
+                                        "move_block", "set", "set_sources", "set_state"]},
+                        "block": _BLOCK,
+                        "id": _ID,
+                        "patch": {"type": "object", "description": "patch_block field updates."},
+                        "append": {"type": "object", "description": "patch_block list appends."},
+                        "before": _ID,
+                        "field": {"type": "string", "enum": ["title", "description"]},
+                        "text": {"type": "string", "maxLength": 12000},
+                        "sources": _SOURCES,
+                        "state": {"type": "object"},
                     },
                     "required": ["op"],
                 },
@@ -110,20 +106,16 @@ UPDATE = {
 GET = {
     "name": "atlas_get",
     "description": (
-        "Read a saved canvas with the user's current interaction state (ticked items, form answers, "
-        "selections, edited text and table cells, added table rows, personal block notes, Gantt task "
-        "progress, cards they moved, blocks they reordered, resized or folded). `view`: 'full' JSON "
-        "(default), 'outline' (block ids, types and titles) or 'text' (a Markdown rendering). Use "
-        "before atlas_update, and whenever the user refers to something they did on a canvas."
+        "Read a saved canvas with live user state (ticks, edits, notes, progress, forms). "
+        "Prefer view='outline' or `blocks`=[ids] to save tokens; view='text' for Markdown."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "id": _ID,
-            "revision": {"type": "integer", "minimum": 1, "description": "A specific revision; omit for the latest."},
+            "revision": {"type": "integer", "minimum": 1},
             "view": {"type": "string", "enum": ["full", "outline", "text"]},
-            "blocks": {"type": "array", "maxItems": 32, "items": _ID,
-                       "description": "With view 'full': return only these block ids."},
+            "blocks": {"type": "array", "maxItems": 32, "items": _ID},
         },
         "required": ["id"],
     },
@@ -131,7 +123,7 @@ GET = {
 
 LIST = {
     "name": "atlas_list",
-    "description": "Search the user's Atlas library by title, newest first. Returns id, title, revision and update time.",
+    "description": "Search the user's Atlas canvas library by title, newest first.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -144,11 +136,7 @@ LIST = {
 
 EXPORT = {
     "name": "atlas_export",
-    "description": (
-        "Write a canvas to a file the user can keep or receive as an attachment: 'html' (one "
-        "self-contained interactive page), 'markdown' or 'json'. Returns the file path and a "
-        "`media` line; put that line in your reply to deliver the file on messaging platforms."
-    ),
+    "description": "Export a canvas to an 'html', 'markdown', or 'json' file and return a `media` line.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -162,11 +150,7 @@ EXPORT = {
 
 RESOURCES = {
     "name": "atlas_resources",
-    "description": (
-        "Measure the machine Hermes runs on: free and used disk, available memory, swap, load "
-        "averages and CPU count. Read-only and instant (OS counters, no directory scan). Use it "
-        "for server or VPS capacity questions."
-    ),
+    "description": "Read-only host OS counters (disk, memory, swap, CPU count, load) for capacity checks.",
     "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
 }
 

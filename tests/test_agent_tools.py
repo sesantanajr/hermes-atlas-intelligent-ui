@@ -31,8 +31,10 @@ def test_components_overview_then_schema_then_search():
     detail = ctx.call("atlas_components", {"types": ["series", "budget_planner", "nope"]})
     assert [b["type"] for b in detail["blocks"]] == ["series", "budget_planner"] and detail["unknown"] == ["nope"]
     for block in detail["blocks"]:
-        assert block["schema"]["properties"]["type"]["const"] == block["type"]
+        assert isinstance(block["shape"], str) and block["shape"].startswith("{") and "schema" not in block
         Canvas.model_validate({"id": "x", "title": "x", "blocks": [block["example"]]})
+    full_schema = ctx.call("atlas_components", {"types": ["series"], "format": "json_schema"})
+    assert full_schema["blocks"][0]["schema"]["properties"]["type"]["const"] == "series"
     assert ctx.call("atlas_components", {"type": "quiz"})["blocks"][0]["purpose"]
     assert [m["type"] for m in ctx.call("atlas_components", {"q": "timeline"})["matches"]] == ["timeline"]
     assert [m["type"] for m in ctx.call("atlas_components", {"q": "linha do tempo"})["matches"]] == ["timeline"]

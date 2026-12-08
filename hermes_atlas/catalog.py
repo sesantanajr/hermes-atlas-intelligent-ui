@@ -85,6 +85,29 @@ def detail(kind):
     return {**entry(kind), 'schema': model_types()[kind].model_json_schema()}
 
 
+@lru_cache(maxsize=128)
+def compact_shape(kind):
+    """Single-line field signature for *kind* derived directly from its Pydantic JSON Schema."""
+    from .compact import compact_schema_shape
+    return compact_schema_shape(model_types()[kind].model_json_schema())
+
+
+def compact_detail(kind):
+    """Token-efficient block reference for the LLM: compact field shape + minimal example."""
+    if kind not in model_types():
+        raise KeyError(kind)
+    from .compact import compact_block_for_llm
+    item = entry(kind)
+    return {
+        'type': kind,
+        'label': item.get('label_en') or item['label'],
+        'category': item.get('category_id', ''),
+        'purpose': item.get('summary', ''),
+        'shape': compact_shape(kind),
+        'example': compact_block_for_llm(item['example']),
+    }
+
+
 _STOP = {'com', 'dos', 'das', 'para', 'por', 'uma', 'campo', 'grafico', 'controle', 'lista', 'mapa', 'tipo',
          'the', 'and', 'for', 'with', 'list', 'chart', 'field', 'type', 'block', 'bloco', 'dados', 'data',
          'show', 'mostrar', 'criar', 'create', 'build', 'monte', 'faca', 'make', 'one', 'items', 'item'}

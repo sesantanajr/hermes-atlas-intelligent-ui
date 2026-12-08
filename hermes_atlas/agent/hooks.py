@@ -20,13 +20,22 @@ def _describe(change):
         detail = f"the user saved revision {change['revision']} (you last wrote revision {change['agent_revision']})"
     else:
         detail = "the user has unsaved changes (ticks, answers, selections or edits)"
-    return f'- "{change["title"]}" (id {change["id"]}): {detail}'
+    head = f'- "{change["title"]}" (id {change["id"]}): {detail}'
+    bullets = change.get("changes") or []
+    if not bullets:
+        return head
+    return head + "\n" + "\n".join(f"  * {line}" for line in bullets)
 
 
 def user_changes_note(changes):
     lines = "\n".join(_describe(change) for change in changes)
-    return ("[Atlas] The user changed canvases you created in this conversation:\n" + lines +
-            "\nRead the current content with atlas_get before you refer to it or update it.")
+    has_details = any(change.get("changes") for change in changes)
+    guidance = (
+        "Answer from this summary when sufficient; call atlas_get(id, blocks=[...]) only if you need block JSON to update it."
+        if has_details
+        else "Read the current content with atlas_get(id, view='outline' or blocks=[...]) before you refer to it or update it."
+    )
+    return "[Atlas] The user changed canvases you created in this conversation:\n" + lines + "\n" + guidance
 
 
 def make_pre_llm_call(settings):

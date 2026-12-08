@@ -14,6 +14,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import Field
 from . import gateway, runs
 from .. import __version__, catalog, events
+from ..changes import describe_changes
+from ..compact import compact_canvas_for_llm, compact_stored_canvas
 from ..render import html as html_export
 from ..render import render_canvas
 from ..schema.base import Identifier, Label, Strict
@@ -300,12 +302,25 @@ async def create_run(body: RunRequest, store: DB):
     payload = {'model': caps.get('model', 'hermes-agent'), 'session_id': 'atlas-' + store.scope + '-' + str(body.conversation_id), 'input': content, 'instructions': instructions_for(body.input)}
     if body.context:
         context = body.context
-        meta = f" (id={context.canvas.id}, revision={context.revision})" if context.revision else f" (id={context.canvas.id})"
-        payload['input'] += f'\n\nCanvas ativo{meta} e estado selecionado pelo usuário:\n' + context.canvas.model_dump_json()
+        current_data = compact_stored_canvas(json.loads(context.canvas.model_dump_json()))
         if context.revision:
-            if not await asyncio.to_thread(store.get, context.canvas.id, context.revision):
+            saved = await asyncio.to_thread(store.get, context.canvas.id, context.revision)
+            if not saved:
                 raise HTTPException(404, 'Versão de contexto não encontrada.')
+            blocks_outline = ', '.join(f'{b.id}:{b.type}' for b in context.canvas.blocks)
+            note = (
+                f'\n\n[Atlas active canvas: "{context.canvas.title}" '
+                f'(id={context.canvas.id}, revision={context.revision}; blocks: {blocks_outline})]'
+            )
+            diffs = describe_changes(compact_stored_canvas(saved['canvas']), current_data)
+            if diffs:
+                note += '\nUnsaved user edits:\n' + '\n'.join(f'- {line}' for line in diffs)
+            note += '\n(Call atlas_get(id, blocks=[...]) only if you need block JSON to edit it.)'
+            payload['input'] += note
             payload['_atlas_context'] = {'id': context.canvas.id, 'revision': context.revision}
+        else:
+            compact_json = json.dumps(compact_canvas_for_llm(current_data), ensure_ascii=False, separators=(',', ':'))
+            payload['input'] += f'\n\nCanvas ativo (id={context.canvas.id}, unsaved):\n' + compact_json
     if len(json.dumps(payload).encode()) > 450000:
         raise HTTPException(413, 'Mensagem, arquivos e canvas excedem 450 KB. Reduza os anexos.')
     try:

@@ -38,14 +38,25 @@ def _valid_fields_hint(loc):
     return ""
 
 
+def _block_shape_hint(kind):
+    try:
+        from .. import catalog
+        return f"Shape '{kind}': {catalog.compact_shape(kind)}"
+    except Exception:
+        return ""
+
+
 def explain(error, limit=8):
-    """Turn a pydantic ``ValidationError`` into short, actionable lines."""
+    """Turn a pydantic ``ValidationError`` into short, actionable lines with inline block shapes."""
     lines = []
+    failing_types = []
     problems = error.errors()
     for problem in problems[:limit]:
         loc = problem.get("loc", ())
         where = _path(loc)
         kind = problem.get("type", "")
+        if len(loc) >= 3 and loc[0] == "blocks" and isinstance(loc[2], str) and loc[2] not in failing_types:
+            failing_types.append(loc[2])
         if kind == "union_tag_invalid":
             tag = (problem.get("ctx") or {}).get("tag", "?")
             lines.append(f"{where}: unknown block type '{tag}'. Call atlas_components to list the types.")
@@ -61,6 +72,10 @@ def explain(error, limit=8):
             lines.append(f"{where}: {message}")
     if len(problems) > limit:
         lines.append(f"... and {len(problems) - limit} more.")
+    for block_type in failing_types[:3]:
+        shape_hint = _block_shape_hint(block_type)
+        if shape_hint:
+            lines.append(shape_hint)
     return lines
 
 
@@ -254,6 +269,43 @@ def apply_operations(canvas, operations):
                     else:
                         state.pop(block["id"], None)
                 blocks[position] = block
+        elif kind == "patch_block":
+            position = _index_of(blocks, target, number)
+            patch = operation.get("patch")
+            append = operation.get("append")
+            if patch is None and append is None:
+                raise CanvasError(f"operations[{number}]: patch_block needs `patch` and/or `append`.")
+            if patch is not None and not isinstance(patch, dict):
+                raise CanvasError(f"operations[{number}]: `patch` must be an object.")
+            if append is not None and not isinstance(append, dict):
+                raise CanvasError(f"operations[{number}]: `append` must be an object mapping list fields to lists.")
+            updated = copy.deepcopy(blocks[position])
+            if patch:
+                if "id" in patch and patch["id"] != target:
+                    raise CanvasError(f"operations[{number}]: patch_block cannot change block `id`.")
+                if "type" in patch and patch["type"] != updated.get("type"):
+                    raise CanvasError(f"operations[{number}]: patch_block cannot change block `type`; use replace_block.")
+                for field_name, field_value in patch.items():
+                    if field_name not in ("id", "type"):
+                        updated[field_name] = copy.deepcopy(field_value)
+            if append:
+                for field_name, extra_items in append.items():
+                    if not isinstance(extra_items, list):
+                        raise CanvasError(f"operations[{number}]: append['{field_name}'] must be a list.")
+                    existing = updated.get(field_name)
+                    if existing is None:
+                        updated[field_name] = copy.deepcopy(extra_items)
+                    elif isinstance(existing, list):
+                        updated[field_name] = existing + copy.deepcopy(extra_items)
+                    else:
+                        raise CanvasError(f"operations[{number}]: block field '{field_name}' is not a list.")
+            if target in state:
+                cleaned = _sanitize_block_state(updated, state[target])
+                if cleaned:
+                    state[target] = cleaned
+                else:
+                    state.pop(target, None)
+            blocks[position] = updated
         elif kind == "remove_block":
             blocks.pop(_index_of(blocks, target, number))
             state.pop(target, None)
@@ -287,8 +339,8 @@ def apply_operations(canvas, operations):
                 raise CanvasError(f"operations[{number}]: `state` must be an object.")
         else:
             raise CanvasError(
-                f"operations[{number}]: unknown op '{kind}'. Use add_block, replace_block, remove_block, "
-                "move_block, set, set_sources or set_state.")
+                f"operations[{number}]: unknown op '{kind}'. Use add_block, replace_block, patch_block, "
+                "remove_block, move_block, set, set_sources or set_state.")
     if not blocks:
         raise CanvasError("A canvas needs at least one block; remove the canvas in the Atlas library instead.")
     return edited

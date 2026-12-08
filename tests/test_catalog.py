@@ -83,7 +83,10 @@ def test_native_tool_discovers_a_type_then_renders_and_reads_it():
     ctx, _ = registered()
     assert [m["type"] for m in ctx.call("atlas_components", {"q": "timer"})["matches"]] == [e["type"] for e in search(q="timer")]
     record = ctx.call("atlas_components", {"type": "timer"})["blocks"][0]
-    assert record["schema"] == detail("timer")["schema"] and record["example"] == detail("timer")["example"]
+    assert isinstance(record["shape"], str) and "seconds" in record["shape"]
+    assert record["example"]["type"] == "timer"
+    full = ctx.call("atlas_components", {"type": "timer", "format": "json_schema"})["blocks"][0]
+    assert full["schema"] == detail("timer")["schema"] and full["example"] == detail("timer")["example"]
     block = record["example"]
     canvas = {"id": "sample", "title": "Tempo", "blocks": [block],
               "state": {block["id"]: {"values": {"remaining_ms": "500"}}}}

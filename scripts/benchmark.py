@@ -65,11 +65,24 @@ def startup(runs=7):
 
 def tools():
     sys.path.insert(0, str(ROOT))
+    from hermes_atlas import catalog
     from hermes_atlas.agent import tool_schemas
 
     text = json.dumps(tool_schemas.ALL, ensure_ascii=False, separators=(",", ":"))
-    return {"definitions": len(tool_schemas.ALL), "bytes": len(text.encode()),
-            "approx_tokens": round(len(text) / 3.6)}
+    skill = (ROOT / "skills" / "canvas" / "SKILL.md").read_text(encoding="utf-8")
+    heaviest = ("collection", "matrix", "gantt", "dashboard", "equation", "calendar")
+    compact_6 = json.dumps([catalog.compact_detail(k) for k in heaviest], ensure_ascii=False, separators=(",", ":"))
+    raw_6 = json.dumps([{"type": k, "example": catalog.detail(k)["example"], "schema": catalog.detail(k)["schema"]}
+                        for k in heaviest], ensure_ascii=False, separators=(",", ":"))
+    return {
+        "definitions": len(tool_schemas.ALL),
+        "bytes": len(text.encode()),
+        "approx_tokens": round(len(text) / 3.6),
+        "skill_bytes": len(skill.encode()),
+        "skill_approx_tokens": round(len(skill) / 3.6),
+        "components_6_heaviest_compact_tokens": round(len(compact_6) / 3.6),
+        "components_6_heaviest_raw_tokens": round(len(raw_6) / 3.6),
+    }
 
 
 def library():
