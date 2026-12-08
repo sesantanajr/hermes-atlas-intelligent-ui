@@ -5,7 +5,7 @@
  * composer that shows what a canvas puts in it. Development only.
  *
  * Query parameters: `canvas` (an id in the library; default: one built from catalogue examples),
- * `theme` (light | dark), `lang` (pt-BR | en), `route` (/chat | /atlas), `only` (file | directive),
+ * `theme` (light | dark), `lang` (pt-BR | en), `route` (/chat | /atlas-ui), `only` (file | directive),
  * `clean` (hide the harness's own buttons, for screenshots).
  */
 import React, { useEffect, useState } from "react";
@@ -87,7 +87,7 @@ function Transcript({ canvas, directive, media }: { canvas: Target; directive?: 
           {drawFile
             ? drawFile({
                 file: { path, name: path.split("/").pop(), kind: "file", mime: "text/html", resolveUrl: async () => "" },
-                toolName: "atlas_render",
+                toolName: "atlas_ui_render",
                 toolCallId: "call-harness",
                 args: {},
                 result: JSON.stringify({ success: true, id: canvas.id, revision: canvas.revision, show: "file" }),

@@ -1,4 +1,4 @@
-# Arquitetura do Atlas Intelligent UI 1.2.3
+# Arquitetura do Atlas Intelligent UI 1.3.0
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
 (`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do
@@ -8,7 +8,7 @@ Desktop (`desktop/plugin.js`). Uma única instalação liga tudo; cada metade te
 ```mermaid
 flowchart LR
   subgraph Hermes["Processo do Hermes"]
-    M[Modelo] -- chama --> T["Ferramentas atlas_*"]
+    M[Modelo] -- chama --> T["Ferramentas atlas_ui_*"]
     H["Gancho pre_llm_call"] -- "[Atlas] o usuário mudou…" --> M
     T --> S[("atlas.db<br/>SQLite")]
     H --> S
@@ -16,7 +16,7 @@ flowchart LR
   subgraph Hosts["Interfaces"]
     D["Extensão do Desktop<br/>desktop/plugin.js"]
     B["Aba do dashboard<br/>dashboard/dist"]
-    A["App independente<br/>hermes atlas serve"]
+    A["App independente<br/>hermes atlas-ui serve"]
     V["Página exportada<br/>viewer.html"]
   end
   R["API do plugin<br/>/api/plugins/atlas-intelligent-ui"] --> S
@@ -34,7 +34,7 @@ flowchart LR
 | `__init__.py` | `register(ctx)`: delega para `hermes_atlas/agent/plugin.py` com import relativo, como o Hermes exige. |
 | `skills/canvas/SKILL.md` | A skill `atlas-intelligent-ui:canvas`: quando usar um canvas, como montar, mostrar e atualizar. |
 | `hermes_atlas/` | O pacote Python (abaixo). |
-| `dashboard/manifest.json`, `dashboard/plugin_api.py`, `dashboard/dist/` | A aba **Atlas** do dashboard e as rotas `/api/plugins/atlas-intelligent-ui/…`, que servem também o Desktop. |
+| `dashboard/manifest.json`, `dashboard/plugin_api.py`, `dashboard/dist/` | A aba **Atlas** do dashboard (`/atlas-ui`) e as rotas `/api/plugins/atlas-intelligent-ui/…`, que servem também o Desktop. |
 | `desktop/plugin.js` | A extensão do Desktop e do Webapp: um único módulo ES. |
 | `src/` | O código TypeScript/React de todas as interfaces. Os bundles gerados ficam versionados, então instalar pelo Git não exige Node. |
 
@@ -43,15 +43,15 @@ flowchart LR
 | Módulo | Responsabilidade |
 | --- | --- |
 | `schema/` | Os 77 tipos de bloco e o `Canvas`, em pydantic (os de planejamento em `schema/planning.py`). Só é importado quando um canvas é validado. |
-| `compact.py` | Biblioteca padrão pura (1.2.2): remove as 19 chaves vazias de `state[block_id]` na persistência, compacta payloads de `atlas_get` para o LLM e sintetiza assinaturas compactas (`shape`) a partir dos schemas JSON (~93% menores). |
+| `compact.py` | Biblioteca padrão pura (1.2.2): remove as 19 chaves vazias de `state[block_id]` na persistência, compacta payloads de `atlas_ui_get` para o LLM e sintetiza assinaturas compactas (`shape`) a partir dos schemas JSON (~93% menores). |
 | `changes.py` | Biblioteca padrão pura (1.2.2): calcula diffs humanos curtos entre o canvas original e o estado editado pela pessoa (cobrindo os 21 blocos interativos, notas, layout, células e linhas de tabela e progresso do cronograma). |
-| `catalog.py`, `catalog.json` | O catálogo (rótulos pt/en, categoria, resumo, exemplo) gerado de `src/blocks/catalogData.ts`, com `compact_detail` padrão para `atlas_components` e `detail` completo para a API HTTP. |
+| `catalog.py`, `catalog.json` | O catálogo (rótulos pt/en, categoria, resumo, exemplo) gerado de `src/blocks/catalogData.ts`, com `compact_detail` padrão para `atlas_ui_components` e `detail` completo para a API HTTP. |
 | `storage/` | `Store`: revisões imutáveis (compactadas), rascunhos, vínculos canvas–sessão, conversas do chat do Atlas. Só biblioteca padrão (`sqlite3`). |
 | `render/` | Canvas → Markdown (77 tipos, com e sem tabelas) e canvas → página HTML autossuficiente. |
-| `agent/` | A integração com o agente: `plugin.py` (registro), `tool_schemas.py`, `tools.py`, `canvas_ops.py` (inclui `patch_block` e assinaturas inline em erros de validação), `surfaces.py`, `hooks.py`, `rpc.py` (a API pelo RPC de plugins, 1.1.2), `commands.py` (`/atlas`), `cli.py` (`hermes atlas`), `settings.py`. |
-| `server/` | A API HTTP (`api.py`), a reexecução dela para o RPC (`rpc.py`), o chat do Atlas pela Runs API (`runs.py`, `gateway.py`, `protocol.py` com instruções estáticas que preservam o cache de prompt) e o app independente (`app.py`). |
+| `agent/` | A integração com o agente: `plugin.py` (registro), `tool_schemas.py`, `tools.py`, `canvas_ops.py` (inclui `patch_block` e assinaturas inline em erros de validação), `surfaces.py`, `hooks.py`, `rpc.py` (a API pelo RPC de plugins, 1.1.2), `commands.py` (`/atlas-ui`), `cli.py` (`hermes atlas-ui`), `settings.py`. |
+| `server/` | A API HTTP (`api.py`), a reexecução dela para o RPC (`rpc.py`), o chat do Atlas pela Runs API (`runs.py`, `gateway.py`, `protocol.py` com instruções estáticas que preservam o cache de prompt) e o app independente protegido por token aleatório por execução (`app.py`). |
 | `runtime.py` | Onde ficam os dados, qual perfil e qual gateway, lidos do jeito do Hermes (`get_hermes_home`, secret scope, `plugin_data_dir`). |
-| `doctor.py` | O diagnóstico de `hermes atlas doctor`, só leitura. |
+| `doctor.py` | O diagnóstico de `hermes atlas-ui doctor`, só leitura. |
 
 ## Custo na inicialização
 
@@ -64,7 +64,7 @@ httpx e pydantic em todo processo, inclusive nos que nunca usariam o Atlas.
 
 ## Como um canvas chega ao usuário
 
-`atlas_render` e `atlas_update` validam o canvas, gravam uma revisão e respondem ao modelo com
+`atlas_ui_render` e `atlas_ui_update` validam o canvas, gravam uma revisão e respondem ao modelo com
 `show` e `present`, a instrução de como mostrá-lo **naquela** superfície
 (`agent/surfaces.py`):
 
@@ -72,7 +72,7 @@ httpx e pydantic em todo processo, inclusive nos que nunca usariam o Atlas.
 | --- | --- | --- |
 | `file` | Desktop/Webapp com a extensão num Desktop que tem *tool media renderers*, ou Desktop sem a extensão. | A linha `MEDIA:<caminho>.html` no fim da resposta. A extensão troca o cartão do arquivo pelo canvas vivo; sem a extensão, o Desktop mostra o cartão com pré-visualização da página. |
 | `directive` | Extensão num Desktop que tem diretivas de transcrição, mas não *tool media renderers*; sempre no chat do próprio Atlas; numa sessão `desktop` cujo turno veio de outro app que não o Hermes Desktop ou o Webapp (o portal Atlas); e, desde a 1.2.1, em conversas interativas do Atlas Desktop e do portal Atlas pelo servidor de API (`atlas-desktop-…`, `atlas:personal:…`, `atlas:bot:…`). | A linha `::atlas{id="…" rev="…"}` como parágrafo próprio. |
-| `text` | Terminal, apps de mensagem, outros clientes da API. | Um resumo em texto; `atlas_export` envia a página se o usuário pedir. |
+| `text` | Terminal, apps de mensagem, outros clientes da API. | Um resumo em texto; `atlas_ui_export` envia a página se o usuário pedir. |
 | `either` | Superfície desconhecida (Hermes antigo). | `present` explica as duas opções. |
 
 A superfície vem de `ctx.session_surface()` (ou de `HERMES_SESSION_PLATFORM` em versões
@@ -85,22 +85,22 @@ daquele Desktop exporta. A opção `reply_style` força um dos modos.
 
 A linha `MEDIA:` é o caminho que a documentação do Desktop recomenda para plugins com ferramentas
 próprias: toda superfície do Hermes entende `MEDIA:`, e o Desktop só deixa o plugin dono da
-ferramenta trocar o cartão do arquivo (`TOOL_MEDIA_RENDERER_AREA`, ferramentas `atlas_render` e
-`atlas_update`). A diretiva continua para Desktops anteriores a essa área.
+ferramenta trocar o cartão do arquivo (`TOOL_MEDIA_RENDERER_AREA`, ferramentas `atlas_ui_render` e
+`atlas_ui_update`). A diretiva continua para Desktops anteriores a essa área.
 
 ## A volta: o que o usuário fez
 
 1. No canvas embutido (`src/host/InlineCanvas.tsx`), cada interação é salva, depois de 700 ms sem
    mudanças, como **rascunho** da revisão exibida (`PUT /canvases/{id}/draft`), com um token de
    concorrência. Nenhuma revisão nova é criada até o usuário pedir **Salvar versão**.
-2. `atlas_get` devolve o rascunho como `unsaved_user_changes`, o resumo de `changes` e o estado
+2. `atlas_ui_get` devolve o rascunho como `unsaved_user_changes`, o resumo de `changes` e o estado
    compactado de cada bloco (sem as 19 chaves vazias padrão), além de `changed_blocks` no modo
    `outline`.
 3. No turno seguinte, o gancho `pre_llm_call` acrescenta, uma única vez, a nota
    `[Atlas] The user changed canvases you created…` já com o resumo legível das alterações
    (`changes.describe_changes`), permitindo responder direto quando não for preciso ler o JSON do
    canvas. O gancho não cria arquivos: sem biblioteca, ele não faz nada.
-4. Para mudar o canvas, o modelo chama `atlas_update` com `expected_revision`, podendo usar
+4. Para mudar o canvas, o modelo chama `atlas_ui_update` com `expected_revision`, podendo usar
    `patch_block` para editar campos pontuais ou acrescentar linhas/itens sem reenviar o bloco inteiro.
    Uma revisão desatualizada é recusada com a orientação de ler de novo.
 
@@ -114,8 +114,8 @@ Um único código React, quatro compilações (`scripts/build.mjs` e Vite):
 | Alvo | Arquivo | Particularidades |
 | --- | --- | --- |
 | Aba do dashboard | `dashboard/dist/index.js` + `index.css` | Script clássico registrado em `window.__HERMES_PLUGINS__`. Usa o React do dashboard (via `__HERMES_PLUGIN_SDK__`) e `authedFetch`. Segue `useI18n()`. |
-| Extensão do Desktop | `desktop/plugin.js` | Módulo ES que importa só `react`, `react/jsx-runtime` e `@hermes/plugin-sdk` (por namespace, com detecção de recursos). CSS embutido, removido ao descarregar. Registra a página `/atlas`, o item da barra lateral, o renderizador de mídia e a diretiva. Desde a 1.1.2 fala com o plugin primeiro pelo RPC `plugin.atlas-intelligent-ui.http` (`host.request`), que o gateway executa no perfil dono, e só depois por `ctx.rest`. |
-| App independente | `hermes_atlas/static/` | Vite. Servido por `hermes atlas serve` em `127.0.0.1:7331`. |
+| Extensão do Desktop | `desktop/plugin.js` | Módulo ES que importa só `react`, `react/jsx-runtime` e `@hermes/plugin-sdk` (por namespace, com detecção de recursos). CSS embutido, removido ao descarregar. Registra a página `/atlas-ui`, o item da barra lateral, o renderizador de mídia e a diretiva. Desde a 1.1.2 fala com o plugin primeiro pelo RPC `plugin.atlas-intelligent-ui.http` (`host.request`), que o gateway executa no perfil dono, e só depois por `ctx.rest`. |
+| App independente | `hermes_atlas/static/` | Vite. Servido por `hermes atlas-ui serve` em `127.0.0.1:7331`. |
 | Página exportada | `hermes_atlas/assets/viewer.html` | Um arquivo com o canvas embutido; CSP fixa o script por hash e proíbe rede. É também a página que um app de chat enquadra (protocolo do quadro, abaixo). |
 
 `scripts/check-bundles.mjs` aplica, a cada compilação, as regras que o Hermes impõe: imports
@@ -198,7 +198,7 @@ fala o protocolo, e o app a mostra como antes. O lado do app no portal Atlas é
 - **Layout e notas por bloco**: cada bloco de um canvas editável ganha controles
   (`src/blocks/BlockChrome.tsx`): alça de arrastar (as setas movem pelo teclado), **nota pessoal**
   (`state.note`, 1.2.0), meia largura ou largura total, recolher e um menu. A ordem fica na lista
-  `blocks`; `width`, `collapsed` e `note` ficam no estado do bloco e entram em `atlas_get` e nas
+  `blocks`; `width`, `collapsed` e `note` ficam no estado do bloco e entram em `atlas_ui_get` e nas
   exportações.
 - **Tabela**: células editadas ficam em `state.cells` (`"<linha>:<coluna>"` sobre as linhas
   originais) e novas linhas criadas pela pessoa ficam em `state.added_rows` (1.2.0), com navegação

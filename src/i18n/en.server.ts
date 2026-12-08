@@ -8,6 +8,7 @@
  */
 export const enServer: Record<string, string> = {
   // Workspace and library
+  "Token de acesso ausente ou inválido.": "Missing or invalid access token.",
   "O perfil ou a conexão mudou. Recarregue o Atlas antes de continuar.":
     "The profile or the connection changed. Reload Atlas before continuing.",
   "Tipo de bloco desconhecido.": "Unknown block type.",

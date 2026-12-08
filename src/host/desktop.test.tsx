@@ -121,9 +121,9 @@ describe("Hermes Desktop extension", () => {
       ["canvas", "transcript.directives"],
     ]);
     // Only the tools whose result names a canvas page; Desktop refuses claims on other tools.
-    expect((contributions[2].data as { tools: string[] }).tools).toEqual(["atlas_render", "atlas_update"]);
-    expect(contributions[0].data).toEqual({ path: "/atlas" });
-    expect(contributions[1].data).toMatchObject({ path: "/atlas", label: "Atlas" });
+    expect((contributions[2].data as { tools: string[] }).tools).toEqual(["atlas_ui_render", "atlas_ui_update"]);
+    expect(contributions[0].data).toEqual({ path: "/atlas-ui" });
+    expect(contributions[1].data).toMatchObject({ path: "/atlas-ui", label: "Atlas" });
     expect(directive(contributions)?.name).toBe("atlas");
     expect([...listeners.keys()]).toEqual([
       "plugin.atlas-intelligent-ui.canvas.saved",
@@ -161,7 +161,7 @@ describe("Hermes Desktop extension", () => {
     };
     const file = { path: "/home/u/.hermes/plugin-data/atlas-intelligent-ui/exports/plano-v2.html", name: "plano-v2.html",
       kind: "file", mime: "text/html", resolveUrl: async () => "data:text/html," };
-    const props = (result: unknown) => ({ file, toolName: "atlas_render", toolCallId: "call-1", args: {}, result,
+    const props = (result: unknown) => ({ file, toolName: "atlas_ui_render", toolCallId: "call-1", args: {}, result,
       sessionId: "session-1", fallback: <p>Desktop file card</p> });
 
     // Live, the result is the tool's JSON text.
@@ -250,7 +250,7 @@ describe("Hermes Desktop extension", () => {
     const media = contributions.find((c) => c.area === "transcript.toolMedia")!.data as {
       render: (props: unknown) => React.ReactNode;
     };
-    render(<>{media.render({ file: {}, toolName: "atlas_render", toolCallId: "c", args: {},
+    render(<>{media.render({ file: {}, toolName: "atlas_ui_render", toolCallId: "c", args: {},
       result: { success: true, id: "canvas-gone", revision: 3 }, sessionId: "s", fallback: <p>Desktop file card</p> })}</>);
     await screen.findByText("Desktop file card");
   });
@@ -373,7 +373,7 @@ describe("Hermes Desktop extension", () => {
       <>
         {media.render({
           file: { path: "/x/plano-v2.html", name: "plano-v2.html", kind: "file", mime: "text/html", resolveUrl: async () => "" },
-          toolName: "atlas_render", toolCallId: "c1", args: {}, sessionId: "session-1",
+          toolName: "atlas_ui_render", toolCallId: "c1", args: {}, sessionId: "session-1",
           result: { success: true, id: "canvas-plan", revision: 2 }, fallback: <p>card</p>,
         })}
       </>,
@@ -398,7 +398,7 @@ describe("Hermes Desktop extension", () => {
       <>
         {media.render({
           file: { path: "/x/plano-v2.html", name: "plano-v2.html", kind: "file", mime: "text/html", resolveUrl: async () => "" },
-          toolName: "atlas_render", toolCallId: "c1", args: {}, sessionId: "session-1",
+          toolName: "atlas_ui_render", toolCallId: "c1", args: {}, sessionId: "session-1",
           result: { success: true, id: "canvas-plan", revision: 2 }, fallback: <p>card</p>,
         })}
       </>,

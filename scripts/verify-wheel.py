@@ -27,6 +27,9 @@ from hermes_atlas.server.app import app
 assert Path(hermes_atlas.__file__).is_relative_to(Path(sys.prefix)), hermes_atlas.__file__
 base = "/api/plugins/atlas-intelligent-ui"
 with TestClient(app, base_url="http://127.0.0.1") as client:
+    assert client.get(base + "/status").status_code == 401
+    boot = client.get(f"/?token={app.state.access_token}", follow_redirects=False)
+    assert boot.status_code == 303 and boot.headers["location"] == "/"
     page = client.get("/")
     assert page.status_code == 200 and "<html" in page.text, page.status_code
     assets = [name for name in __import__("re").findall(r'(?:src|href)="(/assets/[^"]+)"', page.text)]

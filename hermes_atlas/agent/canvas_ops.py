@@ -59,12 +59,12 @@ def explain(error, limit=8):
             failing_types.append(loc[2])
         if kind == "union_tag_invalid":
             tag = (problem.get("ctx") or {}).get("tag", "?")
-            lines.append(f"{where}: unknown block type '{tag}'. Call atlas_components to list the types.")
+            lines.append(f"{where}: unknown block type '{tag}'. Call atlas_ui_components to list the types.")
         elif kind == "union_tag_not_found":
             lines.append(f"{where}: every block needs a 'type'.")
         elif kind == "extra_forbidden":
             hint = _valid_fields_hint(loc)
-            lines.append(f"{where}: this field does not exist for the block type." + (hint or " Check atlas_components(type)."))
+            lines.append(f"{where}: this field does not exist for the block type." + (hint or " Check atlas_ui_components(type)."))
         elif kind == "missing":
             lines.append(f"{where}: required field is missing.")
         else:
@@ -230,7 +230,7 @@ def _sanitize_block_state(block, raw_state):
 
 
 def apply_operations(canvas, operations):
-    """Apply ``atlas_update`` operations to stored canvas JSON and return the edited copy (unvalidated)."""
+    """Apply ``atlas_ui_update`` operations to stored canvas JSON and return the edited copy (unvalidated)."""
     if not isinstance(operations, list) or not operations:
         raise CanvasError("`operations` must be a non-empty list.")
     if len(operations) > 40:

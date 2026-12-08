@@ -27,7 +27,7 @@ def canvas(identifier="plan", title="Plano"):
 @pytest.fixture
 def client():
     from hermes_atlas.server.app import app
-    with TestClient(app, base_url="http://localhost") as instance:
+    with TestClient(app, base_url="http://localhost", headers={"X-Atlas-Token": app.state.access_token}) as instance:
         yield instance
 
 
@@ -151,7 +151,7 @@ def chat(monkeypatch):
     fake = Hermes("")
     transport = httpx.AsyncClient(transport=httpx.MockTransport(fake.handle))
     monkeypatch.setattr(gateway, "client", lambda: transport)
-    with TestClient(app, base_url="http://localhost") as browser:
+    with TestClient(app, base_url="http://localhost", headers={"X-Atlas-Token": app.state.access_token}) as browser:
         yield browser, fake
     asyncio.run(transport.aclose())
 

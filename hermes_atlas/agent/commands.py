@@ -1,4 +1,4 @@
-"""The ``/atlas`` slash command: the library from any Hermes surface, as text.
+"""The ``/atlas-ui`` slash command: the library from any Hermes surface, as text.
 
 It works where the interactive UI does not exist (terminal, Telegram, Discord, WhatsApp...).
 The handler runs inside the gateway, so it returns the text to show and never prints.
@@ -14,7 +14,7 @@ from .messages import text
 
 logger = logging.getLogger(__name__)
 
-NAME = "atlas"
+NAME = "atlas-ui"
 DESCRIPTION = "Atlas canvases: list, read as text or export"
 ARGS_HINT = "[list|show|export|help] [canvas]"
 
@@ -85,7 +85,7 @@ def run(raw_args, *, platform="", locale="pt"):
             lines.append(text(locale, "legacy"))
         recent = store.list(0, 5, "")
         lines += ["", text(locale, "recent"), _rows(locale, recent)] if recent else ["", text(locale, "empty")]
-        return "\n".join(lines + ["", text(locale, "open_hint"), "/atlas help"])
+        return "\n".join(lines + ["", text(locale, "open_hint"), "/atlas-ui help"])
     if action in ("list", "ls", "listar"):
         query = " ".join(rest)
         found = store.list(0, 20, query)
@@ -142,6 +142,6 @@ def make_handler(settings):
         try:
             return run(raw_args, platform=str(kwargs.get("platform") or ""), locale=locale)
         except Exception as exc:  # a slash command answers with text, never with a traceback
-            logger.exception("/atlas failed")
+            logger.exception("/atlas-ui failed")
             return text(locale, "error", detail=f"{type(exc).__name__}: {exc}"[:300])
     return atlas_command

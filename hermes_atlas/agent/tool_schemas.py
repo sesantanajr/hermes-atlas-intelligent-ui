@@ -2,15 +2,15 @@
 
 Every description is sent with each request, so they are kept tight: common block shapes live
 in the bundled ``atlas-intelligent-ui:canvas`` skill and specialized block shapes live in
-``atlas_components``. Standard library only.
+``atlas_ui_components``. Standard library only.
 """
 
-TOOLSET = "atlas"
+TOOLSET = "atlas_ui"
 
 _ID = {"type": "string", "maxLength": 64}
 _BLOCK = {
     "type": "object",
-    "description": "Block: type, id, title + type fields (canvas skill / atlas_components).",
+    "description": "Block: type, id, title + type fields (canvas skill / atlas_ui_components).",
     "properties": {"type": {"type": "string"}, "id": _ID, "title": {"type": "string", "maxLength": 160}},
     "required": ["type", "id", "title"],
     "additionalProperties": True,
@@ -22,7 +22,7 @@ _SOURCES = {
 }
 
 COMPONENTS = {
-    "name": "atlas_components",
+    "name": "atlas_ui_components",
     "description": (
         "List 77 Atlas block types (no args) or inspect `type`/`types` (up to 6) for compact shape and example. "
         "Skip for common blocks you already know."
@@ -41,11 +41,11 @@ COMPONENTS = {
 }
 
 RENDER = {
-    "name": "atlas_render",
+    "name": "atlas_ui_render",
     "description": (
         "Create an interactive canvas (charts, tables, forms, checklists, Gantt, calendar, matrix, tree, kanban, maps) "
         "when visual exploration beats prose. Declarative JSON; cite facts in `sources`; follow `present`. "
-        "Edit existing canvases with atlas_update."
+        "Edit existing canvases with atlas_ui_update."
     ),
     "parameters": {
         "type": "object",
@@ -67,7 +67,7 @@ RENDER = {
 }
 
 UPDATE = {
-    "name": "atlas_update",
+    "name": "atlas_ui_update",
     "description": (
         "Edit a saved canvas (new revision). Prefer patch_block for small changes; also add/replace/remove/move_block, "
         "set, set_sources, set_state. Pass latest `expected_revision`."
@@ -104,7 +104,7 @@ UPDATE = {
 }
 
 GET = {
-    "name": "atlas_get",
+    "name": "atlas_ui_get",
     "description": (
         "Read a saved canvas with live user state (ticks, edits, notes, progress, forms). "
         "Prefer view='outline' or `blocks`=[ids] to save tokens; view='text' for Markdown."
@@ -122,7 +122,7 @@ GET = {
 }
 
 LIST = {
-    "name": "atlas_list",
+    "name": "atlas_ui_list",
     "description": "Search the user's Atlas canvas library by title, newest first.",
     "parameters": {
         "type": "object",
@@ -135,7 +135,7 @@ LIST = {
 }
 
 EXPORT = {
-    "name": "atlas_export",
+    "name": "atlas_ui_export",
     "description": "Export a canvas to an 'html', 'markdown', or 'json' file and return a `media` line.",
     "parameters": {
         "type": "object",
@@ -149,7 +149,7 @@ EXPORT = {
 }
 
 RESOURCES = {
-    "name": "atlas_resources",
+    "name": "atlas_ui_resources",
     "description": "Read-only host OS counters (disk, memory, swap, CPU count, load) for capacity checks.",
     "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
 }

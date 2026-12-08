@@ -42,7 +42,7 @@ npm test
 ## Ver as interfaces no navegador
 
 ```sh
-hermes atlas serve          # ou: python -m hermes_atlas serve — backend em 127.0.0.1:7331
+hermes atlas-ui serve          # ou: python -m hermes_atlas serve — backend em 127.0.0.1:7331
 npm run dev                 # Vite em 127.0.0.1:5173, com proxy para o backend
 ```
 
@@ -60,13 +60,13 @@ mudar o código para vê-lo ali. O duplo do SDK do Desktop (`harness/desktop-sdk
 no gateway, então a página mostra o caminho que a extensão usa num Hermes atual.
 
 Para ver o canvas enquadrado por outro app (o protocolo do quadro), gere uma página com
-`hermes atlas export <id> html` (ou `render/html.py:export_html`) e sirva-a com a CSP
+`hermes atlas-ui export <id> html` (ou `render/html.py:export_html`) e sirva-a com a CSP
 `sandbox allow-scripts allow-downloads` num `iframe` da sua página de teste; a página responde
 `ready` e `height` assim que carrega e espera um `hello` do app.
 
 ## App independente como serviço
 
-`hermes atlas serve` (ou `python -m hermes_atlas serve`) atende só em loopback e obtém a chave do
+`hermes atlas-ui serve` (ou `python -m hermes_atlas serve`) atende só em loopback e obtém a chave do
 servidor de API pelo escopo de segredos do perfil no Hermes (`ATLAS_HERMES_API_KEY` ou
 `API_SERVER_KEY`), ou pelas variáveis de ambiente do processo quando executado fora do Hermes
 (nunca lê arquivos `.env` diretamente). Em uma unidade systemd:

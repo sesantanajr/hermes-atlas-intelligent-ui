@@ -5,11 +5,10 @@ from pathlib import Path
 from uuid import uuid4
 
 import httpx
-import pytest
 from fastapi.testclient import TestClient
 
 from hermes_atlas import catalog
-from hermes_atlas.agent import canvas_ops, tool_schemas
+from hermes_atlas.agent import tool_schemas
 from hermes_atlas.changes import changed_block_ids, describe_changes
 from hermes_atlas.compact import (
     INTERACTION_DEFAULTS,
@@ -47,11 +46,11 @@ def make_host(surface="", **kwargs):
 def test_fixed_token_budgets_stay_compact():
     """Lock in the 1.2.2 fixed-tax reductions for tool schemas and SKILL.md."""
     tools_bytes = len(json.dumps(tool_schemas.ALL, ensure_ascii=False, separators=(",", ":")).encode())
-    assert tools_bytes < 4500, f"tool_schemas.ALL grew to {tools_bytes} bytes (target < 4500)"
+    assert tools_bytes < 4600, f"tool_schemas.ALL grew to {tools_bytes} bytes (target < 4600)"
 
     skill_text = (ROOT / "skills" / "canvas" / "SKILL.md").read_text(encoding="utf-8")
-    assert len(skill_text) < 6500, f"SKILL.md grew to {len(skill_text)} chars (target < 6500)"
-    assert "do **not** call `atlas_components`" in skill_text
+    assert len(skill_text) < 6600, f"SKILL.md grew to {len(skill_text)} chars (target < 6600)"
+    assert "do **not** call `atlas_ui_components`" in skill_text
     assert "patch_block" in skill_text
 
 
@@ -66,7 +65,7 @@ def test_instructions_stay_byte_identical_across_prompts_for_prompt_caching():
     rendered = [protocol.instructions_for(p) for p in prompts]
     assert len(set(rendered)) == 1
     assert rendered[0] == protocol.INSTRUCTIONS
-    assert len(protocol.INSTRUCTIONS) < 1600
+    assert len(protocol.INSTRUCTIONS) < 1650
     # Opt-in include_examples still works when explicitly requested.
     with_examples = protocol.instructions_for(prompts[0], include_examples=True)
     assert len(with_examples) > len(protocol.INSTRUCTIONS)
@@ -93,10 +92,10 @@ def test_all_77_blocks_roundtrip_through_compact_serialization_and_compact_shape
     # All 77 shapes together should be at least 85% smaller than raw Pydantic JSON Schemas.
     assert compact_shape_total < raw_schema_total * 0.15
 
-    # Querying the 6 heaviest blocks via atlas_components stays compact by default.
+    # Querying the 6 heaviest blocks via atlas_ui_components stays compact by default.
     ctx = make_host()
     heaviest = ["collection", "matrix", "gantt", "dashboard", "equation", "calendar"]
-    res_raw = ctx.call_raw("atlas_components", {"types": heaviest})
+    res_raw = ctx.call_raw("atlas_ui_components", {"types": heaviest})
     assert len(res_raw) < 6000, f"6 compact components payload was {len(res_raw)} chars"
     decoded = json.loads(res_raw)
     assert all("shape" in b and "schema" not in b for b in decoded["blocks"])
@@ -104,7 +103,7 @@ def test_all_77_blocks_roundtrip_through_compact_serialization_and_compact_shape
 
 def test_interaction_defaults_are_stripped_in_store_and_atlas_get():
     ctx = make_host()
-    created = ctx.call("atlas_render", {"canvas": {
+    created = ctx.call("atlas_ui_render", {"canvas": {
         "title": "Painel",
         "blocks": [
             {"type": "checklist", "id": "chk", "title": "Passos", "items": ["A", "B"]},
@@ -120,14 +119,14 @@ def test_interaction_defaults_are_stripped_in_store_and_atlas_get():
         assert default_key not in stored["state"]["tbl"]
     assert compact_state({"empty": dict(INTERACTION_DEFAULTS)}) == {}
 
-    fetched = ctx.call("atlas_get", {"id": created["id"]})["canvas"]
+    fetched = ctx.call("atlas_ui_get", {"id": created["id"]})["canvas"]
     assert "schema_version" not in fetched and "sources" not in fetched
     assert fetched["state"]["chk"] == {"checked": [0]}
 
 
 def test_pre_llm_call_includes_concise_change_diff_and_outline_names_changed_blocks():
     ctx = make_host()
-    created = ctx.call("atlas_render", {"canvas": {
+    created = ctx.call("atlas_ui_render", {"canvas": {
         "title": "Migração Q4",
         "blocks": [
             {"type": "checklist", "id": "todo", "title": "Checklist", "items": ["Backup", "DNS", "Cutover"]},
@@ -153,25 +152,25 @@ def test_pre_llm_call_includes_concise_change_diff_and_outline_names_changed_blo
     store.save_draft(edited, 1)
 
     # Outline surfaces changed_blocks & human-readable changes without marking them seen.
-    outline = ctx.call("atlas_get", {"id": cid, "view": "outline"})
+    outline = ctx.call("atlas_ui_get", {"id": cid, "view": "outline"})
     assert set(outline["changed_blocks"]) == {"todo", "costs", "plan", "kpi"}
     assert any("Backup" in line and "Cutover" in line for line in outline["changes"])
     assert any("1250" in line and "Suporte" in line for line in outline["changes"])
     assert any("Piloto=85%" in line for line in outline["changes"])
     assert any("validar com FinOps" in line for line in outline["changes"])
 
-    # pre_llm_call includes those exact bullets so the agent can answer without calling atlas_get!
+    # pre_llm_call includes those exact bullets so the agent can answer without calling atlas_ui_get!
     hints = ctx.fire("pre_llm_call", session_id=ctx.session_id, user_message="o que mudei?")
     assert len(hints) == 1
     note = hints[0]["context"]
     assert "Backup" in note and "Piloto=85%" in note and "validar com FinOps" in note
     assert "Answer from this summary when sufficient" in note
-    assert "atlas_get(id, blocks=[...])" in note
+    assert "atlas_ui_get(id, blocks=[...])" in note
 
 
 def test_patch_block_updates_fields_and_appends_lists_while_sanitizing_state():
     ctx = make_host()
-    created = ctx.call("atlas_render", {"canvas": {
+    created = ctx.call("atlas_ui_render", {"canvas": {
         "title": "Operação",
         "blocks": [
             {"type": "table", "id": "tbl", "title": "Custos", "columns": ["Item", "Valor"],
@@ -184,7 +183,7 @@ def test_patch_block_updates_fields_and_appends_lists_while_sanitizing_state():
         "state": {"todo": {"checked": [0], "note": "manter"}},
     }})
     cid = created["id"]
-    updated = ctx.call("atlas_update", {
+    updated = ctx.call("atlas_ui_update", {
         "id": cid,
         "expected_revision": 1,
         "operations": [
@@ -204,12 +203,12 @@ def test_patch_block_updates_fields_and_appends_lists_while_sanitizing_state():
     assert [t["id"] for t in canvas["blocks"][2]["tasks"]] == ["k1", "k2"]
 
     # Rejects changing type/id or appending to a non-list field.
-    bad_type = ctx.call("atlas_update", {
+    bad_type = ctx.call("atlas_ui_update", {
         "id": cid, "expected_revision": 2,
         "operations": [{"op": "patch_block", "id": "todo", "patch": {"type": "text"}}],
     })
     assert not bad_type["success"] and "cannot change block `type`" in bad_type["error"]
-    bad_append = ctx.call("atlas_update", {
+    bad_append = ctx.call("atlas_ui_update", {
         "id": cid, "expected_revision": 2,
         "operations": [{"op": "patch_block", "id": "tbl", "append": {"title": ["x"]}}],
     })
@@ -218,7 +217,7 @@ def test_patch_block_updates_fields_and_appends_lists_while_sanitizing_state():
 
 def test_validation_error_includes_inline_compact_shape_for_failing_block():
     ctx = make_host()
-    res = ctx.call("atlas_render", {"canvas": {
+    res = ctx.call("atlas_ui_render", {"canvas": {
         "title": "Quebrado",
         "blocks": [{"type": "gantt", "id": "g", "title": "Plano", "tasks": [{"id": "t1", "label": "Sem data"}]}],
     }})
@@ -264,7 +263,7 @@ def test_create_run_sends_compact_reference_and_static_instructions_instead_of_f
     edited = compact_stored_canvas(json.loads(saved_canvas.model_dump_json()))
     edited["state"] = {"chk": {"checked": [0]}, "inv": {"cells": {"0:1": "R$ 999"}}}
 
-    with TestClient(app, base_url="http://localhost") as browser:
+    with TestClient(app, base_url="http://localhost", headers={"X-Atlas-Token": app.state.access_token}) as browser:
         cid = str(uuid4())
         for prompt in ("Qual o custo total?", "Agora crie um cronograma gantt de migração"):
             r = browser.post(BASE + "/runs", json={

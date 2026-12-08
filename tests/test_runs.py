@@ -56,7 +56,7 @@ def runtime(tmp_path,monkeypatch):
     fake=Hermes()
     client=httpx.AsyncClient(transport=httpx.MockTransport(fake.handle))
     monkeypatch.setattr(gateway,'client',lambda:client)
-    with TestClient(app,base_url='http://localhost') as browser:
+    with TestClient(app,base_url='http://localhost',headers={'X-Atlas-Token':app.state.access_token}) as browser:
         yield browser,fake
     asyncio.run(client.aclose())
 

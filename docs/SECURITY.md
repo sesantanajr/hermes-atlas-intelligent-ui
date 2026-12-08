@@ -21,7 +21,7 @@ enviado sem que você envie. Ferramentas e aprovações continuam sendo do Herme
 de ferramentas que chegam ao Desktop são validados (`id` com letras, dígitos, `_` e `-`; revisão
 numérica); qualquer coisa diferente não é desenhada.
 
-**Página exportada.** O HTML de `atlas_export` traz uma Content-Security-Policy que fixa o
+**Página exportada.** O HTML de `atlas_ui_export` traz uma Content-Security-Policy que fixa o
 script da página por hash (`script-src 'sha256-…'`), proíbe conexões (`default-src 'none'`), formulários e
 `<base>`, e só carrega imagens e mídia por HTTPS quando o canvas as cita. Os dados do canvas
 entram como JSON escapado, sem possibilidade de fechar o elemento que os contém.
@@ -30,14 +30,18 @@ entram como JSON escapado, sem possibilidade de fechar o elemento que os contém
 variável de ambiente). As interfaces chamam apenas as rotas do próprio plugin; o dashboard e o
 Desktop usam a autenticação do Hermes (`authedFetch`, `ctx.rest`).
 
-**App independente.** `hermes atlas serve` escuta só em `127.0.0.1`, aceita apenas os hosts de
-loopback, recusa escritas de outra origem ou sem `Content-Type: application/json` e envia CSP,
-`X-Content-Type-Options` e `Referrer-Policy`. Não tem login próprio: para acesso remoto use o
-Hermes (dashboard ou Webapp) ou um túnel SSH. Um gateway remoto precisa de HTTPS.
+**App independente.** `hermes atlas-ui serve` escuta só em `127.0.0.1`, aceita apenas os hosts de
+loopback e gera um **token aleatório por execução** (`secrets.token_urlsafe(32)`), exibido na URL
+inicial (`http://127.0.0.1:7331/?token=…`). Ao abrir a URL uma vez, o servidor grava um cookie
+`HttpOnly; SameSite=Strict` e remove `token` da barra de endereços por redirecionamento `303`; toda
+requisição a `/api/plugins/atlas-intelligent-ui/*` exige esse cookie ou o cabeçalho `X-Atlas-Token`
+(ou `Authorization: Bearer`), além de recusar escritas de outra origem ou sem
+`Content-Type: application/json` e enviar CSP, `X-Content-Type-Options` e `Referrer-Policy`. Para
+acesso remoto use o Hermes (dashboard ou Webapp) ou um túnel SSH. Um gateway remoto precisa de HTTPS.
 
 **Seus dados ficam no perfil.** A biblioteca é um SQLite em
 `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/`. O Atlas não envia nada a terceiros; só conversa com
-o próprio Hermes. O diagnóstico (`hermes atlas doctor`) abre a biblioteca só para leitura.
+o próprio Hermes. O diagnóstico (`hermes atlas-ui doctor`) abre a biblioteca só para leitura.
 
 **Instalação.** O repositório passa pela varredura de instalação do Hermes: nenhum binário,
 nenhum arquivo acima de 1 MiB, menos de 400 arquivos e 10 MB. A extensão do Desktop obedece à

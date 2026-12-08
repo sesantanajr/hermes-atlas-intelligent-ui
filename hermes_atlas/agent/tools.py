@@ -63,7 +63,7 @@ def _store():
 
 def _canvas_id(value):
     if not isinstance(value, str) or not _ID.match(value):
-        raise ToolError("`id` must be a canvas id (letters, digits, _ and -). Use atlas_list to find it.")
+        raise ToolError("`id` must be a canvas id (letters, digits, _ and -). Use atlas_ui_list to find it.")
     return value
 
 
@@ -89,7 +89,7 @@ def _save(store, canvas, expected):
         return store.save(canvas, expected)
     except ValueError as exc:
         raise ToolError("The canvas changed while you were editing it. "
-                        "Read the latest revision with atlas_get, then retry.") from exc
+                        "Read the latest revision with atlas_ui_get, then retry.") from exc
 
 
 class Toolbox:
@@ -127,7 +127,7 @@ class Toolbox:
             how = f"Write this line by itself in your reply: {line} Add 1-2 short sentences; do not repeat canvas content."
         elif mode == "text":
             how = ("This chat cannot draw canvases: do not write the ::atlas line or MEDIA lines; summarize concisely "
-                   "in plain text (saved in Atlas library). Call atlas_export(format='html') only if the user asks.")
+                   "in plain text (saved in Atlas library). Call atlas_ui_export(format='html') only if the user asks.")
         else:
             how = f"In Hermes Desktop or Atlas chat, write this line by itself: {line} Otherwise summarize in plain text."
         if surfaces.in_delegated_child(self.ctx):
@@ -201,7 +201,7 @@ class Toolbox:
             result = {"blocks": blocks}
             if unknown:
                 result["unknown"] = unknown
-                result["hint"] = "Call atlas_components() for valid types."
+                result["hint"] = "Call atlas_ui_components() for valid types."
             return result
         query, category = args.get("q", ""), args.get("category", "")
         if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
@@ -211,7 +211,7 @@ class Toolbox:
                             "purpose": m.get("summary", "")} for m in catalog.search(query, category)]
             limit = 20 if query else len(all_matches)
             matches = all_matches[:limit]
-            result = {"matches": matches, "next": "Call atlas_components(types=[...]) for compact shapes and examples."}
+            result = {"matches": matches, "next": "Call atlas_ui_components(types=[...]) for compact shapes and examples."}
             if len(all_matches) > len(matches):
                 result["total"] = len(all_matches)
                 result["truncated"] = True
@@ -224,7 +224,7 @@ class Toolbox:
             groups.append({"category": group["id"], "label": group.get("label_en") or group["label"],
                            "types": {m["type"]: m.get("summary", m["label"]) for m in members}})
         return {"count": len(catalog.types()), "categories": groups,
-                "next": "Call atlas_components(types=[...]) for compact shapes and examples."}
+                "next": "Call atlas_ui_components(types=[...]) for compact shapes and examples."}
 
     def render(self, args, **kwargs):
         data = args.get("canvas")
@@ -235,7 +235,7 @@ class Toolbox:
         store = _store()
         expected = args.get("expected_revision", 0)
         if type(expected) is int and expected > 0 and isinstance(data.get("id"), str):
-            # Atlas 0.x let atlas_render replace a canvas; keep that working for saved prompts.
+            # Atlas 0.x let atlas_ui_render replace a canvas; keep that working for saved prompts.
             canvas = canvas_ops.validate(data)
             verb = "updated"
         else:
@@ -250,14 +250,14 @@ class Toolbox:
         canvas_id = _canvas_id(args.get("id"))
         expected = _revision(args.get("expected_revision"), "expected_revision")
         if expected is None:
-            raise ToolError("`expected_revision` is required: pass the revision atlas_get returned.")
+            raise ToolError("`expected_revision` is required: pass the revision atlas_ui_get returned.")
         store = _store()
         current = store.get(canvas_id)
         if not current:
-            raise ToolError(f"No canvas with id '{canvas_id}'. Use atlas_list to find it.")
+            raise ToolError(f"No canvas with id '{canvas_id}'. Use atlas_ui_list to find it.")
         if current["revision"] != expected:
             raise ToolError(f"The canvas is now at revision {current['revision']}, not {expected}: the user or another "
-                            "turn changed it. Read it again with atlas_get, then retry.")
+                            "turn changed it. Read it again with atlas_ui_get, then retry.")
         live = store.live_state(current)
         base = live["canvas"] if live else current["canvas"]
         canvas = canvas_ops.validate(canvas_ops.apply_operations(base, args.get("operations")))
@@ -274,7 +274,7 @@ class Toolbox:
         store = _store()
         record = store.get(canvas_id, revision)
         if not record:
-            raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_list to find it."))
+            raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_ui_list to find it."))
         canvas, result = record["canvas"], {"id": record["id"], "revision": record["revision"], "updated": record["updated"]}
         live_changes = []
         changed_ids = []
@@ -333,7 +333,7 @@ class Toolbox:
         store = _store()
         record = store.live_record(canvas_id, revision)
         if not record:
-            raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_list to find it."))
+            raise ToolError(f"No canvas with id '{canvas_id}'" + (f" at revision {revision}." if revision else ". Use atlas_ui_list to find it."))
         path = write_export(record, kind, resolve_locale(self.settings.locale))
         try:
             byte_len = path.stat().st_size
@@ -412,11 +412,11 @@ def handlers(ctx, settings):
     """``{tool name: handler}`` ready for ``ctx.register_tool``."""
     box = Toolbox(ctx, settings)
     return {
-        "atlas_components": tool(box.components),
-        "atlas_render": tool(box.render),
-        "atlas_update": tool(box.update),
-        "atlas_get": tool(box.get),
-        "atlas_list": tool(box.listing),
-        "atlas_export": tool(box.export),
-        "atlas_resources": tool(box.resources),
+        "atlas_ui_components": tool(box.components),
+        "atlas_ui_render": tool(box.render),
+        "atlas_ui_update": tool(box.update),
+        "atlas_ui_get": tool(box.get),
+        "atlas_ui_list": tool(box.listing),
+        "atlas_ui_export": tool(box.export),
+        "atlas_ui_resources": tool(box.resources),
     }

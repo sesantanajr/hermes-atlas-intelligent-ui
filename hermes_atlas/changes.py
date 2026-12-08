@@ -5,10 +5,10 @@ in pydantic or the HTTP stack at plugin registration time.
 
 Used by:
 - ``agent/hooks.py`` (``pre_llm_call``): tells the model *what* the user changed in 2-6 lines so
-  it can answer without an extra ``atlas_get`` round-trip and full canvas dump;
+  it can answer without an extra ``atlas_ui_get`` round-trip and full canvas dump;
 - ``server/api.py`` (``create_run``): sends only a compact canvas reference + unsaved edits
   instead of re-injecting the full canvas JSON into conversation history on every turn;
-- ``agent/tools.py`` (``atlas_get``): enriches ``outline`` and ``full`` reads with the exact
+- ``agent/tools.py`` (``atlas_ui_get``): enriches ``outline`` and ``full`` reads with the exact
   changed block ids and change summary.
 """
 from __future__ import annotations

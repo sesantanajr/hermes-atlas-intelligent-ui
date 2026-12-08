@@ -12,8 +12,8 @@ import httpx
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from hermes_atlas.agent import hooks, rpc
-from hermes_atlas.changes import changed_block_ids, describe_changes, meaningful_canvas
+from hermes_atlas.agent import rpc
+from hermes_atlas.changes import changed_block_ids, meaningful_canvas
 from hermes_atlas.schema.canvas import Canvas
 from hermes_atlas.server import app as atlas_app, gateway, runs
 from hermes_atlas.storage.store import Store
@@ -36,7 +36,7 @@ def _sample_canvas():
 
 def test_view_only_draft_and_workspace_clicks_never_trigger_pre_llm_call_or_unsaved_flag():
     ctx = make_host()
-    created = ctx.call("atlas_render", {"canvas": _sample_canvas()})
+    created = ctx.call("atlas_ui_render", {"canvas": _sample_canvas()})
     cid = created["id"]
     store = Store()
     base = store.get(cid)["canvas"]
@@ -51,8 +51,8 @@ def test_view_only_draft_and_workspace_clicks_never_trigger_pre_llm_call_or_unsa
     assert changed_block_ids(base, view_only.model_dump(mode="json")) == []
     assert ctx.fire("pre_llm_call", session_id=ctx.session_id) == []
 
-    # atlas_get must not flag view-only clicks as unsaved user edits.
-    outline = ctx.call("atlas_get", {"id": cid, "view": "outline"})
+    # atlas_ui_get must not flag view-only clicks as unsaved user edits.
+    outline = ctx.call("atlas_ui_get", {"id": cid, "view": "outline"})
     assert "unsaved_user_changes" not in outline
     assert "changed_blocks" not in outline
 
@@ -64,7 +64,7 @@ def test_view_only_draft_and_workspace_clicks_never_trigger_pre_llm_call_or_unsa
 
 def test_pre_llm_call_deduplicates_when_user_message_already_carries_canvas_summary():
     ctx = make_host()
-    created = ctx.call("atlas_render", {"canvas": _sample_canvas()})
+    created = ctx.call("atlas_ui_render", {"canvas": _sample_canvas()})
     cid = created["id"]
     store = Store()
     base = store.get(cid)["canvas"]
@@ -132,7 +132,8 @@ def test_create_run_deduplicates_repeated_saved_and_unsaved_canvas_and_marks_see
                 break
             time.sleep(0.02)
 
-    with TestClient(atlas_app.app, base_url="http://127.0.0.1:8643") as browser:
+    headers = {"X-Atlas-Token": atlas_app.app.state.access_token}
+    with TestClient(atlas_app.app, base_url="http://127.0.0.1:8643", headers=headers) as browser:
         # Turn 1: saved canvas with unsaved edits -> sends concise outline + diff AND calls mark_seen.
         submit_and_wait(browser, {
             "request_id": str(uuid4()),
@@ -178,7 +179,8 @@ def test_create_run_deduplicates_repeated_saved_and_unsaved_canvas_and_marks_see
 def test_workspace_put_compacts_empty_default_interaction_keys(tmp_path, monkeypatch):
     monkeypatch.setenv("ATLAS_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ATLAS_HERMES_URL", "http://127.0.0.1:8642")
-    with TestClient(atlas_app.app, base_url="http://127.0.0.1:8643") as browser:
+    headers = {"X-Atlas-Token": atlas_app.app.state.access_token}
+    with TestClient(atlas_app.app, base_url="http://127.0.0.1:8643", headers=headers) as browser:
         canvas = {"id": "c-ws", **_sample_canvas(), "state": {"chk": {"checked": [0]}}}
         res = browser.put(BASE + "/workspace", json={"canvas": canvas, "revision": 0, "theme": "dark"})
         assert res.status_code == 200
@@ -188,7 +190,7 @@ def test_workspace_put_compacts_empty_default_interaction_keys(tmp_path, monkeyp
 
 def test_atlas_components_broad_search_is_bounded():
     ctx = make_host()
-    res = ctx.call("atlas_components", {"q": "a"})
+    res = ctx.call("atlas_ui_components", {"q": "a"})
     assert len(res["matches"]) == 20
     assert res["truncated"] is True
     assert res["total"] > 20
@@ -290,7 +292,7 @@ def test_rpc_run_cancels_task_on_timeout(monkeypatch):
     try:
         try:
             rpc._run(slow())
-            assert False, "Expected TimeoutError"
+            raise AssertionError("Expected TimeoutError")
         except TimeoutError:
             pass
     finally:
