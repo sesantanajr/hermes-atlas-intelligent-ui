@@ -457,7 +457,16 @@ export function App({
       draft.trim(),
       ...attachments.map((a) => `${t("Arquivo fornecido pelo usuário")}: ${a.name}\n${a.text}`),
     ];
-    if (canvas) message.push(t("Canvas ativo") + ":\n" + JSON.stringify(canvas));
+    if (canvas) {
+      if (workspace.revision > 0) {
+        const blocks = canvas.blocks.map((b) => `${b.id}:${b.type}`).join(", ");
+        message.push(
+          `${t("Canvas ativo")}: “${canvas.title}” (id=${canvas.id}, rev=${workspace.revision}; blocks: ${blocks})`,
+        );
+      } else {
+        message.push(t("Canvas ativo") + ":\n" + JSON.stringify(canvas));
+      }
+    }
     inFlight.current = true;
     setSubmitting(true);
     try {

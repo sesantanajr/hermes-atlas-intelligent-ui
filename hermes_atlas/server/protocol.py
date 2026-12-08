@@ -17,12 +17,20 @@ from ..catalog import suggestions
 from ..chat.delivery import display_text
 from ..schema.canvas import Canvas
 
-INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, either call atlas_render and write its `directive` line by itself in your reply, or, without that tool, emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]}. Each block has type,id,title. Never emit HTML or claim an unperformed action. Keep the active canvas state when relevant. Common blocks:
-text{text}; metric{value:string,detail?}; chart{points:[{label,value}],unit?}; series{kind:line|bar|area,x_axis:category|date,labels:[string],datasets:[{id,label,values:[number|null]}],unit?}; table{columns:[string],rows:[[string]]}; checklist{items:[string]}; comparison{options:[{name,description,features:[string]}]}; collection{items:[{id,title,description?,score?:0..100,source?:{title,url}}]}.
-calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[string],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[string]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:string|null,detail?,tone?}]}; tabs or timeline{items:[{id,title,body,points?:[string]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_components lists 77 block types with schemas.'''
+INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, prefer atlas_render and write its `directive` line by itself (or emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]} without tools). Each block has type,id,title. Never emit HTML or claim an unperformed action. Prefer atlas_update (patch_block) to edit an active canvas, and atlas_get(id,blocks=[...]) only when block JSON is needed. Common blocks:
+text{text}; metric{value,detail?}; chart{points:[{label,value}],unit?}; series{kind:line|bar|area,x_axis:category|date,labels:[str],datasets:[{id,label,values:[num|null]}],unit?}; table{columns:[str],rows:[[str]]}; checklist{items:[str]}; comparison{options:[{name,description,features:[str]}]}; collection{items:[{id,title,description?,score?:0..100,source?:{title,url}}]}.
+calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[str],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[str]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:str|null,detail?,tone?}]}; tabs|timeline{items:[{id,title,body,points?:[str]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_components covers all 77 types.'''
 
 
-def instructions_for(prompt):
+def instructions_for(prompt, *, include_examples=False):
+    """System instructions sent on ``POST /v1/runs``.
+
+    Stays byte-identical across turns of a session by default: Hermes appends ``instructions`` to
+    the system message (``ephemeral_system_prompt``), so varying it per user message invalidates
+    provider prompt caching for the entire conversation history.
+    """
+    if not include_examples:
+        return INSTRUCTIONS
     examples = []
     for item in suggestions(prompt):
         sample = json.dumps(item['example'], ensure_ascii=False, separators=(',', ':'))

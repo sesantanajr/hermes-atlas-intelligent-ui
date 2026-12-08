@@ -9,8 +9,10 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
 from .. import LEGACY_PLUGIN_NAMES, PLUGIN_NAME
+from ..changes import describe_changes
 from ..chat.activity import summarize
 from ..chat.delivery import present_conversation, present_reply
+from ..compact import compact_stored_canvas
 from ..runtime import data_dir
 from .identity import bind_workspace
 
@@ -152,7 +154,8 @@ class Store:
     def save(self, canvas, expected_revision=None, dedup_key=None):
         """Append an immutable revision of a validated ``Canvas`` (any object with ``id``, ``title``
         and ``model_dump_json``; the schema package is deliberately not imported here)."""
-        payload = canvas.model_dump_json()
+        data = compact_stored_canvas(json.loads(canvas.model_dump_json()))
+        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
         if len(payload.encode()) > CANVAS_LIMIT_BYTES:
             raise ValueError("O canvas excede o limite de 256 KB.")
         with closing(self.connect()) as db, db:
@@ -166,7 +169,7 @@ class Store:
                 raise ValueError("Este canvas mudou em outra janela. Abra a última versão antes de salvar.")
             updated = datetime.now(timezone.utc).isoformat()
             db.execute("INSERT INTO owned_canvases VALUES (?,?,?,?,?,?)", (self.scope, canvas.id, revision, canvas.title, updated, payload))
-            record = {"id": canvas.id, "revision": revision, "updated": updated, "canvas": json.loads(payload)}
+            record = {"id": canvas.id, "revision": revision, "updated": updated, "canvas": data}
             if dedup_key:
                 self.put('artifact_run', dedup_key, record, db)
         return record
@@ -476,28 +479,42 @@ class Store:
                 continue
             noted = link.get("noted", "")
             kind = None
+            changes = []
             if latest["revision"] > link.get("agent_revision", 0) and latest["updated"] > noted:
                 kind = "revision"
+                latest_canvas = compact_stored_canvas(json.loads(latest["payload"]))
+                agent_rev = link.get("agent_revision", 0)
+                if agent_rev > 0:
+                    prev_row = db.execute(
+                        "SELECT payload FROM owned_canvases WHERE owner=? AND id=? AND revision=?",
+                        (self.scope, canvas_id, agent_rev),
+                    ).fetchone()
+                    if prev_row:
+                        changes = describe_changes(compact_stored_canvas(json.loads(prev_row["payload"])), latest_canvas)
             else:
                 latest_canvas = None
                 draft = db.execute("SELECT updated, payload FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?",
                                    (canvas_id, self.scope)).fetchone()
                 if draft and draft["updated"] > noted:
                     draft_doc = json.loads(draft["payload"])
-                    latest_canvas = json.loads(latest["payload"])
-                    if draft_doc.get("base_revision") == latest["revision"] and draft_doc.get("canvas") != latest_canvas:
+                    latest_canvas = compact_stored_canvas(json.loads(latest["payload"]))
+                    draft_canvas = compact_stored_canvas(draft_doc.get("canvas"))
+                    if draft_doc.get("base_revision") == latest["revision"] and draft_canvas != latest_canvas:
                         kind = "draft"
+                        changes = describe_changes(latest_canvas, draft_canvas)
                 if not kind and ws_row and ws_row["updated"] > noted and isinstance(ws_doc, dict):
                     ws_canvas = ws_doc.get("canvas")
                     if isinstance(ws_canvas, dict) and ws_canvas.get("id") == canvas_id and ws_doc.get("revision") == latest["revision"]:
                         if latest_canvas is None:
-                            latest_canvas = json.loads(latest["payload"])
-                        if ws_canvas != latest_canvas:
+                            latest_canvas = compact_stored_canvas(json.loads(latest["payload"]))
+                        compact_ws = compact_stored_canvas(ws_canvas)
+                        if compact_ws != latest_canvas:
                             kind = "draft"
+                            changes = describe_changes(latest_canvas, compact_ws)
             if not kind:
                 continue
             pending.append(({"id": canvas_id, "title": latest["title"], "revision": latest["revision"],
-                             "agent_revision": link.get("agent_revision", 0), "kind": kind}, link))
+                             "agent_revision": link.get("agent_revision", 0), "kind": kind, "changes": changes}, link))
             if len(pending) >= limit:
                 break
         return pending
@@ -507,14 +524,19 @@ class Store:
         """The user's unsaved state of *record*: an inline-canvas draft or the open Atlas workspace."""
         if not record:
             return None
+        base = compact_stored_canvas(record["canvas"])
         draft = self.draft(record["id"])
-        if draft and draft.get("base_revision") == record["revision"] and draft.get("canvas") != record["canvas"]:
-            return {"canvas": draft["canvas"], "updated": draft["updated"], "source": "draft"}
+        if draft and draft.get("base_revision") == record["revision"]:
+            draft_canvas = compact_stored_canvas(draft["canvas"])
+            if draft_canvas != base:
+                return {"canvas": draft_canvas, "updated": draft["updated"], "source": "draft"}
         workspace = self.doc("workspace", "current") or {}
         open_canvas = workspace.get("canvas")
         if (isinstance(open_canvas, dict) and open_canvas.get("id") == record["id"]
-                and workspace.get("revision") == record["revision"] and open_canvas != record["canvas"]):
-            return {"canvas": open_canvas, "updated": "open in the Atlas workspace", "source": "workspace"}
+                and workspace.get("revision") == record["revision"]):
+            compact_open = compact_stored_canvas(open_canvas)
+            if compact_open != base:
+                return {"canvas": compact_open, "updated": "open in the Atlas workspace", "source": "workspace"}
         return None
 
     def live_record(self, id, revision=None):
@@ -543,6 +565,7 @@ class Store:
                         ws["canvas"] = record["canvas"]
                         ws["revision"] = record["revision"]
                         self.put("workspace", "current", ws, db)
+
     def draft(self, canvas_id):
         record = self.doc('canvas_draft', canvas_id)
         if record:
@@ -551,8 +574,8 @@ class Store:
 
     def save_draft(self, canvas, base_revision, expected_token=None):
         """Keep the user's in-progress state of a saved canvas without creating a revision."""
-        value = json.loads(canvas.model_dump_json())
-        if len(json.dumps(value).encode()) > CANVAS_LIMIT_BYTES:
+        value = compact_stored_canvas(json.loads(canvas.model_dump_json()))
+        if len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()) > CANVAS_LIMIT_BYTES:
             raise ValueError("O canvas excede o limite de 256 KB.")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")

@@ -1,4 +1,4 @@
-# Arquitetura do Atlas Intelligent UI 1.2.1
+# Arquitetura do Atlas Intelligent UI 1.2.2
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
 (`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do
@@ -43,11 +43,13 @@ flowchart LR
 | Módulo | Responsabilidade |
 | --- | --- |
 | `schema/` | Os 77 tipos de bloco e o `Canvas`, em pydantic (os de planejamento em `schema/planning.py`). Só é importado quando um canvas é validado. |
-| `catalog.py`, `catalog.json` | O catálogo (rótulos pt/en, categoria, resumo, exemplo) gerado de `src/blocks/catalogData.ts`. |
-| `storage/` | `Store`: revisões imutáveis, rascunhos, vínculos canvas–sessão, conversas do chat do Atlas. Só biblioteca padrão (`sqlite3`). |
+| `compact.py` | Biblioteca padrão pura (1.2.2): remove as 19 chaves vazias de `state[block_id]` na persistência, compacta payloads de `atlas_get` para o LLM e sintetiza assinaturas compactas (`shape`) a partir dos schemas JSON (~93% menores). |
+| `changes.py` | Biblioteca padrão pura (1.2.2): calcula diffs humanos curtos entre o canvas original e o estado editado pela pessoa (cobrindo os 21 blocos interativos, notas, layout, células e linhas de tabela e progresso do cronograma). |
+| `catalog.py`, `catalog.json` | O catálogo (rótulos pt/en, categoria, resumo, exemplo) gerado de `src/blocks/catalogData.ts`, com `compact_detail` padrão para `atlas_components` e `detail` completo para a API HTTP. |
+| `storage/` | `Store`: revisões imutáveis (compactadas), rascunhos, vínculos canvas–sessão, conversas do chat do Atlas. Só biblioteca padrão (`sqlite3`). |
 | `render/` | Canvas → Markdown (77 tipos, com e sem tabelas) e canvas → página HTML autossuficiente. |
-| `agent/` | A integração com o agente: `plugin.py` (registro), `tool_schemas.py`, `tools.py`, `surfaces.py`, `hooks.py`, `rpc.py` (a API pelo RPC de plugins, 1.1.2), `commands.py` (`/atlas`), `cli.py` (`hermes atlas`), `settings.py`. |
-| `server/` | A API HTTP (`api.py`), a reexecução dela para o RPC (`rpc.py`), o chat do Atlas pela Runs API (`runs.py`, `gateway.py`, `protocol.py`) e o app independente (`app.py`). |
+| `agent/` | A integração com o agente: `plugin.py` (registro), `tool_schemas.py`, `tools.py`, `canvas_ops.py` (inclui `patch_block` e assinaturas inline em erros de validação), `surfaces.py`, `hooks.py`, `rpc.py` (a API pelo RPC de plugins, 1.1.2), `commands.py` (`/atlas`), `cli.py` (`hermes atlas`), `settings.py`. |
+| `server/` | A API HTTP (`api.py`), a reexecução dela para o RPC (`rpc.py`), o chat do Atlas pela Runs API (`runs.py`, `gateway.py`, `protocol.py` com instruções estáticas que preservam o cache de prompt) e o app independente (`app.py`). |
 | `runtime.py` | Onde ficam os dados, qual perfil e qual gateway, lidos do jeito do Hermes (`get_hermes_home`, secret scope, `plugin_data_dir`). |
 | `doctor.py` | O diagnóstico de `hermes atlas doctor`, só leitura. |
 
@@ -91,13 +93,16 @@ ferramenta trocar o cartão do arquivo (`TOOL_MEDIA_RENDERER_AREA`, ferramentas 
 1. No canvas embutido (`src/host/InlineCanvas.tsx`), cada interação é salva, depois de 700 ms sem
    mudanças, como **rascunho** da revisão exibida (`PUT /canvases/{id}/draft`), com um token de
    concorrência. Nenhuma revisão nova é criada até o usuário pedir **Salvar versão**.
-2. `atlas_get` devolve o rascunho como `unsaved_user_changes` e o estado de cada bloco (itens
-   marcados, respostas de formulário, seleções, texto editado).
+2. `atlas_get` devolve o rascunho como `unsaved_user_changes`, o resumo de `changes` e o estado
+   compactado de cada bloco (sem as 19 chaves vazias padrão), além de `changed_blocks` no modo
+   `outline`.
 3. No turno seguinte, o gancho `pre_llm_call` acrescenta, uma única vez, a nota
-   `[Atlas] The user changed canvases you created…` para os canvases daquela sessão. O gancho não
-   cria arquivos: sem biblioteca, ele não faz nada.
-4. Para mudar o canvas, o modelo chama `atlas_update` com `expected_revision`. Uma revisão
-   desatualizada é recusada com a orientação de ler de novo.
+   `[Atlas] The user changed canvases you created…` já com o resumo legível das alterações
+   (`changes.describe_changes`), permitindo responder direto quando não for preciso ler o JSON do
+   canvas. O gancho não cria arquivos: sem biblioteca, ele não faz nada.
+4. Para mudar o canvas, o modelo chama `atlas_update` com `expected_revision`, podendo usar
+   `patch_block` para editar campos pontuais ou acrescentar linhas/itens sem reenviar o bloco inteiro.
+   Uma revisão desatualizada é recusada com a orientação de ler de novo.
 
 Quando a revisão muda, o backend avisa as interfaces (`broadcast_plugin_event` →
 `plugin.atlas-intelligent-ui.canvas.saved`) e os canvases abertos se atualizam sem consultas periódicas.

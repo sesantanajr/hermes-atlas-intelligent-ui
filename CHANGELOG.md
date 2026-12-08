@@ -3,6 +3,51 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.2] - 2026-12-07
+
+Otimização profunda de consumo de tokens e preservação do **Prompt Cache** em toda a jornada entre
+Hermes Agent e Atlas (Desktop, Dashboard, Portal e app independente), reduzindo em **70%–85%** o
+custo de tokens por uso sem perda de funcionalidade ou compatibilidade.
+
+### Corrigido
+
+- **Preservação do Prompt Cache no Chat do Atlas (`server/protocol.py`, `server/api.py`):**
+  `instructions_for()` agora envia instruções **estáticas e idênticas byte a byte** entre turnos da
+  mesma sessão (em vez de variar exemplos por mensagem na camada de sistema), evitando invalidar o
+  Prompt Cache do histórico da conversa a cada turno.
+- **Fim da reinjeção quadrática do JSON completo do canvas (`server/api.py`, `src/app/App.tsx`):**
+  ao enviar mensagens com um canvas salvo aberto no Chat do Atlas ou na página Atlas do Desktop, o
+  Atlas agora anexa apenas uma referência compacta (`id`, `revision` e lista de blocos) mais o resumo
+  das edições não salvas — em vez de duplicar o JSON inteiro do canvas no histórico permanente da
+  sessão em todo turno. Canvases locais ainda não salvos (`revision=0`) usam serialização compacta.
+- **Fim do bloat de 19 campos default por bloco em `state` (`compact.py`, `storage/store.py`,
+  `agent/tools.py`):** `Store.save`, `Store.save_draft` e `atlas_get` removem chaves vazias/default de
+  `Interaction` (reduzindo de **45% a 68%** o tamanho do JSON trafegado ao modelo) e `atlas_get`
+  normaliza defaults vazios opcionais mantendo round-trip exato de todos os 77 blocos; o limite de
+  retorno direto (`RESULT_LIMIT`) passa para `24 KB`, orientando leituras por `outline` ou `blocks=[…]`.
+
+### Melhorado
+
+- **Assinaturas compactas em `atlas_components` (`compact.py`, `catalog.py`, `agent/tools.py`):**
+  consultas de blocos por `type`/`types` agora retornam por padrão o campo `shape` (DSL de uma linha
+  derivada diretamente do modelo Pydantic, **~93% menor** que o JSON Schema bruto) junto ao exemplo
+  compacto — reduzindo consultas de 6 blocos de ~4.100 tokens para ~700 tokens (`format="json_schema"`
+  continua disponível sob demanda e a rota HTTP `/components/{kind}` permanece inalterada).
+- **Delta real direto no gancho `pre_llm_call` (`changes.py`, `agent/hooks.py`, `storage/store.py`):**
+  quando o usuário marca itens, edita células, adiciona linhas, ajusta progresso no Gantt ou deixa
+  notas, o aviso único `[Atlas]` já entrega o resumo exato em 2–6 linhas (cobrindo os 21 blocos
+  interativos), eliminando o round-trip extra de `atlas_get` quando a resposta não precisa editar o
+  JSON. `atlas_get(view="outline")` agora inclui `changed_blocks` e `changes`.
+- **Edições cirúrgicas com `patch_block` e erros autoexplicativos (`agent/canvas_ops.py`):**
+  `atlas_update` ganha a operação `patch_block` (`patch` para mesclar campos e `append` para anexar
+  linhas/itens/tarefas sem regerar o bloco inteiro em tokens de saída), e erros de validação de
+  `atlas_render`/`atlas_update` passam a incluir inline o `shape` exato do bloco que falhou, evitando
+  chamadas extras a `atlas_components` antes de tentar novamente.
+- **Taxa fixa enxuta e fim da contradição de fluxo (`agent/tool_schemas.py`, `skills/canvas/SKILL.md`):**
+  as 7 definições de ferramentas caem de ~1.800 para ~1.050 tokens por chamada (~40% menos taxa fixa),
+  `SKILL.md` cai de ~3.020 para ~1.500 tokens (~50% menor) e o fluxo alinha `tool_schemas.py` e
+  `SKILL.md` para chamar `atlas_render` direto nos blocos comuns sem consultar `atlas_components`.
+
 ## [1.2.1] - 2026-12-06
 
 Grande evolução de estabilidade, inteligência, eficiência e compatibilidade total entre **Atlas**

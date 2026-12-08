@@ -391,6 +391,32 @@ it("includes selected attachments in submissions to the focused Desktop chat", a
   expect(screen.queryByRole("button", { name: "teste.txt" })).toBeNull();
 });
 
+it("sends a compact reference instead of full JSON to Desktop chat when the open canvas is already saved", async () => {
+  const send = vi.fn(async (_text: string) => {});
+  render(
+    <App
+      transport={gateway(async (path) => {
+        if (path === "/workspace")
+          return {
+            theme: "light",
+            chat_id: null,
+            revision: 3,
+            canvas: examples[3],
+          };
+      })}
+      nativeContext={{ sessionId: "demo", send }}
+    />,
+  );
+  await screen.findByRole("button", { name: "Conversa A" });
+  write("qual o filme mais bem avaliado?");
+  await click("Enviar à sessão ativa do Desktop");
+  const sent = send.mock.calls[0][0];
+  expect(sent).toContain("id=demo-screening");
+  expect(sent).toContain("rev=3");
+  expect(sent).toContain("screening:collection");
+  expect(sent).not.toContain("Maré de Papel");
+});
+
 it("renames a conversation in place, without the browser's prompt (Hermes Desktop has none)", async () => {
   const patches: unknown[] = [];
   const transport = gateway(async (path, init) => {

@@ -1,9 +1,10 @@
 # Ferramentas do agente
 
 Sete ferramentas no toolset `atlas`. Todas respondem com um objeto JSON que tem `success`; quando
-algo dá errado, `success` é `false` e `error` diz ao modelo o que corrigir. As descrições que o
-modelo vê estão em inglês ([`hermes_atlas/agent/tool_schemas.py`](../hermes_atlas/agent/tool_schemas.py));
-juntas, as sete definições somam cerca de 1.800 tokens.
+algo dá errado, `success` é `false` e `error` diz ao modelo o que corrigir (incluindo o formato
+compacto do bloco que falhou). As descrições que o modelo vê estão em inglês
+([`hermes_atlas/agent/tool_schemas.py`](../hermes_atlas/agent/tool_schemas.py)); juntas, as sete
+definições somam cerca de 1.050 tokens.
 
 Os exemplos abaixo são resultados reais, com os caminhos encurtados.
 
@@ -13,7 +14,8 @@ Consulta o catálogo de blocos.
 
 | Parâmetro | Tipo | |
 | --- | --- | --- |
-| `type` / `types` | texto / lista (até 6) | Devolve o schema JSON exato e um exemplo válido de cada tipo. |
+| `type` / `types` | texto / lista (até 6) | Devolve a assinatura compacta (`shape`, ~93% menor que JSON Schema bruto) e um exemplo válido de cada tipo. |
+| `format` | texto | `compact` (padrão) ou `json_schema` (JSON Schema completo do Pydantic). |
 | `q` | texto | Busca por nome ou finalidade, em português ou inglês (“linha do tempo”, “timeline”). |
 | `category` | texto | `text`, `layout`, `forms`, `controls`, `data`, `media`, `info`, `apps` ou `planning`. |
 
@@ -21,7 +23,7 @@ Sem parâmetros, lista os 77 tipos agrupados por categoria, com uma frase de fin
 
 ```json
 { "success": true, "count": 77, "categories": [ … ],
-  "next": "Call atlas_components(type=...) or types=[...] for the exact schema and a working example." }
+  "next": "Call atlas_components(types=[...]) for compact shapes and examples." }
 ```
 
 ## `atlas_render`
@@ -45,7 +47,7 @@ Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
   "directive": "::atlas{id=\"canvas-81f797341c87494abb49a38b16f4cc4a\" rev=\"1\"}",
   "file": "/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/viagem-a-lisboa-f4cc4a-v1.html",
   "media": "MEDIA:/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/viagem-a-lisboa-f4cc4a-v1.html",
-  "present": "Show it by ending your reply with this line, by itself: MEDIA:… Hermes Desktop draws the interactive canvas there, and other apps receive it as a page to open. Do not repeat the canvas content; one or two sentences of guidance at most."
+  "present": "End your reply with this line by itself: MEDIA:… Add 1-2 short sentences; do not repeat canvas content."
 }
 ```
 
@@ -53,11 +55,11 @@ Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
 [Arquitetura → Como um canvas chega ao usuário](ARCHITECTURE.md#como-um-canvas-chega-ao-usuário).
 `file` e `media` só aparecem com `show: "file"`.
 
-Um canvas inválido não é salvo. O erro aponta o bloco e o campo:
+Um canvas inválido não é salvo. O erro aponta o bloco, o campo e o formato compacto (`Shape`) do bloco que falhou:
 
 ```text
-Invalid canvas. blocks[0].table: each row needs the same column count | blocks[1]: unknown block
-type 'hologram' | blocks[2].metric.onclick: this field does not exist
+Invalid canvas. blocks[0].table: Every row must match the column count | blocks[1]: unknown block
+type 'hologram' | blocks[2].metric.onclick: this field does not exist | Shape 'table': {columns:[str], rows:[[str]]}
 ```
 
 ## `atlas_update`
@@ -72,6 +74,7 @@ Muda partes de um canvas e salva uma nova revisão.
 
 | Operação | Campos |
 | --- | --- |
+| `patch_block` | `id` do bloco, `patch` (campos de topo para mesclar) e/ou `append` (listas para anexar, ex.: `{rows: [[...]]}`) — preferida para edições parciais sem reenviar o bloco inteiro |
 | `add_block` | `block` (completo, com `id` novo); opcional `before` (id do bloco seguinte; sem ele, vai para o fim) |
 | `replace_block` | `block`, com o `id` do bloco substituído (se o tipo mudar, o estado daquele bloco é descartado) |
 | `remove_block` | `id` |

@@ -7,7 +7,7 @@
 **[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.1-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.2-0b7a5c)
 ![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
 [![Hermes Agent >= 0.21.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
@@ -25,25 +25,26 @@ O **Atlas Intelligent UI** (`atlas-intelligent-ui`) resolve isso adicionando uma
 1. **Você pede naturalmente** — *"Monte o painel da migração Microsoft 365 com indicadores, ritmo semanal, ondas, custos e riscos"* ou *"Crie um simulador de orçamento Cloud e um quadro Kanban da sprint"*.
 2. **O agente responde com um canvas interativo real** — composto por **77 tipos de bloco** validados em JSON Schema/Pydantic (zero HTML ou JavaScript gerado pelo modelo), renderizado nativamente dentro da conversa.
 3. **Você interage direto na tela** — edita células com clique duplo ou `Tab`, cria novas linhas vendo somas e médias atualizarem na hora, ajusta o progresso no Gantt (`0%`–`100%`), prende notas pessoais em qualquer bloco, arrasta cartões na matriz 2×2, filtra blocos sem diferenciar acentos e inspeciona séries com mira interativa.
-4. **O agente sabe o que você mudou** — suas edições ficam salvas como rascunho vivo (`live_state`); na mensagem seguinte o Hermes avisa o agente automaticamente (`pre_llm_call`), `atlas_get` entrega o estado completo e `atlas_update` evolui o canvas preservando suas alterações. Se preferir, um clique em **Enviar alterações ao chat** escreve o resumo legível na sua caixa de mensagem (nunca envia sem sua revisão).
+4. **O agente sabe o que você mudou** — suas edições ficam salvas como rascunho vivo (`live_state`); na mensagem seguinte o Hermes entrega um resumo compacto das alterações (`pre_llm_call`), `atlas_get` lê apenas os blocos necessários em JSON enxuto e `atlas_update` (`patch_block` / `replace_block`) evolui o canvas preservando suas alterações. Se preferir, um clique em **Enviar alterações ao chat** escreve o resumo legível na sua caixa de mensagem (nunca envia sem sua revisão).
 
 ```mermaid
 flowchart LR
   U["Você pede na conversa"] --> A["Hermes Agent"]
   A -- "atlas_render / atlas_update (JSON validado · 77 blocos)" --> C["Canvas Interativo Vivo"]
   C -- "Edições, notas, células, progresso e escolhas" --> S[("Biblioteca SQLite WAL + Rascunho ao vivo")]
-  S -- "pre_llm_call + atlas_get (próximo turno)" --> A
+  S -- "Delta em pre_llm_call + atlas_get (próximo turno)" --> A
 ```
 
 ![Conversa real no Hermes Desktop com canvas interativo, mira em gráfico de séries e envio de alterações ao chat](docs/screenshots/desktop-conversation.png)
 
 ---
 
-## Por que usar na versão `1.2.1`?
+## Por que usar na versão `1.2.2`?
 
 | Capacidade | O que entrega na prática |
 | --- | --- |
 | **77 blocos em 9 categorias** | Gráficos (`series`, `waterfall`, `funnel`, `heatmap`, `radar`, `donut`…), tabelas editáveis, formulários, checklists, mapas, roteiros, Kanban, Gantt, calendário, matriz 2×2, organograma, calculadora, quiz, flashcards e simulador de orçamento. |
+| **Alta eficiência de tokens e Prompt Cache (`1.2.2`)** | Instruções de chat estáveis preservam o Prompt Cache do provedor; canvases salvos enviam referência compacta + delta em vez de JSON inteiro; `atlas_components` entrega assinaturas compactas ~93% menores; `pre_llm_call` traz o resumo direto das edições; `patch_block` altera blocos sem regerar tudo; schemas de tools (~1,1k tokens) e `SKILL.md` (~1,5k tokens) enxutos. |
 | **Ida e volta sem perder rascunhos** | `live_state()` preserva rascunhos não salvos durante `atlas_update` e `atlas_export`; vínculos por `session_key` sobrevivem à compressão de histórico do Hermes `v0.23.6`; resumos automáticos cobrem todos os **21 blocos interativos**. |
 | **100% nativo no Hermes e no Atlas** | Extensão leve no Hermes Desktop/Webapp (`467 KB`, abaixo do teto de `512 KB`), quadro isolado vivo (`::atlas{…}`) em clientes de chat com suporte a moldura, aba no Dashboard Web (`360 KB`) e app loopback (`hermes atlas serve`). |
 | **6 exportações 100% offline** | **PNG** em alta definição, **PDF** A4 paginado com corte inteligente em faixas limpas, **CSV** para Excel (BOM UTF-8 + proteção contra fórmulas), **HTML interativo** único (`~570 KB`), **Markdown** e **JSON**. |
