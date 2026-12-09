@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field, HttpUrl
 
-from .base import Block, Identifier, Label, Strict, coerce_scalar
+from .base import Block, Identifier, ImageSource, Label, Strict, coerce_scalar
 
 Body = Annotated[str, Field(min_length=1, max_length=4000)]
 Short = Annotated[str, Field(max_length=600)]
@@ -173,15 +173,6 @@ class Bibliography(Block):
     entries: Annotated[list[Reference], Field(min_length=1, max_length=30)]
 
 
-def _https_image(url):
-    if url.scheme != "https" or url.username or url.password:
-        raise ValueError("Images require an HTTPS URL without credentials")
-    return url
-
-
-ImageLink = Annotated[HttpUrl, AfterValidator(_https_image)]
-
-
 class Entity(Block):
     type: Literal["entity"]
     name: Label
@@ -189,7 +180,7 @@ class Entity(Block):
     summary: Body
     attributes: Annotated[list[Fact], Field(max_length=16)] = []
     url: Link | None = None
-    image_url: ImageLink | None = None
+    image_url: ImageSource | None = None
 
 
 class Document(Block):

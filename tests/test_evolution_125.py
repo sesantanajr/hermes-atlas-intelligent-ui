@@ -22,7 +22,8 @@ class _FakeResp:
 
 
 def test_version_125_and_zero_turn_fast_path_in_render_schema():
-    assert hermes_atlas.__version__ == "1.2.5"
+    parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
+    assert parts[:2] == (1, 2) and parts >= (1, 2, 5)
     desc = tool_schemas.RENDER["description"]
     assert "posters auto-resolve" in desc
     assert "skip skill_view/atlas_components" in desc

@@ -16,6 +16,7 @@ import { CanvasLink } from "./CanvasLink";
 import {
   ThumbnailArt,
   inferThumbnailTheme,
+  isSafeInlineDataImage,
   isTrustedThumbnailHost,
 } from "./thumbnails";
 import { formatNumber, intlLocale, t } from "../i18n";
@@ -38,6 +39,7 @@ const SUBTITLE_KEYS = new Set([
   "subtitulo",
   "subtitle",
 ]);
+const HELPER_TITLE_KEYS = new Set(["original", "titulo original", "original title"]);
 
 function foldKey(key: string): string {
   return key
@@ -47,25 +49,38 @@ function foldKey(key: string): string {
     .toLowerCase();
 }
 
-function splitMetadata(metadata?: Record<string, string>): {
+function splitMetadata(
+  metadata?: Record<string, string>,
+  itemTitle = "",
+): {
   subtitle: string | null;
   rest: [string, string][];
 } {
   const entries = Object.entries(metadata ?? {});
   let subtitle: string | null = null;
+  let originalTitle: string | null = null;
   const rest: [string, string][] = [];
+  const foldedItemTitle = foldKey(itemTitle);
   for (const [k, v] of entries) {
-    if (subtitle === null && SUBTITLE_KEYS.has(foldKey(k)) && v.trim()) {
+    const fk = foldKey(k);
+    if (subtitle === null && SUBTITLE_KEYS.has(fk) && v.trim()) {
       subtitle = v.trim();
+    } else if (HELPER_TITLE_KEYS.has(fk) && v.trim()) {
+      if (foldKey(v) !== foldedItemTitle && !foldedItemTitle.includes(foldKey(v))) {
+        originalTitle = v.trim();
+      }
     } else {
       rest.push([k, v]);
     }
+  }
+  if (originalTitle) {
+    subtitle = subtitle ? `${subtitle} · ${originalTitle}` : originalTitle;
   }
   return { subtitle, rest };
 }
 
 function externalUrl(value: string | null | undefined, image = false) {
-  if (!value) return null;
+  if (!value || (image && value.startsWith("data:"))) return null;
   try {
     const url = new URL(value);
     if (url.username || url.password) return null;
@@ -77,11 +92,10 @@ function externalUrl(value: string | null | undefined, image = false) {
   return null;
 }
 
-const PHOTO_SLICES = new Set(["coast", "orbit", "rain", "dining"]);
+const PHOTO_SIZES = new Set(["coast", "orbit", "rain", "dining"]);
 
-// Trusted static media CDNs (Wikimedia, TMDB, Apple/mzstatic, OpenLibrary, etc.)
-// load automatically with referrerPolicy="no-referrer". Unknown origins still require
-// an explicit click so permission to show one image cannot carry over to another origin.
+// Inline raster data:image/ posters (server-verified) and trusted static media CDNs load
+// automatically with zero clicks. Unknown third-party origins still require explicit click consent.
 function Cover({
   item,
   index,
@@ -94,25 +108,29 @@ function Cover({
   const [status, setStatus] = useState<"placeholder" | "loaded" | "error">(
     "placeholder",
   );
-  const url = externalUrl(item.image_url, true);
+  const inlineSrc = isSafeInlineDataImage(item.image_url) ? item.image_url : null;
+  const url = inlineSrc ? null : externalUrl(item.image_url, true);
   const trusted = !!url && isTrustedThumbnailHost(url.hostname);
-  const shouldLoad =
-    !!url && status !== "error" && (trusted || status === "loaded" || bulkApproved);
-  if (shouldLoad && url) {
+  const resolvedSrc =
+    status !== "error"
+      ? inlineSrc ?? (url && (trusted || status === "loaded" || bulkApproved) ? url.href : null)
+      : null;
+  if (resolvedSrc) {
     return (
       <div className="collection-cover" data-has-img="true">
         <img
-          src={url.href}
+          src={resolvedSrc}
           alt=""
           referrerPolicy="no-referrer"
           loading="lazy"
+          decoding="async"
           onError={() => setStatus("error")}
         />
       </div>
     );
   }
   const usePhotoSlice =
-    !!item.illustration && PHOTO_SLICES.has(item.illustration);
+    !!item.illustration && PHOTO_SIZES.has(item.illustration);
   const coverStyle = usePhotoSlice
     ? ({ ["--cover-image" as string]: `url("${cinema}")` } as React.CSSProperties)
     : undefined;
@@ -415,10 +433,25 @@ export function CollectionView({ block, state, change, onAction }: Props) {
             const isSelected = selectedIds.includes(item.id);
             const itemIndex = block.items.indexOf(item);
             const itemHref = externalUrl(item.image_url, true)?.href;
+            const sourceUrl = externalUrl(item.source?.url);
             const { subtitle, rest } =
               layout === "list"
-                ? splitMetadata(item.metadata)
+                ? splitMetadata(item.metadata, item.title)
                 : { subtitle: null, rest: Object.entries(item.metadata ?? {}) };
+            const pickControl = (
+              <label className="collection-pick">
+                <input
+                  type="checkbox"
+                  aria-label={t("Selecionar {title}", {
+                    title: item.title,
+                  })}
+                  checked={isSelected}
+                  disabled={!isSelected && count >= 4}
+                  onChange={() => toggle(item.id)}
+                />
+                {isSelected ? t("Selecionado") : t("Selecionar")}
+              </label>
+            );
             return (
               <article
                 key={item.id}
@@ -441,13 +474,30 @@ export function CollectionView({ block, state, change, onAction }: Props) {
                           {visibleIndex + 1}.
                         </span>
                       )}
-                      <h4>{item.title}</h4>
+                      <h4>
+                        {layout === "list" && sourceUrl ? (
+                          <CanvasLink
+                            className="collection-title-link"
+                            href={sourceUrl.href}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            title={item.source?.title || sourceUrl.hostname}
+                          >
+                            {item.title}
+                          </CanvasLink>
+                        ) : (
+                          item.title
+                        )}
+                      </h4>
                     </div>
-                    {item.score != null && (
-                      <span className="collection-score">
-                        {t("Nota {score}", { score: scoreText(item) })}
-                      </span>
-                    )}
+                    <div className="collection-head-meta">
+                      {item.score != null && (
+                        <span className="collection-score">
+                          {t("Nota {score}", { score: scoreText(item) })}
+                        </span>
+                      )}
+                      {layout === "list" && pickControl}
+                    </div>
                   </div>
                   {subtitle && <div className="collection-subtitle">{subtitle}</div>}
                   {item.description && <p className="collection-desc">{item.description}</p>}
@@ -461,44 +511,37 @@ export function CollectionView({ block, state, change, onAction }: Props) {
                       ))}
                     </dl>
                   )}
-                  <div className="collection-row-actions">
-                    <ItemSource item={item} />
-                    <label className="collection-pick">
-                      <input
-                        type="checkbox"
-                        aria-label={t("Selecionar {title}", {
-                          title: item.title,
-                        })}
-                        checked={isSelected}
-                        disabled={!isSelected && count >= 4}
-                        onChange={() => toggle(item.id)}
-                      />
-                      {isSelected ? t("Selecionado") : t("Selecionar")}
-                    </label>
-                  </div>
+                  {layout === "grid" && (
+                    <div className="collection-row-actions">
+                      <ItemSource item={item} />
+                      {pickControl}
+                    </div>
+                  )}
                 </div>
               </article>
             );
           })}
         </div>
       )}
-      <div className="collection-footer">
-        <span role="status">
-          {count
-            ? t("{n} de 4 selecionados", { n: count })
-            : t("Selecione até 4 itens")}
-        </span>
-        {onAction && (
-          <button
-            className="primary"
-            type="button"
-            disabled={!count}
-            onClick={draft}
-          >
-            <MessageSquarePlus size={15} /> {t("Usar seleção no chat")}
-          </button>
-        )}
-      </div>
+      {(count > 0 || layout === "grid") && (
+        <div className="collection-footer">
+          <span role="status">
+            {count
+              ? t("{n} de 4 selecionados", { n: count })
+              : t("Selecione até 4 itens")}
+          </span>
+          {onAction && (
+            <button
+              className="primary"
+              type="button"
+              disabled={!count}
+              onClick={draft}
+            >
+              <MessageSquarePlus size={15} /> {t("Usar seleção no chat")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

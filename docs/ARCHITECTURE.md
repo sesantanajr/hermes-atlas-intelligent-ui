@@ -1,4 +1,4 @@
-# Arquitetura do Atlas Intelligent UI 1.2.5
+# Arquitetura do Atlas Intelligent UI 1.2.6
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
 (`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do

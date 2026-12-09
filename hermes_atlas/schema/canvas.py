@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 from pydantic import BeforeValidator, Field, field_validator, model_validator, HttpUrl
-from .base import Strict, Block, Text, Label, Identifier, Number, coerce_cell, coerce_scalar, no_bool
+from .base import Strict, Block, Text, Label, Identifier, Number, ImageSource, coerce_cell, coerce_scalar, no_bool
 from .series import SeriesChart
 from .explore import Tabs, Timeline
 from .spatial import Diagram, Route
@@ -81,19 +81,12 @@ class CollectionItem(Strict):
     metadata: Annotated[dict[Label, Annotated[Label, BeforeValidator(coerce_scalar)]], Field(max_length=8)] = {}
     score: Annotated[float | None, BeforeValidator(no_bool), Field(ge=0, le=100, allow_inf_nan=False)] = None
     source: Source | None = None
-    image_url: HttpUrl | None = None
+    image_url: ImageSource | None = None
     illustration: Literal[
         "coast", "orbit", "rain", "dining",
         "cinema", "horror", "scifi", "music", "book", "tech",
         "cloud", "security", "finance", "shopping", "travel", "health",
     ] | None = None
-
-    @field_validator("image_url")
-    @classmethod
-    def https_image(cls, url):
-        if url and (url.scheme != "https" or url.username or url.password):
-            raise ValueError("Images require an HTTPS URL without credentials")
-        return url
 
 
 class Collection(Block):

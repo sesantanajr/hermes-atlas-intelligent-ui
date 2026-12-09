@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "77-block interactive UI canvases (charts, cards, maps, boards, Gantt, forms, quizzes) when visual exploration beats prose."
-version: 1.2.5
+version: 1.2.6
 author: sesantanajr
 license: MIT
 metadata:
@@ -15,16 +15,16 @@ Use `atlas_render` when visual curation, comparison, rankings, planning, filteri
 
 ## Workflow
 
-1. **1-3 searches max**, then `atlas_render` once (**never scrape 10+ pages**; official posters auto-resolve).
+1. **1-2 searches max**, then `atlas_render` once (**never scrape 10+ pages**; official posters auto-resolve inline).
 2. **Render the 48 blocks below directly** — do **not** call `atlas_components` for them.
 3. **Call `atlas_components(types=[...])` or `q=...`** for the other 29 types (returns inline `shape` in 1 step).
 4. **Follow `present`:** `file` → `MEDIA:...` alone; `directive` → `::atlas{id="..." rev="1"}` alone; `text` → summary (`atlas_export` if asked). Add 1-2 short sentences; **no heading repeating canvas title** or content.
 
-## Variety (NEVER a lone `table` or generic `metric+table+checklist`)
+## Composition (NEVER a lone `table` or generic `metric+table+checklist`)
 
-Compose **3-6 complementary block types**; pair via `state: {"b1": {"width": "half"}, "b2": {"width": "half"}}`:
+For media/item lists, use **1 clean `collection`**; for dashboards/plans, compose **3-6 complementary block types** (`state: {"b1": {"width": "half"}}`):
 
-- **Curations:** `callout`/`metric` + `collection` (`score`, `metadata` e.g. `Gênero`/`Onde assistir`, `source`, `image_url`) + `comparison`/`entity`/`product` + `ranking`/`radar`/`donut` + `tabs`/`cards` (`prompt`).
+- **Curations/lists:** 1 clean `collection` (`metadata` e.g. `Gênero`/`Original`/`Onde assistir`, `source`) — add `comparison`/`ranking` only if asked.
 - **Analytics:** `metric`/`gauge` + `series`/`waterfall`/`treemap`/`funnel`/`scatter`/`histogram` + `budget_planner`/`calculator` + `table`.
 - **Projects:** `metric`/`progress` + `gantt`/`kanban`/`calendar`/`timeline` + `matrix`/`tree` + `checklist_group`/`steps_list`.
 - **Study/places:** `callout` + `comparison`/`tabs`/`accordion` + `flashcards`/`quiz`/`poll`/`glossary` or `map`/`places`/`route`.

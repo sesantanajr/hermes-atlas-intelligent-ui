@@ -109,6 +109,8 @@ def _strip_item(value):
             continue
         if item == {} and key in _EMPTY_DICT_KEYS:
             continue
+        if key == "image_url" and isinstance(item, str) and item.startswith("data:image/"):
+            continue
         cleaned[key] = _strip_item(item)
     return cleaned
 
