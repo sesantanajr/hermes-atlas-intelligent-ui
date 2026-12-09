@@ -211,10 +211,11 @@ class Toolbox:
             raise ToolError("`q` and `category` must be short strings.")
         if query or category:
             all_matches = [{"type": m["type"], "label": m.get("label_en") or m["label"], "category": m.get("category_en", m["category"]),
-                            "purpose": m.get("summary", "")} for m in catalog.search(query, category)]
+                            "purpose": m.get("summary", ""), "shape": catalog.compact_shape(m["type"])}
+                           for m in catalog.search(query, category)]
             limit = 20 if query else len(all_matches)
             matches = all_matches[:limit]
-            result = {"matches": matches, "next": "Call atlas_components(types=[...]) for compact shapes and examples."}
+            result = {"matches": matches, "next": "Call atlas_components(types=[...]) for minimal examples if needed."}
             if len(all_matches) > len(matches):
                 result["total"] = len(all_matches)
                 result["truncated"] = True
@@ -225,9 +226,10 @@ class Toolbox:
         for group in catalog.categories():
             members = [catalog.entry(name) for name in group["types"]]
             groups.append({"category": group["id"], "label": group.get("label_en") or group["label"],
-                           "types": {m["type"]: m.get("summary", m["label"]) for m in members}})
+                           "types": {m["type"]: f"{m.get('summary', m['label'])} Shape: {catalog.compact_shape(m['type'])}"
+                                     for m in members}})
         return {"count": len(catalog.types()), "categories": groups,
-                "next": "Call atlas_components(types=[...]) for compact shapes and examples."}
+                "next": "Shapes are included inline; call atlas_components(types=[...]) only if you need examples."}
 
     def render(self, args, **kwargs):
         data = args.get("canvas")

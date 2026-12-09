@@ -7,6 +7,7 @@ import { intlLocale, t } from "../i18n";
 import camera from "./camera.webp";
 import cinema from "./cinema.webp";
 import focus from "./focus.mp4";
+import { ThumbnailArt, inferThumbnailTheme } from "./thumbnails";
 import "./miniapps.css";
 
 let cachedToneUrl = "";
@@ -341,8 +342,16 @@ export function ExperienceView({ block: b, state, change, onAction }: Props) {
     case "product": {
       const variant =
         b.variants.find((a) => a.id === v.variant) ?? b.variants[0];
+      const prodTheme = inferThumbnailTheme({
+        title: b.title,
+        description: b.description,
+        category: "shopping",
+      });
       return (
         <div className="atlas-product">
+          <div className="atlas-product-thumb" aria-hidden="true">
+            <ThumbnailArt theme={prodTheme} title={b.title} />
+          </div>
           <p>{b.description}</p>
           <label>
             {t("Variante")}{" "}

@@ -44,7 +44,7 @@ _EMPTY_STRING_KEYS = frozenset({
     "detail", "unit", "group", "owner", "hint", "time", "when", "prompt", "caption",
     "alt", "transcript", "subtitle", "author", "source_label", "placeholder", "currency_symbol",
     "x_label", "y_label", "language", "badge", "category", "description", "address", "hours",
-    "notes", "note", "url", "href",
+    "notes", "note", "url", "href", "illustration",
 })
 _NULL_KEYS = frozenset({
     "today", "end", "status", "score", "source", "image_url", "illustration", "parent",
@@ -202,7 +202,10 @@ def _format_type(node, defs, depth=0):
     if "const" in node:
         return _literal(node["const"])
     if "enum" in node:
-        return "|".join(_literal(v) for v in node["enum"])
+        vals = [v for v in node["enum"] if v != ""] or node["enum"]
+        if len(vals) > 10 and all(isinstance(v, str) for v in vals):
+            return "|".join(_literal(v) for v in vals[:8]) + f"|...({len(vals)})"
+        return "|".join(_literal(v) for v in vals)
     for union_key in ("anyOf", "oneOf"):
         if union_key in node:
             branches = []
@@ -268,6 +271,11 @@ def _format_object(node, defs, depth=0, *, skip=()):
             continue
         opt = "" if name in required else "?"
         rendered = _format_type(spec, defs, depth)
+        if opt == "?":
+            if rendered.startswith('""|'):
+                rendered = rendered[3:]
+            if rendered.endswith("|null") and "|" in rendered[:-5] or (rendered.endswith("|null") and rendered != "null"):
+                rendered = rendered[:-5]
         # Keep simple string fields ultra-compact: `label` instead of `label:str`, `detail?` instead of `detail?:str`.
         if rendered == "str":
             parts.append(f"{name}{opt}")

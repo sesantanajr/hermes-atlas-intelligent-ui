@@ -1,6 +1,7 @@
 import React, { useId, useRef } from "react";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { CanvasLink } from "./CanvasLink";
+import { ThumbnailArt, inferThumbnailTheme } from "./thumbnails";
 import type { Interaction } from "../types";
 import { intlLocale, msg, t } from "../i18n";
 import "./editorial.css";
@@ -482,8 +483,23 @@ export function EditorialView({ block, state, change, onAction }: Props) {
     case "entity":
       return (
         <article className="ae-entity">
-          <div className="ae-byline">{block.category}</div>
-          <h4>{block.name}</h4>
+          <div className="ae-entity-head">
+            <div className="ae-entity-thumb" aria-hidden="true">
+              <ThumbnailArt
+                theme={inferThumbnailTheme({
+                  title: block.name,
+                  category: block.category,
+                  description: block.summary,
+                })}
+                title={block.name}
+                compact
+              />
+            </div>
+            <div>
+              <div className="ae-byline">{block.category}</div>
+              <h4>{block.name}</h4>
+            </div>
+          </div>
           <p>{block.summary}</p>
           {!!block.attributes?.length && (
             <FactList entries={block.attributes} />

@@ -487,4 +487,5 @@ export const enBlocks: Record<string, string> = {
   Nó: "Node",
   Caminho: "Path",
   Endereço: "Address",
+  "Carregar miniaturas ({n})": "Load thumbnails ({n})",
 };

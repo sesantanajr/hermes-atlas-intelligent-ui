@@ -82,7 +82,11 @@ class CollectionItem(Strict):
     score: Annotated[float | None, BeforeValidator(no_bool), Field(ge=0, le=100, allow_inf_nan=False)] = None
     source: Source | None = None
     image_url: HttpUrl | None = None
-    illustration: Literal["coast", "orbit", "rain", "dining"] | None = None
+    illustration: Literal[
+        "coast", "orbit", "rain", "dining",
+        "cinema", "horror", "scifi", "music", "book", "tech",
+        "cloud", "security", "finance", "shopping", "travel", "health",
+    ] | None = None
 
     @field_validator("image_url")
     @classmethod

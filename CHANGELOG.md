@@ -3,6 +3,44 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.4] - 2026-12-09
+
+Miniaturas visuais automáticas em todos os cartões, fichas, produtos e biblioteca, carregamento de
+miniaturas externas HTTPS em 1 clique, exposição imediata dos **77 tipos de blocos** em 1 único passo
+e compatibilidade aprofundada com o **Hermes Agent `v1.0.0` (*The Olympus Release*)** e frotas
+multiperfil.
+
+### Adicionado e Evoluído
+
+- **Sistema de miniaturas vetoriais Retina com 16 temas + inferência semântica PT-BR/EN (`src/blocks/thumbnails.tsx`,
+  `src/blocks/collection.tsx`, `src/blocks/editorial.tsx`, `src/blocks/experienceView.tsx`, `src/app/LibraryView.tsx`,
+  `hermes_atlas/schema/canvas.py`):** cartões de `collection` sem imagem externa carregada deixam de exibir apenas
+  monogramas vazios de 2 letras e passam a renderizar pôsteres vetoriais ricos orientados por tokens CSS
+  (`coast`, `orbit`, `rain`, `dining`, `cinema`, `horror`, `scifi`, `music`, `book`, `tech`, `cloud`,
+  `security`, `finance`, `shopping`, `travel`, `health`) inferidos automaticamente pelo título/descrição/metadados
+  ou declarados em `illustration`. Blocos `product`, `entity` e os cartões salvos de `Minha biblioteca` também
+  passam a exibir miniaturas visuais temáticas.
+- **Botão de 1 clique `Carregar miniaturas (N)` com isolamento de origem (`src/blocks/collection.tsx`,
+  `src/i18n/en.blocks.ts`):** quando o modelo fornece miniaturas externas HTTPS (`image_url`), a barra de
+  ferramentas de `collection` oferece aprovação em lote em 1 clique vinculada estritamente às URLs presentes
+  na revisão atual (sem carregar imagens automaticamente no `onload` e sem transferir permissão para URLs novas).
+- **Descoberta em 1 passo e 48 formas inline para destravar todos os 77 blocos (`hermes_atlas/agent/tools.py`,
+  `hermes_atlas/catalog.py`, `skills/canvas/SKILL.md`):** `atlas_components()` e `atlas_components(q=..., category=...)`
+  passam a incluir o `shape` compacto de cada bloco diretamente na resposta (eliminando uma segunda chamada de
+  ferramenta), `catalog.search()` ganha fallback de sinônimos em PT-BR/EN para todas as 9 famílias, e `SKILL.md`
+  expande as assinaturas inline de 38 para **48 blocos** dentro do orçamento estrito de `< 6.500` bytes.
+- **Normalizador zero-retry expandido para todas as famílias (`hermes_atlas/agent/canvas_ops.py`):** aceita
+  `poster`/`thumbnail`/`thumb`/`image`/`cover` e sinônimos de `illustration` em `collection`, `src`/`alt` planos
+  em `image`, `images`/`items` em `gallery`, `axes` com `max: 100` padrão em `radar`, `samples` em `histogram`,
+  `points` em `scatter`/`bubble`, `value`/`max` em `progress`/`gauge`, defaults e aliases em `entity`, `product`,
+  `flashcards`, `quiz`, `poll`, `single_choice`, `multi_choice`, `segmented` e `kanban`, mantendo `Strict`
+  (`extra="forbid"`) intacto contra campos desconhecidos ou executáveis.
+- **Compatibilidade nativa com Hermes Agent `v1.0.0` e diagnóstico de frota multiperfil (`skills/canvas/SKILL.md`,
+  `hermes_atlas/runtime.py`, `hermes_atlas/doctor.py`):** descrição da skill otimizada nos primeiros 60 caracteres
+  para o novo limite `skills.index_desc_limit = 60` do Hermes `v1.0.0`, suporte a `API_SERVER_HOST` /
+  `API_SERVER_PORT` em `runtime.gateway_url()`, e nova verificação `check_sibling_profiles()` (`profile fleet`)
+  em `hermes atlas doctor` que detecta imediatamente perfis irmãos (`~/.hermes/profiles/*`) desatualizados.
+
 ## [1.2.1] - 2026-12-08
 
 Restauração integral do contrato público `1.2` (`atlas_*`, toolset `atlas`, `hermes atlas`, `/atlas`

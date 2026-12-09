@@ -47,9 +47,15 @@ def search(q='', category=''):
     if direct:
         return direct
     tokens = [tok for tok in re.findall(r'[a-z0-9_]+', query) if tok not in _CONNECTORS]
-    if len(tokens) < 2:
-        return []
-    return [summary(item) for item in pool if all(tok in _haystack(item) for tok in tokens)]
+    if len(tokens) >= 2:
+        multi = [summary(item) for item in pool if all(tok in _haystack(item) for tok in tokens)]
+        if multi:
+            return multi
+    if tokens:
+        return [summary(item) for item in pool
+                if any(tok in _SYNONYMS.get(item['type'], ()) or tok.rstrip('s') in _SYNONYMS.get(item['type'], ())
+                       for tok in tokens)]
+    return []
 
 
 def categories():
@@ -114,6 +120,7 @@ _STOP = {'com', 'dos', 'das', 'para', 'por', 'uma', 'campo', 'grafico', 'control
 _GENERIC_KINDS = {'text', 'map', 'code', 'quote', 'image', 'video', 'audio', 'cards', 'form', 'table',
                   'chart', 'series', 'tree', 'matrix', 'calendar', 'progress', 'heading', 'markdown', 'document'}
 _SYNONYMS = {
+    'collection': {'catalogo', 'curadoria', 'filmes', 'filme', 'livros', 'produtos', 'recomendacoes', 'vitrine', 'movies', 'picks', 'thumbnails', 'miniaturas'},
     'gantt': {'cronograma', 'projeto', 'roadmap', 'sprint', 'prazo', 'prazos', 'schedule', 'milestone', 'marcos'},
     'calendar': {'agenda', 'calendario', 'eventos', 'feriados', 'reunioes', 'mensal', 'compromissos'},
     'matrix': {'prioridade', 'prioridades', 'eisenhower', 'urgencia', 'importancia', 'quadrante', 'swot', 'risco'},
@@ -123,14 +130,27 @@ _SYNONYMS = {
     'calculator': {'calculadora', 'simulador', 'juros', 'compostos', 'parcelas', 'dividir', 'compound'},
     'series': {'evolucao', 'historico', 'tendencia', 'mensal', 'receita', 'vendas', 'trend', 'revenue'},
     'donut': {'proporcao', 'fatia', 'participacao', 'distribuicao', 'share', 'breakdown'},
+    'treemap': {'alocacao', 'composicao', 'area', 'peso', 'portfolio', 'hierarchy'},
     'funnel': {'funil', 'conversao', 'pipeline', 'etapas'},
     'waterfall': {'cascata', 'variacao', 'fluxo', 'bridge'},
-    'radar': {'competencias', 'habilidades', 'perfil', 'avaliacao'},
+    'radar': {'competencias', 'habilidades', 'perfil', 'avaliacao', 'spider'},
+    'scatter': {'dispersao', 'correlacao', 'pontos', 'xy', 'correlation'},
+    'bubble': {'bolhas', 'tres', 'dimensoes', 'clusters'},
+    'heatmap': {'calor', 'intensidade', 'grade', 'horarios', 'cohort'},
+    'histogram': {'frequencia', 'faixas', 'amostras', 'bins', 'latencia'},
+    'sparkline': {'micrografico', 'tendencia', 'compacto', 'pulso'},
+    'gauge': {'medidor', 'velocimetro', 'meta', 'capacidade', 'sla'},
     'comparison': {'comparar', 'comparativo', 'versus', 'planos', 'alternativas', 'pros', 'contras'},
     'decision_tree': {'decisao', 'diagnostico', 'triagem', 'fluxograma', 'troubleshoot'},
     'flashcards': {'estudo', 'estudar', 'revisao', 'cartoes', 'memorizar'},
     'quiz': {'simulado', 'pergunta', 'teste', 'questao', 'prova'},
-    'poll': {'enquete', 'votacao', 'pesquisa'},
+    'poll': {'enquete', 'votacao', 'pesquisa', 'voto'},
+    'entity': {'ficha', 'entidade', 'biografia', 'empresa', 'autor', 'ator', 'diretor'},
+    'product': {'produto', 'compra', 'preco', 'loja', 'sku', 'oferta'},
+    'glossary': {'glossario', 'termos', 'dicionario', 'conceitos', 'siglas'},
+    'bibliography': {'bibliografia', 'referencias', 'fontes', 'citacoes', 'artigos'},
+    'gallery': {'galeria', 'fotos', 'imagens', 'album', 'mosaico'},
+    'carousel': {'carrossel', 'slides', 'destaques', 'passos'},
     'route': {'roteiro', 'itinerario', 'paradas', 'trajeto'},
     'places': {'lugares', 'restaurantes', 'hoteis', 'enderecos', 'guia'},
     'dashboard': {'painel', 'kpis', 'indicadores', 'metricas', 'executivo'},

@@ -291,7 +291,7 @@ def check_install_record():
 
 
 def check_desktop_extension():
-    """1.2.1: when Hermes Desktop has a ``desktop-plugins`` folder, check whether Atlas is reconciled."""
+    """1.2.1+: when Hermes Desktop/Webapp has a ``desktop-plugins`` folder, check whether Atlas is reconciled."""
     from .runtime import profile_home
 
     bundle = ROOT / "desktop" / "plugin.js"
@@ -301,11 +301,11 @@ def check_desktop_extension():
     hermes_root = home.parent.parent if home.parent.name == "profiles" else home
     desktop_dir = hermes_root / "desktop-plugins"
     if not desktop_dir.is_dir():
-        return OK, "desktop extension", "desktop/plugin.js ready (Hermes Desktop reconciles desktop-plugins/ on launch)"
+        return OK, "desktop extension", "desktop/plugin.js ready (Hermes Desktop/Webapp reconciles desktop-plugins/ on launch)"
     deployed = desktop_dir / PLUGIN_NAME / "plugin.js"
     if not deployed.is_file():
         return WARN, "desktop extension", (
-            f"{deployed} is missing: open Capabilities > Plugins > Rescan in Hermes Desktop or Webapp"
+            f"{deployed} is missing: open Hermes Market > Plugins (or Capabilities > Plugins > Rescan) in Desktop/Webapp"
         )
     try:
         same = hashlib.sha256(deployed.read_bytes()).digest() == hashlib.sha256(bundle.read_bytes()).digest()
@@ -313,9 +313,45 @@ def check_desktop_extension():
         return WARN, "desktop extension", f"cannot read {deployed}: {exc}"
     if not same:
         return WARN, "desktop extension", (
-            f"{deployed} is out of date with desktop/plugin.js: open Capabilities > Plugins > Rescan in Hermes Desktop"
+            f"{deployed} is out of date with desktop/plugin.js: open Hermes Market > Plugins (or Capabilities > Plugins > Rescan)"
         )
     return OK, "desktop extension", f"reconciled in {deployed.parent}"
+
+
+def check_sibling_profiles():
+    """1.2.4: detect version/commit drift of ``atlas-intelligent-ui`` across sibling Hermes profiles."""
+    from .runtime import profile_home
+
+    home = profile_home()
+    hermes_root = home.parent.parent if home.parent.name == "profiles" else home
+    profiles_dir = hermes_root / "profiles"
+    if not profiles_dir.is_dir():
+        return OK, "profile fleet", "single-profile installation"
+    candidates = [("default", hermes_root / "plugins" / PLUGIN_NAME)]
+    try:
+        for child in sorted(profiles_dir.iterdir()):
+            if child.is_dir() and not child.name.startswith("."):
+                candidates.append((child.name, child / "plugins" / PLUGIN_NAME))
+    except OSError:
+        return OK, "profile fleet", "profiles directory unreadable"
+    installed = [(prof, path) for prof, path in candidates if (path / "plugin.yaml").is_file()]
+    if len(installed) <= 1:
+        return OK, "profile fleet", f"installed in {len(installed)} profile"
+    my_ver = __version__
+    my_head = _git_head(ROOT)
+    drifted = []
+    for prof, path in installed:
+        ver = manifest_field((path / "plugin.yaml").read_text(encoding="utf-8"), "version")
+        head = _git_head(path)
+        if ver and ver != my_ver:
+            drifted.append(f"{prof} ({ver})")
+        elif my_head and head and head != my_head:
+            drifted.append(f"{prof} ({head[:7]})")
+    if drifted:
+        return WARN, "profile fleet", (
+            f"out of sync with {my_ver} in: {', '.join(drifted)} — run `hermes -p <profile> plugins update {PLUGIN_NAME}`"
+        )
+    return OK, "profile fleet", f"{len(installed)} profiles aligned on {my_ver}"
 
 
 def check_toolset():
@@ -357,7 +393,8 @@ def check_gateway():
 def run(live=False):
     """``[(status, name, detail)]`` for every check; *live* also contacts the Hermes API server."""
     checks = [check_versions, check_files, check_assets, check_manifest_tools, check_http_stack, check_catalog,
-              check_store, check_legacy, check_install_record, check_desktop_extension, check_reach, check_toolset]
+              check_store, check_legacy, check_install_record, check_desktop_extension, check_sibling_profiles,
+              check_reach, check_toolset]
     if live:
         checks.append(check_gateway)
     results = []

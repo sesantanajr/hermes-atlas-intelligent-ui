@@ -11,6 +11,7 @@ import type { Block, CollectionItem, Interaction } from "../types";
 import "./collection.css";
 import cinema from "./cinema.webp";
 import { CanvasLink } from "./CanvasLink";
+import { ThumbnailArt, inferThumbnailTheme } from "./thumbnails";
 import { formatNumber, intlLocale, t } from "../i18n";
 
 type CollectionBlock = Extract<Block, { type: "collection" }>;
@@ -34,19 +35,25 @@ function externalUrl(value: string | null | undefined, image = false) {
   return null;
 }
 
+const PHOTO_SLICES = new Set(["coast", "orbit", "rain", "dining"]);
+
 // An image can contact its origin only after a click. Key the component by URL
 // so permission to show one image cannot carry over to a different origin.
-function Cover({ item }: { item: CollectionItem }) {
+function Cover({
+  item,
+  index,
+  bulkApproved,
+}: {
+  item: CollectionItem;
+  index: number;
+  bulkApproved: boolean;
+}) {
   const [status, setStatus] = useState<"placeholder" | "loaded" | "error">(
     "placeholder",
   );
   const url = externalUrl(item.image_url, true);
-  const initials = item.title
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("");
-  if (url && status === "loaded") {
+  const shouldLoad = !!url && status !== "error" && (status === "loaded" || bulkApproved);
+  if (shouldLoad && url) {
     return (
       <div className="collection-cover">
         <img
@@ -59,14 +66,18 @@ function Cover({ item }: { item: CollectionItem }) {
       </div>
     );
   }
-  const coverStyle = item.illustration
+  const usePhotoSlice = !!item.illustration && PHOTO_SLICES.has(item.illustration);
+  const coverStyle = usePhotoSlice
     ? ({ ["--cover-image" as string]: `url("${cinema}")` } as React.CSSProperties)
     : undefined;
+  const artTheme = inferThumbnailTheme(item, index);
   return (
-    <div className="collection-cover" data-illustration={item.illustration || undefined} style={coverStyle}>
-      {!item.illustration && <span className="collection-monogram" aria-hidden="true">
-        {initials}
-      </span>}
+    <div
+      className="collection-cover"
+      data-illustration={usePhotoSlice ? item.illustration || undefined : undefined}
+      style={coverStyle}
+    >
+      {!usePhotoSlice && <ThumbnailArt theme={artTheme} title={item.title} />}
       {url && (
         <button
           type="button"
@@ -181,12 +192,17 @@ function ComparisonTable({ items }: { items: CollectionItem[] }) {
 
 export function CollectionView({ block, state, change, onAction }: Props) {
   const [comparing, setComparing] = useState(false);
+  const [approvedUrls, setApprovedUrls] = useState<Record<string, true>>({});
   const rail = useRef<HTMLDivElement>(null);
   const [railEdges, setRailEdges] = useState({ left: false, right: false });
   const selectedIds = state.selected_ids ?? [];
   const selected = selectedIds.flatMap((id) =>
     block.items.filter((item) => item.id === id),
   );
+  const externalUrls = block.items
+    .map((item) => externalUrl(item.image_url, true)?.href)
+    .filter((u): u is string => !!u);
+  const pendingUrls = externalUrls.filter((u) => !approvedUrls[u]);
   const sort = state.collection_sort ?? "original";
   const sorted = [...block.items];
   if (sort === "score")
@@ -269,6 +285,21 @@ export function CollectionView({ block, state, change, onAction }: Props) {
             </select>
           </label>
         )}
+        {!compareOpen && pendingUrls.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              setApprovedUrls((prev) => {
+                const next = { ...prev };
+                for (const u of pendingUrls) next[u] = true;
+                return next;
+              })
+            }
+          >
+            <ImageIcon size={16} />
+            {t("Carregar miniaturas ({n})", { n: pendingUrls.length })}
+          </button>
+        )}
         <button
           type="button"
           disabled={count < 2}
@@ -320,14 +351,21 @@ export function CollectionView({ block, state, change, onAction }: Props) {
         >
           {sorted.map((item) => {
             const isSelected = selectedIds.includes(item.id);
+            const itemIndex = block.items.indexOf(item);
+            const itemHref = externalUrl(item.image_url, true)?.href;
             return (
               <article
                 key={item.id}
                 className="collection-card"
                 data-selected={isSelected}
-                data-tone={block.items.indexOf(item) % 4}
+                data-tone={itemIndex % 4}
               >
-                <Cover key={item.image_url || item.id} item={item} />
+                <Cover
+                  key={item.image_url || item.id}
+                  item={item}
+                  index={itemIndex >= 0 ? itemIndex : 0}
+                  bulkApproved={!!(itemHref && approvedUrls[itemHref])}
+                />
                 <div className="collection-card-body">
                   <h4>{item.title}</h4>
                   {item.score != null && (

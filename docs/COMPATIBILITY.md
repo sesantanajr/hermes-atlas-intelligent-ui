@@ -1,6 +1,6 @@
 # Compatibilidade com o Hermes Agent
 
-O Atlas Intelligent UI 1.2.1 (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"`.
+O Atlas Intelligent UI 1.2.4 (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"` e é integralmente validado para o **Hermes Agent `v1.0.0` (*The Olympus Release*)**.
 Tudo o que surgiu depois disso é detectado em tempo de execução: num Hermes mais antigo, o recurso
 correspondente simplesmente não aparece, e o resto funciona.
 

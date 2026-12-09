@@ -82,6 +82,27 @@ def explain(error, limit=8):
 
 
 _VALID_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
+_VALID_ILLUSTRATIONS = {
+    "", "coast", "orbit", "rain", "dining", "cinema", "horror", "scifi", "music",
+    "book", "tech", "cloud", "security", "finance", "shopping", "travel", "health",
+}
+_ILLUSTRATION_ALIASES = {
+    "movie": "cinema", "movies": "cinema", "film": "cinema", "filme": "cinema", "filmes": "cinema", "drama": "cinema",
+    "terror": "horror", "thriller": "horror", "suspense": "horror", "dark": "horror", "mystery": "horror",
+    "sci-fi": "scifi", "space": "scifi", "futuro": "scifi", "cosmos": "orbit",
+    "song": "music", "audio": "music", "podcast": "music", "musica": "music",
+    "livro": "book", "books": "book", "reading": "book", "paper": "book",
+    "code": "tech", "software": "tech", "ai": "tech", "ia": "tech", "dev": "tech",
+    "azure": "cloud", "aws": "cloud", "gcp": "cloud", "m365": "cloud", "server": "cloud", "infra": "cloud",
+    "cyber": "security", "intune": "security", "defender": "security", "seguranca": "security",
+    "finops": "finance", "budget": "finance", "money": "finance", "orcamento": "finance",
+    "product": "shopping", "store": "shopping", "loja": "shopping", "produto": "shopping",
+    "trip": "travel", "viagem": "travel", "hotel": "travel", "city": "travel",
+    "medical": "health", "fitness": "health", "saude": "health",
+    "food": "dining", "restaurant": "dining", "restaurante": "dining", "cafe": "dining",
+    "beach": "coast", "sea": "coast", "nature": "coast", "praia": "coast",
+    "weather": "rain", "storm": "rain", "clima": "rain",
+}
 _LIST_FIELD_ALIASES = {
     "facts": ("entries", ("items",)),
     "glossary": ("entries", ("items",)),
@@ -92,6 +113,10 @@ _LIST_FIELD_ALIASES = {
     "article": ("sections", ("items",)),
     "chart": ("points", ("items", "data")),
     "sparkline": ("points", ("items", "data")),
+    "scatter": ("points", ("items", "data")),
+    "bubble": ("points", ("items", "data")),
+    "histogram": ("samples", ("values", "data", "items")),
+    "radar": ("axes", ("items", "points", "data")),
     "donut": ("items", ("points", "data")),
     "pie": ("items", ("points", "data")),
     "treemap": ("items", ("points", "data")),
@@ -106,6 +131,16 @@ _LIST_FIELD_ALIASES = {
     "calendar": ("events", ("items",)),
     "gantt": ("tasks", ("items",)),
     "tree": ("nodes", ("items",)),
+    "kanban": ("tasks", ("items", "cards")),
+    "flashcards": ("items", ("cards",)),
+    "quiz": ("options", ("items", "choices")),
+    "poll": ("options", ("items", "choices")),
+    "single_choice": ("options", ("items", "choices")),
+    "multi_choice": ("options", ("items", "choices")),
+    "segmented": ("options", ("items", "choices")),
+    "gallery": ("photos", ("images", "items")),
+    "product": ("variants", ("items", "options")),
+    "entity": ("attributes", ("items", "facts")),
 }
 _SUBITEM_ID_LISTS = {
     "collection": "items",
@@ -118,10 +153,14 @@ _SUBITEM_ID_LISTS = {
     "steps_list": "steps",
     "article": "sections",
     "flashcards": "items",
+    "quiz": "options",
     "map": "pins",
     "places": "places",
     "route": "items",
     "calendar": "events",
+    "gantt": "tasks",
+    "kanban": "tasks",
+    "product": "variants",
     "budget_planner": "items",
     "single_choice": "options",
     "multi_choice": "options",
@@ -159,6 +198,15 @@ def _alias(mapping, target, *sources):
                 return
 
 
+def _normalize_illustration(raw):
+    if not isinstance(raw, str):
+        return raw
+    cleaned = unicodedata.normalize("NFKD", raw.strip().casefold()).encode("ascii", "ignore").decode()
+    if cleaned in _VALID_ILLUSTRATIONS:
+        return cleaned
+    return _ILLUSTRATION_ALIASES.get(cleaned, raw)
+
+
 def normalize_canvas_input(data):
     """Normalize unambiguous LLM field-name aliases and lift block-level chrome hints into ``state``.
 
@@ -188,6 +236,8 @@ def normalize_canvas_input(data):
             state[bid] = state.pop(old_id)
 
         _alias(block, "title", "heading", "label")
+        if kind == "entity" and "title" not in block and isinstance(block.get("name"), str):
+            block["title"] = block["name"]
 
         # Lift block-level layout/note chrome hints into canvas.state[bid].
         if block.get("width") in ("auto", "half", "full"):
@@ -212,6 +262,11 @@ def normalize_canvas_input(data):
         elif kind == "quote":
             _alias(block, "quote", "text", "body")
             _alias(block, "attribution", "author")
+        elif kind == "gauge":
+            _alias(block, "value", "current")
+        elif kind == "progress":
+            _alias(block, "completed", "value", "current")
+            _alias(block, "total", "max")
 
         if kind in _LIST_FIELD_ALIASES:
             target_field, aliases = _LIST_FIELD_ALIASES[kind]
@@ -255,6 +310,15 @@ def normalize_canvas_input(data):
                     continue
                 _alias(item, "title", "name", "label")
                 _alias(item, "description", "body", "summary")
+                for media_key in ("poster", "thumbnail", "thumb", "image", "cover"):
+                    if media_key in item:
+                        val = item.pop(media_key)
+                        if isinstance(val, str) and val.startswith("https://") and "image_url" not in item:
+                            item["image_url"] = val
+                        elif isinstance(val, str) and "illustration" not in item:
+                            item["illustration"] = val
+                if "illustration" in item:
+                    item["illustration"] = _normalize_illustration(item["illustration"])
                 raw_score = item.get("score")
                 if isinstance(raw_score, str):
                     cleaned = raw_score.strip().removesuffix("%").strip()
@@ -265,6 +329,90 @@ def normalize_canvas_input(data):
                 raw_src = item.get("source")
                 if isinstance(raw_src, str) and raw_src.startswith(("https://", "http://")):
                     item["source"] = {"title": "Fonte", "url": raw_src}
+        elif kind == "image" and "photo" not in block:
+            src = block.pop("src", None) or block.pop("url", None) or block.pop("image_url", None)
+            if isinstance(src, str):
+                photo = {"src": src, "alt": str(block.pop("alt", None) or block.get("title") or "Imagem")}
+                if isinstance(block.get("caption"), str):
+                    photo["caption"] = block.pop("caption")
+                block["photo"] = photo
+        elif kind == "gallery" and isinstance(block.get("photos"), list):
+            for photo in block["photos"]:
+                if isinstance(photo, dict):
+                    _alias(photo, "src", "url", "image_url")
+                    if "alt" not in photo:
+                        photo["alt"] = str(photo.get("caption") or block.get("title") or "Imagem")
+        elif kind in ("scatter", "bubble"):
+            block.setdefault("x_label", "X")
+            block.setdefault("y_label", "Y")
+        elif kind == "radar" and isinstance(block.get("axes"), list):
+            for axis in block["axes"]:
+                if isinstance(axis, dict):
+                    _alias(axis, "label", "name", "title")
+                    val = axis.get("value")
+                    if "max" not in axis and isinstance(val, (int, float)) and 0 <= val <= 100:
+                        axis["max"] = 100
+        elif kind == "entity":
+            if "name" not in block and isinstance(block.get("title"), str):
+                block["name"] = block["title"]
+            if "category" not in block:
+                block["category"] = "Perfil"
+            _alias(block, "summary", "description", "body", "text")
+            if isinstance(block.get("attributes"), list):
+                for attr in block["attributes"]:
+                    if isinstance(attr, dict):
+                        _alias(attr, "label", "key", "name")
+        elif kind == "product":
+            _alias(block, "description", "summary", "body")
+            _alias(block, "source_url", "url")
+            block.setdefault("currency", "BRL")
+            fallback_cents = block.pop("price_cents", 0) if isinstance(block.get("price_cents"), int) else 0
+            if isinstance(block.get("variants"), list):
+                for var in block["variants"]:
+                    if isinstance(var, dict):
+                        _alias(var, "label", "name", "title")
+                        var.setdefault("price_cents", fallback_cents)
+        elif kind == "flashcards" and isinstance(block.get("items"), list):
+            for card in block["items"]:
+                if isinstance(card, dict):
+                    _alias(card, "question", "front", "term", "title")
+                    _alias(card, "answer", "back", "definition", "body")
+        elif kind == "quiz":
+            _alias(block, "answer_id", "answer", "correct")
+            if isinstance(block.get("options"), list):
+                block["options"] = [{"label": opt} if isinstance(opt, str) else opt for opt in block["options"]]
+                for opt in block["options"]:
+                    if isinstance(opt, dict):
+                        _alias(opt, "label", "text", "title")
+        elif kind in ("poll", "single_choice", "multi_choice", "segmented"):
+            if "question" in block and isinstance(block["question"], str):
+                q_text = block.pop("question").strip()
+                if q_text and not block.get("title"):
+                    block["title"] = q_text
+            if isinstance(block.get("options"), list):
+                block["options"] = [{"label": opt} if isinstance(opt, str) else opt for opt in block["options"]]
+                for opt in block["options"]:
+                    if isinstance(opt, dict):
+                        _alias(opt, "label", "text", "title")
+        elif kind == "kanban":
+            if isinstance(block.get("columns"), list):
+                seen_cols = set()
+                norm_cols = []
+                for c_idx, col in enumerate(block["columns"], 1):
+                    if isinstance(col, str):
+                        norm_cols.append({"id": _slug_id(col, f"c{c_idx}", seen_cols), "label": col})
+                    elif isinstance(col, dict):
+                        _alias(col, "label", "title", "name")
+                        col["id"] = _slug_id(col.get("id") or col.get("label"), f"c{c_idx}", seen_cols)
+                        norm_cols.append(col)
+                    else:
+                        norm_cols.append(col)
+                block["columns"] = norm_cols
+            if isinstance(block.get("tasks"), list):
+                for task in block["tasks"]:
+                    if isinstance(task, dict):
+                        _alias(task, "label", "title", "name")
+                        _alias(task, "column", "status", "col")
         elif kind == "comparison" and isinstance(block.get("options"), list):
             for opt in block["options"]:
                 if isinstance(opt, dict):
@@ -321,8 +469,18 @@ def normalize_canvas_input(data):
                 if isinstance(sub, dict):
                     seed = sub.get("id")
                     if seed is None or seed == "":
-                        seed = sub.get("title") or sub.get("label") or f"i{s_idx}"
+                        seed = sub.get("title") or sub.get("label") or sub.get("question") or f"i{s_idx}"
                     sub["id"] = _slug_id(seed, f"i{s_idx}", seen_sub)
+
+        # If quiz.answer_id named the option label instead of its slugged id, align it cleanly.
+        if kind == "quiz" and isinstance(block.get("answer_id"), str) and isinstance(block.get("options"), list):
+            ans = block["answer_id"]
+            opt_ids = {opt.get("id") for opt in block["options"] if isinstance(opt, dict)}
+            if ans not in opt_ids:
+                for opt in block["options"]:
+                    if isinstance(opt, dict) and opt.get("label") == ans and isinstance(opt.get("id"), str):
+                        block["answer_id"] = opt["id"]
+                        break
 
     if state or "state" in out:
         out["state"] = state
