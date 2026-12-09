@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight, LayoutGrid, Search, Trash2, Upload } from "lucide-react";
+import { ThumbnailArt, inferThumbnailTheme } from "../blocks/thumbnails";
 import { intlLocale, t } from "../i18n";
 import type { Summary } from "../types";
 import type { useDirectory } from "./useDirectory";
@@ -53,18 +54,26 @@ export function LibraryView({
       </label>
       {records.error && <p role="alert">{records.error}</p>}
       <div className="saved-grid">
-        {records.rows.map((record) => (
+        {records.rows.map((record, idx) => (
           <article key={record.id} className="saved-card">
             <button className="saved-open" onClick={() => open(record.id)}>
-              <LayoutGrid size={20} />
-              <h3>{record.title}</h3>
-              <p>
-                {t("Versão {n}", { n: record.revision })} ·{" "}
-                {new Date(record.updated).toLocaleDateString(intlLocale())}
-              </p>
-              <span>
-                {t("Abrir canvas")} <ChevronRight size={16} />
-              </span>
+              <div className="saved-thumb" aria-hidden="true">
+                <ThumbnailArt
+                  theme={inferThumbnailTheme({ title: record.title }, idx)}
+                  title={record.title}
+                  compact
+                />
+              </div>
+              <div className="saved-meta">
+                <h3>{record.title}</h3>
+                <p>
+                  {t("Versão {n}", { n: record.revision })} ·{" "}
+                  {new Date(record.updated).toLocaleDateString(intlLocale())}
+                </p>
+                <span>
+                  {t("Abrir canvas")} <ChevronRight size={16} />
+                </span>
+              </div>
             </button>
             <button
               className="icon-button saved-delete"

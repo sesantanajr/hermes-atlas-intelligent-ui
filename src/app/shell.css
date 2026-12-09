@@ -889,6 +889,7 @@
 }
 .atlas-shell .saved-card {
   position: relative;
+  overflow: hidden;
   border: 1px solid var(--atlas-line);
   border-radius: var(--atlas-radius);
   background: var(--atlas-surface);
@@ -899,14 +900,26 @@
 }
 .atlas-shell .saved-open {
   display: grid;
-  gap: 6px;
+  gap: 0;
   width: 100%;
-  padding: 16px;
+  padding: 0;
   text-align: left;
   color: var(--atlas-accent-text);
 }
+.atlas-shell .saved-thumb {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid var(--atlas-line);
+  background: var(--atlas-surface-alt);
+}
+.atlas-shell .saved-meta {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 16px;
+}
 .atlas-shell .saved-open h3 {
-  margin-top: 6px;
+  margin-top: 0;
   padding-right: 22px;
   font-size: 15px;
   color: var(--atlas-text);
@@ -915,11 +928,11 @@
   font-size: 12.5px;
   color: var(--atlas-muted);
 }
-.atlas-shell .saved-open > span {
+.atlas-shell .saved-open .saved-meta > span {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 13px;
   font-weight: 500;
 }
@@ -927,6 +940,8 @@
   position: absolute;
   top: 8px;
   right: 8px;
+  background: color-mix(in srgb, var(--atlas-surface) 84%, transparent);
+  backdrop-filter: blur(4px);
   opacity: 0;
 }
 .atlas-shell .saved-card:hover .saved-delete,

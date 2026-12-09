@@ -53,9 +53,19 @@ def profile_name(home: Path | None = None) -> str:
 
 def gateway_url(home: Path | None = None) -> str:
     """Base URL of the Hermes API server for this profile (``.../v1``, no trailing slash)."""
+    explicit = setting("ATLAS_HERMES_URL").strip()
+    if explicit:
+        return explicit.rstrip("/")
     home = home or profile_home()
     prefix = "/p/" + quote(home.name, safe="") if home.parent.name == "profiles" else ""
-    return setting("ATLAS_HERMES_URL", DEFAULT_GATEWAY + prefix + "/v1").rstrip("/")
+    host = setting("API_SERVER_HOST").strip() or "127.0.0.1"
+    if host in ("0.0.0.0", "::"):
+        host = "127.0.0.1"
+    elif ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    port_raw = setting("API_SERVER_PORT").strip()
+    base = f"http://{host}:{int(port_raw)}" if port_raw.isdigit() and 1 <= int(port_raw) <= 65535 else DEFAULT_GATEWAY
+    return (base + prefix + "/v1").rstrip("/")
 
 
 def api_server_key() -> str:

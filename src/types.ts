@@ -1,4 +1,5 @@
 import type { SeriesBlock, SeriesState } from "./blocks/seriesTypes";
+import type { IllustrationTheme } from "./blocks/thumbnails";
 import type { ExploreBlock, ExploreInteraction } from "./blocks/exploreTypes";
 import type { SpatialBlock } from "./blocks/spatial";
 import type { FlashcardsBlock, StudyInteraction } from "./blocks/study";
@@ -23,7 +24,7 @@ export type CollectionItem = {
   score?: number | null;
   source?: { title: string; url: string } | null;
   image_url?: string | null;
-  illustration?: "coast" | "orbit" | "rain" | "dining" | null;
+  illustration?: IllustrationTheme | null;
 };
 export type Block = Base &
   (

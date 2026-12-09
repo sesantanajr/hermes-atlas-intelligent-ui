@@ -288,3 +288,22 @@
 .atlas-app .ae-bibliography cite {
   overflow-wrap: anywhere;
 }
+.atlas-app .ae-entity-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.atlas-app .ae-entity-head h4 {
+  margin: 0.15rem 0 0;
+}
+.atlas-app .ae-entity-thumb {
+  width: 76px;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: var(--atlas-surface-alt);
+}
+

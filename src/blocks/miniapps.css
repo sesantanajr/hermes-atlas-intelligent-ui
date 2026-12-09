@@ -66,6 +66,13 @@
   display: grid;
   gap: 0.65rem;
 }
+.atlas-product-thumb {
+  aspect-ratio: 16 / 7;
+  max-height: 150px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--atlas-line);
+}
 .atlas-product output {
   font-size: 1.65rem;
   font-weight: 700;
