@@ -125,12 +125,9 @@ export const en: Record<string, string> = {
   "O que vamos explorar hoje?": "What shall we explore today?",
   "Anexar texto, Markdown, CSV ou JSON": "Attach text, Markdown, CSV or JSON",
   "Anexar arquivos": "Attach files",
-  "Anexar texto": "Attach text",
   "Interromper resposta": "Stop the reply",
   "Enviar mensagem": "Send message",
   "Enviar à sessão ativa do Desktop": "Send to the active Desktop session",
-  "Enter para enviar · Shift + Enter para nova linha":
-    "Enter to send · Shift + Enter for a new line",
   "A execução continua no Hermes": "The run continues in Hermes",
 
   // Home

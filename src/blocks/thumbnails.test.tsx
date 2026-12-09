@@ -120,3 +120,80 @@ it("renders automatic vector posters on collection, entity, and product blocks a
     screen.getByRole("button", { name: "Carregar miniaturas (1)" }),
   ).toBeTruthy();
 });
+
+it("auto-renders trusted Wikimedia/TMDB posters immediately in vertical stacked editorial list layout and toggles to grid", () => {
+  const canvas: CanvasData = {
+    schema_version: "1.0",
+    id: "editorial-movies",
+    title: "Melhores filmes de 2026",
+    description: "",
+    blocks: [
+      {
+        type: "collection",
+        id: "top",
+        title: "Seleção",
+        items: [
+          {
+            id: "odyssey",
+            title: "A Odisseia",
+            description: "Jornada épica dirigida por Christopher Nolan.",
+            image_url: "https://upload.wikimedia.org/wikipedia/pt/6/6d/A_Odisseia.webp",
+            metadata: {
+              Gênero: "Fantasia, aventura e épico histórico",
+              "Onde assistir": "Apple TV e Prime Video",
+            },
+          },
+          {
+            id: "hail-mary",
+            title: "Devoradores de Estrelas",
+            description: "Missão espacial para salvar a humanidade.",
+            image_url: "https://image.tmdb.org/t/p/w500/hail-mary.jpg",
+            metadata: {
+              Gênero: "Ficção científica e aventura",
+              "Onde assistir": "Cinemas",
+            },
+          },
+        ],
+      },
+      {
+        type: "entity",
+        id: "nolan",
+        title: "Diretor",
+        name: "Christopher Nolan",
+        category: "Cineasta",
+        summary: "Diretor britânico.",
+        image_url: "https://thumb.wikimedia.org/wikipedia/commons/9/95/Nolan.jpg",
+      },
+    ],
+  };
+
+  const { container } = render(<Canvas canvas={canvas} />);
+
+  // Zero clicks required: all 3 trusted-CDN posters/photos render immediately with no-referrer.
+  const imgs = container.querySelectorAll("img");
+  expect(imgs.length).toBe(3);
+  expect(imgs[0]?.getAttribute("referrerpolicy")).toBe("no-referrer");
+  expect(screen.queryByText(/Carregar miniaturas/)).toBeNull();
+
+  // Default layout is clean vertical stacked list ("list") with lifted subtitle and inline metadata.
+  expect(
+    container.querySelector('.collection-cards[data-layout="list"]'),
+  ).not.toBeNull();
+  expect(
+    container.querySelector(".collection-subtitle")?.textContent,
+  ).toBe("Fantasia, aventura e épico histórico");
+  expect(
+    container.querySelector(".collection-fact dt")?.textContent,
+  ).toBe("Onde assistir:");
+
+  // User can switch to horizontal grid and back to list.
+  fireEvent.click(screen.getByRole("button", { name: "Ver em grade" }));
+  expect(
+    container.querySelector('.collection-cards[data-layout="grid"]'),
+  ).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Ver em lista" }));
+  expect(
+    container.querySelector('.collection-cards[data-layout="list"]'),
+  ).not.toBeNull();
+});
+

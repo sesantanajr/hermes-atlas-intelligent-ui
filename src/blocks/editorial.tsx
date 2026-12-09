@@ -1,7 +1,11 @@
 import React, { useId, useRef } from "react";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { CanvasLink } from "./CanvasLink";
-import { ThumbnailArt, inferThumbnailTheme } from "./thumbnails";
+import {
+  ThumbnailArt,
+  inferThumbnailTheme,
+  isTrustedThumbnailHost,
+} from "./thumbnails";
 import type { Interaction } from "../types";
 import { intlLocale, msg, t } from "../i18n";
 import "./editorial.css";
@@ -46,6 +50,7 @@ export type EditorialBlock = { id: string; title: string } & (
       summary: string;
       attributes?: Fact[];
       url?: string | null;
+      image_url?: string | null;
     }
   | { type: "document"; body: string }
 );
@@ -480,20 +485,45 @@ export function EditorialView({ block, state, change, onAction }: Props) {
           ))}
         </ol>
       );
-    case "entity":
+    case "entity": {
+      let trustedImg: string | null = null;
+      if (block.image_url) {
+        try {
+          const parsed = new URL(block.image_url);
+          if (
+            parsed.protocol === "https:" &&
+            !parsed.username &&
+            !parsed.password &&
+            isTrustedThumbnailHost(parsed.hostname)
+          ) {
+            trustedImg = parsed.href;
+          }
+        } catch {
+          trustedImg = null;
+        }
+      }
       return (
         <article className="ae-entity">
           <div className="ae-entity-head">
             <div className="ae-entity-thumb" aria-hidden="true">
-              <ThumbnailArt
-                theme={inferThumbnailTheme({
-                  title: block.name,
-                  category: block.category,
-                  description: block.summary,
-                })}
-                title={block.name}
-                compact
-              />
+              {trustedImg ? (
+                <img
+                  src={trustedImg}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                />
+              ) : (
+                <ThumbnailArt
+                  theme={inferThumbnailTheme({
+                    title: block.name,
+                    category: block.category,
+                    description: block.summary,
+                  })}
+                  title={block.name}
+                  compact
+                />
+              )}
             </div>
             <div>
               <div className="ae-byline">{block.category}</div>
@@ -530,6 +560,7 @@ export function EditorialView({ block, state, change, onAction }: Props) {
           </div>
         </article>
       );
+    }
     case "document": {
       const draft = values.draft ?? block.body;
       const count = draft.trim().split(/\s+/u).filter(Boolean).length;

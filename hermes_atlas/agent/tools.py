@@ -232,6 +232,7 @@ class Toolbox:
                 "next": "Shapes are included inline; call atlas_components(types=[...]) only if you need examples."}
 
     def render(self, args, **kwargs):
+        from . import thumbnails
         data = args.get("canvas")
         if data is None and isinstance(args.get("title"), str) and isinstance(args.get("blocks"), list):
             data = {k: v for k, v in args.items() if k != "expected_revision"}
@@ -239,12 +240,13 @@ class Toolbox:
             raise ToolError("`canvas` must be an object with `title` and `blocks`.")
         store = _store()
         expected = args.get("expected_revision", 0)
-        if type(expected) is int and expected > 0 and isinstance(data.get("id"), str):
+        prepared = thumbnails.enrich_canvas_thumbnails(canvas_ops.normalize_canvas_input(data))
+        if type(expected) is int and expected > 0 and isinstance(prepared.get("id"), str):
             # Atlas 0.x let atlas_render replace a canvas; keep that working for saved prompts.
-            canvas = canvas_ops.validate(data)
+            canvas = canvas_ops.validate(prepared)
             verb = "updated"
         else:
-            canvas = canvas_ops.validate({**data, "id": canvas_ops.new_id()})
+            canvas = canvas_ops.validate({**prepared, "id": canvas_ops.new_id()})
             expected, verb = 0, "created"
         record = _save(store, canvas, expected)
         if verb == "updated":
@@ -252,6 +254,7 @@ class Toolbox:
         return self._saved(store, record, kwargs, verb)
 
     def update(self, args, **kwargs):
+        from . import thumbnails
         canvas_id = _canvas_id(args.get("id"))
         expected = _revision(args.get("expected_revision"), "expected_revision")
         if expected is None:
@@ -265,7 +268,10 @@ class Toolbox:
                             "turn changed it. Read it again with atlas_get, then retry.")
         live = store.live_state(current)
         base = live["canvas"] if live else current["canvas"]
-        canvas = canvas_ops.validate(canvas_ops.apply_operations(base, args.get("operations")))
+        patched = thumbnails.enrich_canvas_thumbnails(
+            canvas_ops.normalize_canvas_input(canvas_ops.apply_operations(base, args.get("operations")))
+        )
+        canvas = canvas_ops.validate(patched)
         record = _save(store, canvas, expected)
         store.sync_after_save(record, previous_revision=expected)
         return self._saved(store, record, kwargs, "updated")

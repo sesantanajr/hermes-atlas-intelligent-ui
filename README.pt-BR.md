@@ -7,7 +7,7 @@
 **[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.4-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.2.5-0b7a5c)
 ![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
 [![Hermes Agent >= 0.21.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
@@ -39,7 +39,7 @@ flowchart LR
 
 ---
 
-## Por que usar na versão `1.2.4`?
+## Por que usar na versão `1.2.5`?
 
 | Capacidade | O que entrega na prática |
 | --- | --- |

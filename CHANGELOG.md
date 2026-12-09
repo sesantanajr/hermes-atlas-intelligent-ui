@@ -3,6 +3,17 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.5] - 2026-12-09
+
+Layout editorial empilhado estilo ChatGPT (`um abaixo do outro`) com **miniaturas fotográficas/pôsteres reais automáticos** (zero cliques para CDNs públicas confiáveis + resolvedor paralelo Wikimedia), remoção de bordas duplas/triplas nos canvases embutidos no chat, composer minimalista em linha única e **Fast-Path Zero-Extra-Turn** nos schemas das ferramentas para respostas muito mais rápidas.
+
+### Adicionado e Evoluído
+
+- **Lista editorial empilhada por padrão (`um abaixo do outro`) + alternância Lista/Grade (`src/blocks/collection.tsx`, `src/blocks/collection.css`, `src/host/viewer.css`):** `collection` passa a exibir itens empilhados verticalmente por padrão com pôster `2:3` à esquerda, numeração + título limpo, subtítulo automático de gênero/categoria (`Gênero`, `Categoria`, `Tipo`), sinopse legível em largura total e metadados inline destacados (`Onde assistir:`, `Direção:`, etc.), sem caixas aninhadas nem truncamento horizontal, mantendo botão discreto para alternar para `Grade`.
+- **Resolvedor paralelo automático de pôsteres/miniaturas reais + auto-load seguro em CDNs confiáveis (`hermes_atlas/agent/thumbnails.py`, `hermes_atlas/agent/tools.py`, `src/blocks/thumbnails.tsx`, `src/blocks/editorial.tsx`):** `atlas_render` e `atlas_update` resolvem automaticamente em paralelo (`ThreadPoolExecutor`, teto de `1,8s`, cache LRU) pôsteres e fotos oficiais via API `pageimages` da Wikipédia PT/EN (incluindo redirecionamentos PT↔EN como *Devoradores de Estrelas* → *Project Hail Mary*), e o frontend renderiza `<img>` imediatamente para CDNs estáticas confiáveis (`upload.wikimedia.org`, `thumb.wikimedia.org`, `image.tmdb.org`, `*.mzstatic.com`, `m.media-amazon.com`, `covers.openlibrary.org`, etc.) mantendo `referrerPolicy="no-referrer"` e consentimento explícito para origens desconhecidas.
+- **Composer minimalista em pílula de linha única e moldura embutida sem excesso de bordas (`src/app/Composer.tsx`, `src/app/shell.css`, `src/host/viewer.css`):** reduz drasticamente a altura vertical ocupada pelo campo *Pergunte ao Atlas* (`rows=1` auto-expansível, clipe e botão circular inline) e elimina bordas duplas em blocos editoriais embutidos no chat (`.atlas-viewer.framed`).
+- **Fast-Path Zero-Extra-Turn para reduzir etapas de raciocínio do modelo (`hermes_atlas/agent/tool_schemas.py`, `skills/canvas/SKILL.md`):** inclui as assinaturas compactas dos blocos principais diretamente na definição de `atlas_render` (`< 4.500` bytes totais) e instrui o modelo a executar 1 lote curto de busca sem *scraping* individual por item e sem chamadas prévias a `skill_view` / `atlas_components`.
+
 ## [1.2.4] - 2026-12-09
 
 Miniaturas visuais automáticas em todos os cartões, fichas, produtos e biblioteca, carregamento de

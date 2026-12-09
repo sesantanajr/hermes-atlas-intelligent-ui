@@ -46,14 +46,14 @@ export function Composer({
     const el = input.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(240, Math.max(62, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(200, Math.max(38, el.scrollHeight))}px`;
   }, [draft, input]);
 
   return (
     <div className="composer-wrap">
       {context && (
         <div className="context-chip" title={`${context.title} · ${context.state}`}>
-          <LayoutGrid size={14} />{" "}
+          <LayoutGrid size={13} />{" "}
           <span>
             {t("Canvas em contexto")}: {context.title} · {context.state}
           </span>
@@ -78,10 +78,25 @@ export function Composer({
           send();
         }}
       >
+        <label className="icon-button composer-attach" title={t("Anexar texto, Markdown, CSV ou JSON")}>
+          <Paperclip size={17} />
+          <input
+            aria-label={t("Anexar arquivos")}
+            disabled={!ready || submitting}
+            className="hidden-file"
+            type="file"
+            multiple
+            accept=".txt,.md,.csv,.json,.log"
+            onChange={(e) => {
+              attach(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
         <textarea
           ref={input}
           id="atlas-prompt"
-          rows={2}
+          rows={1}
           disabled={!ready || submitting}
           aria-label={t("Mensagem para o Hermes")}
           placeholder={t("O que vamos explorar hoje?")}
@@ -95,46 +110,26 @@ export function Composer({
             }
           }}
         />
-        <div>
-          <span>
-            <label className="icon-button" title={t("Anexar texto, Markdown, CSV ou JSON")}>
-              <Paperclip size={18} />
-              <input
-                aria-label={t("Anexar arquivos")}
-                disabled={!ready || submitting}
-                className="hidden-file"
-                type="file"
-                multiple
-                accept=".txt,.md,.csv,.json,.log"
-                onChange={(e) => {
-                  attach(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <span>{t("Anexar texto")}</span>
-          </span>
-          {busy ? (
-            <button
-              type="button"
-              className="send"
-              aria-label={t("Interromper resposta")}
-              disabled={!canStop}
-              onClick={stop}
-            >
-              <Square size={16} />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className="send"
-              aria-label={t("Enviar mensagem")}
-              disabled={!draft.trim() || !ready}
-            >
-              <ArrowUp size={19} />
-            </button>
-          )}
-        </div>
+        {busy ? (
+          <button
+            type="button"
+            className="send"
+            aria-label={t("Interromper resposta")}
+            disabled={!canStop}
+            onClick={stop}
+          >
+            <Square size={15} />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="send"
+            aria-label={t("Enviar mensagem")}
+            disabled={!draft.trim() || !ready}
+          >
+            <ArrowUp size={17} />
+          </button>
+        )}
       </form>
       {nativeSend && (
         <button
@@ -145,10 +140,11 @@ export function Composer({
           {t("Enviar à sessão ativa do Desktop")}
         </button>
       )}
-      <p>
-        {t("Enter para enviar · Shift + Enter para nova linha")}{" "}
-        <span>{busy ? t("A execução continua no Hermes") : ""}</span>
-      </p>
+      {busy && (
+        <p className="composer-status">
+          <span>{t("A execução continua no Hermes")}</span>
+        </p>
+      )}
     </div>
   );
 }

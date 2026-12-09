@@ -19,7 +19,8 @@ def make_host(**kwargs):
 
 
 def test_version_124_and_hermes_v100_skill_index_frontloading():
-    assert hermes_atlas.__version__ == "1.2.4"
+    parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
+    assert parts[:2] == (1, 2) and parts >= (1, 2, 4)
     skill_path = ROOT / "skills" / "canvas" / "SKILL.md"
     raw = skill_path.read_bytes()
     text = raw.decode("utf-8")
@@ -149,13 +150,14 @@ def test_runtime_gateway_url_honors_api_server_port_and_sibling_profiles(tmp_pat
 
 
 def test_doctor_detects_sibling_profile_version_drift(isolated_hermes_home, monkeypatch):
+    cur = hermes_atlas.__version__
     default_plugin = isolated_hermes_home / "plugins" / doctor.PLUGIN_NAME
     sibling_ok = isolated_hermes_home / "profiles" / "atlas-ai" / "plugins" / doctor.PLUGIN_NAME
     sibling_stale = isolated_hermes_home / "profiles" / "atlas-search" / "plugins" / doctor.PLUGIN_NAME
     for folder in (default_plugin, sibling_ok, sibling_stale):
         folder.mkdir(parents=True, exist_ok=True)
-    (default_plugin / "plugin.yaml").write_text('name: atlas-intelligent-ui\nversion: "1.2.4"\n', encoding="utf-8")
-    (sibling_ok / "plugin.yaml").write_text('name: atlas-intelligent-ui\nversion: "1.2.4"\n', encoding="utf-8")
+    (default_plugin / "plugin.yaml").write_text(f'name: atlas-intelligent-ui\nversion: "{cur}"\n', encoding="utf-8")
+    (sibling_ok / "plugin.yaml").write_text(f'name: atlas-intelligent-ui\nversion: "{cur}"\n', encoding="utf-8")
     (sibling_stale / "plugin.yaml").write_text('name: atlas-intelligent-ui\nversion: "1.2.1"\n', encoding="utf-8")
     monkeypatch.setattr(doctor, "ROOT", default_plugin)
 
@@ -163,6 +165,6 @@ def test_doctor_detects_sibling_profile_version_drift(isolated_hermes_home, monk
     assert (status, name) == (doctor.WARN, "profile fleet")
     assert "atlas-search (1.2.1)" in detail
 
-    (sibling_stale / "plugin.yaml").write_text('name: atlas-intelligent-ui\nversion: "1.2.4"\n', encoding="utf-8")
+    (sibling_stale / "plugin.yaml").write_text(f'name: atlas-intelligent-ui\nversion: "{cur}"\n', encoding="utf-8")
     status, _, detail = doctor.check_sibling_profiles()
-    assert status == doctor.OK and "3 profiles aligned on 1.2.4" in detail
+    assert status == doctor.OK and f"3 profiles aligned on {cur}" in detail
