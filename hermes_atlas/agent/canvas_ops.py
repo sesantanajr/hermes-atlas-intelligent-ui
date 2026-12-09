@@ -358,6 +358,11 @@ def normalize_canvas_input(data):
             if "category" not in block:
                 block["category"] = "Perfil"
             _alias(block, "summary", "description", "body", "text")
+            for media_key in ("poster", "thumbnail", "thumb", "image"):
+                if media_key in block:
+                    val = block.pop(media_key)
+                    if isinstance(val, str) and val.startswith("https://") and "image_url" not in block:
+                        block["image_url"] = val
             if isinstance(block.get("attributes"), list):
                 for attr in block["attributes"]:
                     if isinstance(attr, dict):

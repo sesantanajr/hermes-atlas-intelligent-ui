@@ -173,6 +173,15 @@ class Bibliography(Block):
     entries: Annotated[list[Reference], Field(min_length=1, max_length=30)]
 
 
+def _https_image(url):
+    if url.scheme != "https" or url.username or url.password:
+        raise ValueError("Images require an HTTPS URL without credentials")
+    return url
+
+
+ImageLink = Annotated[HttpUrl, AfterValidator(_https_image)]
+
+
 class Entity(Block):
     type: Literal["entity"]
     name: Label
@@ -180,6 +189,7 @@ class Entity(Block):
     summary: Body
     attributes: Annotated[list[Fact], Field(max_length=16)] = []
     url: Link | None = None
+    image_url: ImageLink | None = None
 
 
 class Document(Block):

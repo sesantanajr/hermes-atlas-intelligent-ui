@@ -21,6 +21,24 @@ export const ILLUSTRATION_THEMES = [
 
 export type IllustrationTheme = (typeof ILLUSTRATION_THEMES)[number];
 
+const TRUSTED_THUMBNAIL_HOSTS = new Set([
+  "upload.wikimedia.org",
+  "thumb.wikimedia.org",
+  "image.tmdb.org",
+  "m.media-amazon.com",
+  "ia.media-imdb.com",
+  "i.scdn.co",
+  "covers.openlibrary.org",
+  "books.google.com",
+  "images.unsplash.com",
+  "avatars.githubusercontent.com",
+]);
+
+export function isTrustedThumbnailHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return TRUSTED_THUMBNAIL_HOSTS.has(h) || h.endsWith(".mzstatic.com");
+}
+
 const THEME_ACCENTS: Record<IllustrationTheme, [string, string]> = {
   cinema: ["var(--atlas-series-2)", "var(--atlas-series-4)"],
   horror: ["var(--atlas-danger)", "var(--atlas-series-3)"],

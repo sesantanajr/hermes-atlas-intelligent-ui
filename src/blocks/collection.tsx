@@ -5,13 +5,19 @@ import {
   ChevronRight,
   Columns3,
   Image as ImageIcon,
+  LayoutGrid,
+  List as ListIcon,
   MessageSquarePlus,
 } from "lucide-react";
 import type { Block, CollectionItem, Interaction } from "../types";
 import "./collection.css";
 import cinema from "./cinema.webp";
 import { CanvasLink } from "./CanvasLink";
-import { ThumbnailArt, inferThumbnailTheme } from "./thumbnails";
+import {
+  ThumbnailArt,
+  inferThumbnailTheme,
+  isTrustedThumbnailHost,
+} from "./thumbnails";
 import { formatNumber, intlLocale, t } from "../i18n";
 
 type CollectionBlock = Extract<Block, { type: "collection" }>;
@@ -21,6 +27,42 @@ type Props = {
   change: (patch: Partial<Interaction>) => void;
   onAction?: (text: string) => void;
 };
+
+const SUBTITLE_KEYS = new Set([
+  "genero",
+  "genre",
+  "categoria",
+  "category",
+  "tipo",
+  "type",
+  "subtitulo",
+  "subtitle",
+]);
+
+function foldKey(key: string): string {
+  return key
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function splitMetadata(metadata?: Record<string, string>): {
+  subtitle: string | null;
+  rest: [string, string][];
+} {
+  const entries = Object.entries(metadata ?? {});
+  let subtitle: string | null = null;
+  const rest: [string, string][] = [];
+  for (const [k, v] of entries) {
+    if (subtitle === null && SUBTITLE_KEYS.has(foldKey(k)) && v.trim()) {
+      subtitle = v.trim();
+    } else {
+      rest.push([k, v]);
+    }
+  }
+  return { subtitle, rest };
+}
 
 function externalUrl(value: string | null | undefined, image = false) {
   if (!value) return null;
@@ -37,8 +79,9 @@ function externalUrl(value: string | null | undefined, image = false) {
 
 const PHOTO_SLICES = new Set(["coast", "orbit", "rain", "dining"]);
 
-// An image can contact its origin only after a click. Key the component by URL
-// so permission to show one image cannot carry over to a different origin.
+// Trusted static media CDNs (Wikimedia, TMDB, Apple/mzstatic, OpenLibrary, etc.)
+// load automatically with referrerPolicy="no-referrer". Unknown origins still require
+// an explicit click so permission to show one image cannot carry over to another origin.
 function Cover({
   item,
   index,
@@ -52,10 +95,12 @@ function Cover({
     "placeholder",
   );
   const url = externalUrl(item.image_url, true);
-  const shouldLoad = !!url && status !== "error" && (status === "loaded" || bulkApproved);
+  const trusted = !!url && isTrustedThumbnailHost(url.hostname);
+  const shouldLoad =
+    !!url && status !== "error" && (trusted || status === "loaded" || bulkApproved);
   if (shouldLoad && url) {
     return (
-      <div className="collection-cover">
+      <div className="collection-cover" data-has-img="true">
         <img
           src={url.href}
           alt=""
@@ -66,7 +111,8 @@ function Cover({
       </div>
     );
   }
-  const usePhotoSlice = !!item.illustration && PHOTO_SLICES.has(item.illustration);
+  const usePhotoSlice =
+    !!item.illustration && PHOTO_SLICES.has(item.illustration);
   const coverStyle = usePhotoSlice
     ? ({ ["--cover-image" as string]: `url("${cinema}")` } as React.CSSProperties)
     : undefined;
@@ -78,7 +124,7 @@ function Cover({
       style={coverStyle}
     >
       {!usePhotoSlice && <ThumbnailArt theme={artTheme} title={item.title} />}
-      {url && (
+      {url && !trusted && (
         <button
           type="button"
           className="collection-image-trigger"
@@ -116,9 +162,6 @@ function ItemSource({ item }: { item: CollectionItem }) {
 
 const scoreText = (item: CollectionItem) =>
   item.score == null ? "—" : `${formatNumber(item.score, 1)}/100`;
-// "Nota" alone is the callout label, "Note" in English. `t` has no notion of
-// context, so the always-empty {as_score} hint gives this meaning ("Score") a
-// dictionary key of its own.
 const scoreHeading = () => t("Nota{as_score}", { as_score: "" });
 
 function ComparisonTable({ items }: { items: CollectionItem[] }) {
@@ -192,6 +235,7 @@ function ComparisonTable({ items }: { items: CollectionItem[] }) {
 
 export function CollectionView({ block, state, change, onAction }: Props) {
   const [comparing, setComparing] = useState(false);
+  const [layout, setLayout] = useState<"list" | "grid">("list");
   const [approvedUrls, setApprovedUrls] = useState<Record<string, true>>({});
   const rail = useRef<HTMLDivElement>(null);
   const [railEdges, setRailEdges] = useState({ left: false, right: false });
@@ -199,10 +243,11 @@ export function CollectionView({ block, state, change, onAction }: Props) {
   const selected = selectedIds.flatMap((id) =>
     block.items.filter((item) => item.id === id),
   );
-  const externalUrls = block.items
-    .map((item) => externalUrl(item.image_url, true)?.href)
-    .filter((u): u is string => !!u);
-  const pendingUrls = externalUrls.filter((u) => !approvedUrls[u]);
+  const untrustedUrls = block.items
+    .map((item) => externalUrl(item.image_url, true))
+    .filter((u): u is URL => !!u && !isTrustedThumbnailHost(u.hostname))
+    .map((u) => u.href);
+  const pendingUrls = untrustedUrls.filter((u) => !approvedUrls[u]);
   const sort = state.collection_sort ?? "original";
   const sorted = [...block.items];
   if (sort === "score")
@@ -214,7 +259,10 @@ export function CollectionView({ block, state, change, onAction }: Props) {
   const compareOpen = comparing && selected.length > 1;
   useEffect(() => {
     const element = rail.current;
-    if (!element) return;
+    if (!element || layout !== "grid") {
+      setRailEdges((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
     const update = () => {
       const left = element.scrollLeft > 2;
       const right =
@@ -234,7 +282,7 @@ export function CollectionView({ block, state, change, onAction }: Props) {
       observer?.disconnect();
       element.removeEventListener("scroll", update);
     };
-  }, [compareOpen, block.items.length]);
+  }, [compareOpen, block.items.length, layout]);
   const scrollRail = (direction: number) => {
     const element = rail.current;
     if (element)
@@ -263,80 +311,93 @@ export function CollectionView({ block, state, change, onAction }: Props) {
     onAction?.(`${request} ${focus}\n\n${names}`);
   };
   return (
-    <div className="collection-view">
-      <div className="collection-tools">
-        {!compareOpen && (
-          <label>
-            {t("Ordenar")}
-            <select
-              value={sort}
-              onChange={(event) =>
-                change({
-                  collection_sort: event.target
-                    .value as Interaction["collection_sort"],
+    <div className="collection-view" data-layout={layout}>
+      {(block.items.length > 1 || pendingUrls.length > 0 || compareOpen) && (
+        <div className="collection-tools">
+          {!compareOpen && block.items.length > 1 && (
+            <label>
+              {t("Ordenar")}
+              <select
+                value={sort}
+                onChange={(event) =>
+                  change({
+                    collection_sort: event.target
+                      .value as Interaction["collection_sort"],
+                  })
+                }
+              >
+                <option value="original">{t("Ordem original")}</option>
+                {block.items.some((item) => item.score != null) && (
+                  <option value="score">{t("Maior nota")}</option>
+                )}
+                <option value="title">{t("Título (A–Z)")}</option>
+              </select>
+            </label>
+          )}
+          {!compareOpen && pendingUrls.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setApprovedUrls((prev) => {
+                  const next = { ...prev };
+                  for (const u of pendingUrls) next[u] = true;
+                  return next;
                 })
               }
             >
-              <option value="original">{t("Ordem original")}</option>
-              {block.items.some((item) => item.score != null) && (
-                <option value="score">{t("Maior nota")}</option>
-              )}
-              <option value="title">{t("Título (A–Z)")}</option>
-            </select>
-          </label>
-        )}
-        {!compareOpen && pendingUrls.length > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              setApprovedUrls((prev) => {
-                const next = { ...prev };
-                for (const u of pendingUrls) next[u] = true;
-                return next;
-              })
-            }
-          >
-            <ImageIcon size={16} />
-            {t("Carregar miniaturas ({n})", { n: pendingUrls.length })}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={count < 2}
-          aria-pressed={compareOpen}
-          onClick={() => setComparing(!compareOpen)}
-        >
-          <Columns3 size={16} />
-          {compareOpen ? t("Voltar aos cartões") : t("Comparar selecionados")}
-        </button>
-      </div>
-      {!compareOpen && (
+              <ImageIcon size={15} />
+              {t("Carregar miniaturas ({n})", { n: pendingUrls.length })}
+            </button>
+          )}
+          {block.items.length > 1 && (
+            <button
+              type="button"
+              disabled={count < 2}
+              aria-pressed={compareOpen}
+              onClick={() => setComparing(!compareOpen)}
+            >
+              <Columns3 size={15} />
+              {compareOpen ? t("Voltar aos cartões") : t("Comparar selecionados")}
+            </button>
+          )}
+          {!compareOpen && block.items.length > 1 && (
+            <button
+              type="button"
+              className="collection-layout-btn"
+              aria-label={layout === "list" ? t("Ver em grade") : t("Ver em lista")}
+              title={layout === "list" ? t("Ver em grade") : t("Ver em lista")}
+              onClick={() => setLayout(layout === "list" ? "grid" : "list")}
+            >
+              {layout === "list" ? <LayoutGrid size={15} /> : <ListIcon size={15} />}
+            </button>
+          )}
+        </div>
+      )}
+      {!compareOpen && layout === "grid" && (railEdges.left || railEdges.right) && (
         <div className="collection-pagination">
           <span>
             {block.items.length === 1
               ? t("{n} item", { n: block.items.length })
               : t("{n} itens", { n: block.items.length })}
           </span>
-          {(railEdges.left || railEdges.right) && (
-            <div>
-              <button
-                type="button"
-                aria-label={t("Itens anteriores")}
-                disabled={!railEdges.left}
-                onClick={() => scrollRail(-1)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <button
-                type="button"
-                aria-label={t("Próximos itens")}
-                disabled={!railEdges.right}
-                onClick={() => scrollRail(1)}
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          )}
+          <div>
+            <button
+              type="button"
+              aria-label={t("Itens anteriores")}
+              disabled={!railEdges.left}
+              onClick={() => scrollRail(-1)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label={t("Próximos itens")}
+              disabled={!railEdges.right}
+              onClick={() => scrollRail(1)}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
         </div>
       )}
       {compareOpen ? (
@@ -345,60 +406,76 @@ export function CollectionView({ block, state, change, onAction }: Props) {
         <div
           ref={rail}
           className="collection-cards"
+          data-layout={layout}
           role="region"
           aria-label={t("Itens de {title}", { title: block.title })}
           tabIndex={0}
         >
-          {sorted.map((item) => {
+          {sorted.map((item, visibleIndex) => {
             const isSelected = selectedIds.includes(item.id);
             const itemIndex = block.items.indexOf(item);
             const itemHref = externalUrl(item.image_url, true)?.href;
+            const { subtitle, rest } =
+              layout === "list"
+                ? splitMetadata(item.metadata)
+                : { subtitle: null, rest: Object.entries(item.metadata ?? {}) };
             return (
               <article
                 key={item.id}
                 className="collection-card"
+                data-layout={layout}
                 data-selected={isSelected}
-                data-tone={itemIndex % 4}
+                data-tone={(itemIndex >= 0 ? itemIndex : visibleIndex) % 4}
               >
                 <Cover
                   key={item.image_url || item.id}
                   item={item}
-                  index={itemIndex >= 0 ? itemIndex : 0}
+                  index={itemIndex >= 0 ? itemIndex : visibleIndex}
                   bulkApproved={!!(itemHref && approvedUrls[itemHref])}
                 />
                 <div className="collection-card-body">
-                  <h4>{item.title}</h4>
-                  {item.score != null && (
-                    <span className="collection-score">
-                      {t("Nota {score}", { score: scoreText(item) })}
-                    </span>
-                  )}
-                  {item.description && <p>{item.description}</p>}
-                  {Object.keys(item.metadata ?? {}).length > 0 && (
-                    <dl>
-                      {Object.entries(item.metadata ?? {}).map(
-                        ([label, value]) => (
-                          <div key={label}>
-                            <dt>{label}</dt>
-                            <dd>{value}</dd>
-                          </div>
-                        ),
+                  <div className="collection-head-row">
+                    <div className="collection-title-wrap">
+                      {layout === "list" && block.items.length > 1 && (
+                        <span className="collection-rank" aria-hidden="true">
+                          {visibleIndex + 1}.
+                        </span>
                       )}
+                      <h4>{item.title}</h4>
+                    </div>
+                    {item.score != null && (
+                      <span className="collection-score">
+                        {t("Nota {score}", { score: scoreText(item) })}
+                      </span>
+                    )}
+                  </div>
+                  {subtitle && <div className="collection-subtitle">{subtitle}</div>}
+                  {item.description && <p className="collection-desc">{item.description}</p>}
+                  {rest.length > 0 && (
+                    <dl className="collection-facts">
+                      {rest.map(([label, value]) => (
+                        <div key={label} className="collection-fact">
+                          <dt>{layout === "list" ? `${label}:` : label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
                     </dl>
                   )}
-                  <ItemSource item={item} />
-                  <label className="collection-pick">
-                    <input
-                      type="checkbox"
-                      aria-label={t("Selecionar {title}", {
-                        title: item.title,
-                      })}
-                      checked={isSelected}
-                      disabled={!isSelected && count >= 4}
-                      onChange={() => toggle(item.id)}
-                    />
-                    {isSelected ? t("Selecionado") : t("Selecionar")}
-                  </label>
+                  <div className="collection-row-actions">
+                    <ItemSource item={item} />
+                    <label className="collection-pick">
+                      <input
+                        type="checkbox"
+                        aria-label={t("Selecionar {title}", {
+                          title: item.title,
+                        })}
+                        checked={isSelected}
+                        disabled={!isSelected && count >= 4}
+                        onChange={() => toggle(item.id)}
+                      />
+                      {isSelected ? t("Selecionado") : t("Selecionar")}
+                    </label>
+                  </div>
                 </div>
               </article>
             );

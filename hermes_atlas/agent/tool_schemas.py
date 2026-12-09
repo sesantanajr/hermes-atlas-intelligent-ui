@@ -10,7 +10,7 @@ TOOLSET = "atlas"
 _ID = {"type": "string", "maxLength": 64}
 _BLOCK = {
     "type": "object",
-    "description": "Block: type, id, title + type fields (canvas skill / atlas_components).",
+    "description": "Block: type, id, title + type fields.",
     "properties": {"type": {"type": "string"}, "id": _ID, "title": {"type": "string", "maxLength": 160}},
     "required": ["type", "id", "title"],
     "additionalProperties": True,
@@ -24,8 +24,7 @@ _SOURCES = {
 COMPONENTS = {
     "name": "atlas_components",
     "description": (
-        "Inspect 77 block types (`types=[...]` up to 6, or `q`/`category`); skip for canvas-skill blocks "
-        "(also has dashboard, scatter, heatmap, waterfall, calendar, tree, decision_tree, quiz, map, places, route, diagram)."
+        "Inspect specialized blocks among 77 types (`types=[...]` up to 6, or `q`/`category`); skip for blocks already shown in atlas_render."
     ),
     "parameters": {
         "type": "object",
@@ -43,9 +42,11 @@ COMPONENTS = {
 RENDER = {
     "name": "atlas_render",
     "description": (
-        "Create an interactive canvas: compose 3-6 diverse, topic-matched blocks (NEVER a lone table or generic "
-        "metric+table+checklist; pair via state:{id:{width:'half'}}): metric/callout, collection, comparison, "
-        "ranking/donut/treemap/radar, series/chart, tabs/timeline/cards, gantt/matrix/kanban. 1-3 searches max; cite `sources`; follow `present`."
+        "Create an interactive canvas: compose 3-6 diverse blocks (NEVER a lone table; pair via state:{id:{width:'half'}}). "
+        "FAST: 1-3 searches max (no per-site scraping; posters auto-resolve), skip skill_view/atlas_components for: "
+        "collection:{items:[{id,title,description,metadata,score?,image_url?}]}, metric:{value,detail?}, callout:{body}, "
+        "comparison:{options:[{name,description,features}]}, donut|ranking:{items:[{label,value}]}, "
+        "tabs:{items:[{id,title,body}]}, cards:{items:[{id,title,body,prompt?}]}, table:{columns,rows}. Cite `sources`; follow `present`."
     ),
     "parameters": {
         "type": "object",
@@ -68,9 +69,7 @@ RENDER = {
 
 UPDATE = {
     "name": "atlas_update",
-    "description": (
-        "Edit a saved canvas (new rev). Prefer patch_block; also add/replace/remove/move_block, set, set_sources, set_state. Pass `expected_revision`."
-    ),
+    "description": "Edit a saved canvas (new rev). Prefer patch_block; also add/replace/remove/move_block, set, set_sources, set_state.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -86,8 +85,8 @@ UPDATE = {
                                         "move_block", "set", "set_sources", "set_state"]},
                         "block": _BLOCK,
                         "id": _ID,
-                        "patch": {"type": "object", "description": "patch_block field updates."},
-                        "append": {"type": "object", "description": "patch_block list appends."},
+                        "patch": {"type": "object", "description": "Field updates."},
+                        "append": {"type": "object", "description": "List appends."},
                         "before": _ID,
                         "field": {"type": "string", "enum": ["title", "description"]},
                         "text": {"type": "string", "maxLength": 12000},
@@ -104,9 +103,7 @@ UPDATE = {
 
 GET = {
     "name": "atlas_get",
-    "description": (
-        "Read a saved canvas with live user state. Prefer view='outline' or `blocks`=[ids] to save tokens; view='text' for Markdown."
-    ),
+    "description": "Read a saved canvas with user state. Prefer view='outline' or `blocks`=[ids] to save tokens; 'text' for Markdown.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -148,7 +145,7 @@ EXPORT = {
 
 RESOURCES = {
     "name": "atlas_resources",
-    "description": "Read-only host OS counters (disk, memory, swap, CPU count, load) for capacity checks.",
+    "description": "Read-only host OS counters (disk, memory, swap, CPU, load) for capacity checks.",
     "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
 }
 
