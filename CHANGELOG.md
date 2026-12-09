@@ -3,47 +3,42 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
-## [1.3.0] - 2026-12-08
+## [1.2.1] - 2026-12-08
 
-Isolamento completo de namespaces públicos para convivência lado a lado com outros plugins do
-catálogo oficial do Hermes Agent e proteção criptográfica por token no app independente
-(`hermes atlas-ui serve`).
+Restauração integral do contrato público `1.2` (`atlas_*`, toolset `atlas`, `hermes atlas`, `/atlas`
+e rota `/atlas`) para compatibilidade total com o Portal Atlas `15.9.x` e o Atlas Desktop, consolidando
+todas as evoluções de eficiência de tokens, composição diversificada entre os **77 tipos de blocos**,
+normalização tolerante anti-retries, correção visual de tabelas embutidas e segurança do modo standalone.
 
-### Alterado (quebra compatibilidade de nomes públicos)
+### Evoluído e Corrigido
 
-- **Isolamento completo de namespaces (`atlas_ui_*`, `atlas_ui`, `hermes atlas-ui`, `/atlas-ui`):**
-  - As 7 ferramentas do agente passam de `atlas_*` para `atlas_ui_components`, `atlas_ui_render`,
-    `atlas_ui_update`, `atlas_ui_get`, `atlas_ui_list`, `atlas_ui_export` e `atlas_ui_resources`
-    (no toolset `atlas_ui`), eliminando qualquer colisão com o plugin `atlas` já listado no
-    catálogo oficial do Hermes Agent.
-  - O subcomando CLI passa para `hermes atlas-ui`, o comando de barra para `/atlas-ui` e a rota
-    da página no Dashboard/Desktop para `/atlas-ui`.
-  - Mantidos inalterados o id do plugin (`atlas-intelligent-ui`), armazenamento SQLite
-    (`plugin-data/atlas-intelligent-ui/atlas.db`), rotas HTTP (`/api/plugins/atlas-intelligent-ui/`),
-    RPC (`plugin.atlas-intelligent-ui.http`) e diretiva `::atlas{id="…" rev="…"}`, garantindo
-    compatibilidade total com bibliotecas e conversas existentes.
-  - Adicionados testes de coexistência nas duas ordens de carregamento em
-    `tests/test_plugin_contract.py`.
+- **Compatibilidade total `1.2.1` com Portal Atlas e Atlas Desktop (`plugin.yaml`, `agent/tool_schemas.py`,
+  `agent/tools.py`, `src/host/desktop.tsx`, `dashboard/manifest.json`):** restaura os nomes públicos
+  `atlas_components`, `atlas_render`, `atlas_update`, `atlas_get`, `atlas_list`, `atlas_export`,
+  `atlas_resources`, CLI `hermes atlas`, comando `/atlas` e rota `/atlas`, mantendo rótulos retrocompatíveis
+  em `RunActivity.tsx` e token de acesso aleatório por inicialização no servidor standalone (`server/app.py`).
+- **Diversidade real de composição entre os 77 blocos e layout Bento em 2 colunas (`agent/tool_schemas.py`,
+  `skills/canvas/SKILL.md`, `server/protocol.py`):** regras explícitas anti-monotonia orientam o modelo a
+  combinar 3 a 6 tipos complementares de blocos adaptados ao tema (`collection`, `comparison`, `ranking`,
+  `radar`, `donut`, `treemap`, `series`, `tabs`, `timeline`, `cards`, `gantt`, `matrix`, `kanban`,
+  `budget_planner`, `calculator`, etc.) com pares lado a lado (`width: "half"`), expondo todos os 77 tipos
+  e limitando pesquisas a 1–3 buscas focadas antes de `atlas_render`.
+- **Normalizador tolerante zero-retry (`agent/canvas_ops.py`, `server/protocol.py`):** mapeia automaticamente
+  aliases não ambíguos frequentemente gerados por LLMs (`text`↔`body`, `items`→`entries`/`steps`/`points`/`tasks`/`events`/`pins`/`places`/`options`,
+  linhas em dicionário ou curtas em `table`, itens `{label, checked}` em `checklist`, `score` textual `"95%"` e
+  `source` em URL simples em `collection`, IDs ausentes ou com espaços/acentos e dicas `width`/`collapsed`/`note`
+  no nível do bloco) antes da validação Pydantic estrita (`Strict` continua rejeitando propriedades desconhecidas
+  ou executáveis como `onclick`).
+- **Correção visual de molduras (`viewer.html`) no Portal Atlas (`src/blocks/canvas.css`, `src/host/viewer.css`,
+  `src/host/viewer.tsx`, `src/theme/base.css`, `agent/tools.py`):** remove `max-height: 520px` forçado em
+  tabelas de até 12 linhas (eliminando a barra de rolagem vertical interna em tabelas normais), aplica
+  `color-scheme: dark`/`light` e barras finas discretas para evitar barras cinzas clássicas do Windows em
+  tema escuro, reenvia `height` exato após o handshake `hello` e carga de fontes, e instrui o modelo a não
+  repetir o título do canvas em cabeçalho Markdown acima de `::atlas{...}`.
 
-### Segurança
+### Consolidado das melhorias internas de motor, cache e streaming (`1.2.2–1.2.3`)
 
-- **Token aleatório por execução no servidor independente (`hermes_atlas/server/app.py`,
-  `hermes_atlas/agent/cli.py`, `src/host/client.ts`):**
-  - `serve()` gera um novo token criptográfico (`secrets.token_urlsafe(32)`, 256 bits) a cada
-    inicialização e imprime a URL privada (`http://127.0.0.1:<porta>/?token=<token>`).
-  - Ao abrir a URL uma vez no navegador, o middleware grava o cookie `atlas_ui_token`
-    (`HttpOnly; SameSite=Strict; Path=/`) e redireciona (`303`) removendo `token` da URL (com
-    normalização anti-open-redirect e `Cache-Control: no-store`).
-  - Todas as requisições a `/api/plugins/atlas-intelligent-ui/*` (leituras, `POST /runs` e
-    `POST /runs/{id}/{action}`) exigem esse cookie, o cabeçalho `X-Atlas-Token` ou
-    `Authorization: Bearer <token>` (comparação em tempo constante `hmac.compare_digest`),
-    retornando HTTP `401` sem credencial válida e preservando todas as checagens de `Host`,
-    `Origin`, `Sec-Fetch-Site` e `Content-Type`.
-
-## [1.2.3] - 2026-12-08
-
-Evolução completa de eficiência de tokens, estabilidade de streaming, UX de chat/layout,
-compatibilidade com Hermes Desktop e limpeza de código morto após auditoria forense da série `1.2.x`.
+As otimizações internas abaixo permanecem integradas nesta versão `1.2.1`:
 
 ### Corrigido
 

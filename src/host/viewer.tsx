@@ -142,9 +142,23 @@ function Viewer({ data }: { data: Exported }) {
   const runExport = useRef(exports);
   runExport.current = exports;
 
+  const lastHeight = useRef(0);
+  const reportHeight = useCallback((force = false) => {
+    if (!framed) return;
+    const boxHeight = sheet.current?.getBoundingClientRect().height;
+    const height = Math.ceil(boxHeight && boxHeight > 0 ? boxHeight : document.body.scrollHeight);
+    if (height <= 0 || (!force && Math.abs(height - lastHeight.current) < 2)) return;
+    lastHeight.current = height;
+    post("height", { height });
+  }, []);
+
   // The host's messages: theme, language, the state it kept, export requests, reset.
   useEffect(() => {
     if (!framed) return;
+    const scheduleHeight = () => {
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => reportHeight(true));
+      else reportHeight(true);
+    };
     const listen = (event: MessageEvent) => {
       if (event.source !== window.parent) return;
       const message = readHostMessage(event.data);
@@ -165,6 +179,7 @@ function Viewer({ data }: { data: Exported }) {
         }
         clearTimeout(stateTimer.current);
         postState(next);
+        scheduleHeight();
       } else if (message.type === "theme" && (message.theme === "light" || message.theme === "dark")) {
         setTheme(message.theme);
         setHostTheme(true);
@@ -179,30 +194,34 @@ function Viewer({ data }: { data: Exported }) {
         canvasRef.current = original;
         setCanvas(original);
         postState(original);
+        scheduleHeight();
       }
     };
     window.addEventListener("message", listen);
     post("ready", { id: data.id, revision: data.revision, title: original.title, atlas: data.atlas });
     return () => window.removeEventListener("message", listen);
-  }, [data, original, postState]);
+  }, [data, original, postState, reportHeight]);
 
   // The height this page needs, so the host can size its frame and no inner scroll bar appears.
   useEffect(() => {
-    if (!framed || typeof ResizeObserver === "undefined") return;
+    if (!framed) return;
     const target = sheet.current ?? document.body;
-    let last = 0;
-    const report = () => {
-      const boxHeight = sheet.current?.getBoundingClientRect().height;
-      const height = Math.ceil(boxHeight && boxHeight > 0 ? boxHeight : document.body.scrollHeight);
-      if (height <= 0 || Math.abs(height - last) < 2) return;
-      last = height;
-      post("height", { height });
+    const onMeasure = () => reportHeight(false);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onMeasure) : null;
+    observer?.observe(target);
+    window.addEventListener("resize", onMeasure);
+    void document.fonts?.ready?.then(() => reportHeight(false)).catch(() => {});
+    reportHeight(true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", onMeasure);
     };
-    const observer = new ResizeObserver(report);
-    observer.observe(target);
-    report();
-    return () => observer.disconnect();
-  }, []);
+  }, [reportHeight]);
+
+  useEffect(() => {
+    if (!framed) return;
+    reportHeight(false);
+  }, [canvas, hideTitle, hosted, notice, reportHeight]);
 
   // What the person did, for the host to keep (debounced: one message per pause).
   const first = useRef(true);

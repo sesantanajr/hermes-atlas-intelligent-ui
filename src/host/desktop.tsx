@@ -4,7 +4,7 @@
  * Built into `desktop/plugin.js`: one ES module that imports only what the host provides
  * (`react`, `react/jsx-runtime`, `@hermes/plugin-sdk`), with its stylesheet inlined. It adds:
  *
- * - the **Atlas page** (`/atlas-ui`) and its row in the sidebar;
+ * - the **Atlas page** (`/atlas`) and its row in the sidebar;
  * - the **live canvas in the conversation**: when a reply attaches the page an Atlas tool wrote
  *   (`MEDIA:` line, tool media renderers) or writes the `::atlas{id="…" rev="…"}` directive, the
  *   canvas is drawn inline, interactive, and what the person does on it is readable by the agent
@@ -28,8 +28,8 @@ declare const ATLAS_STYLES: string;
 
 const PLUGIN_ID = "atlas-intelligent-ui";
 /** The Atlas tools whose result names a canvas page: their files become the live canvas. */
-const CANVAS_TOOLS = ["atlas_ui_render", "atlas_ui_update"];
-const ROUTE = "/atlas-ui";
+const CANVAS_TOOLS = ["atlas_render", "atlas_update"];
+const ROUTE = "/atlas";
 const CANVAS_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 type Context = sdk.PluginContext;

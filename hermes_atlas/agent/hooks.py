@@ -31,9 +31,9 @@ def user_changes_note(changes):
     lines = "\n".join(_describe(change) for change in changes)
     has_details = any(change.get("changes") for change in changes)
     guidance = (
-        "Answer from this summary when sufficient; call atlas_ui_get(id, blocks=[...]) only if you need block JSON to update it."
+        "Answer from this summary when sufficient; call atlas_get(id, blocks=[...]) only if you need block JSON to update it."
         if has_details
-        else "Read the current content with atlas_ui_get(id, view='outline' or blocks=[...]) before you refer to it or update it."
+        else "Read the current content with atlas_get(id, view='outline' or blocks=[...]) before you refer to it or update it."
     )
     return "[Atlas] The user changed canvases you created in this conversation:\n" + lines + "\n" + guidance
 

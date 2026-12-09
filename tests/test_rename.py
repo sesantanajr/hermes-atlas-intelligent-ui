@@ -51,7 +51,7 @@ def earlier_library(isolated_hermes_home, monkeypatch):
     legacy = plugin_data(isolated_hermes_home) / "hermes-atlas"
     monkeypatch.setenv("ATLAS_DATA_DIR", str(legacy))
     ctx, _ = registered(HostContext)
-    created = ctx.call("atlas_ui_render", {"canvas": TRIP})
+    created = ctx.call("atlas_render", {"canvas": TRIP})
     monkeypatch.delenv("ATLAS_DATA_DIR")
     return legacy, created
 
@@ -71,7 +71,7 @@ def test_the_earlier_library_is_copied_on_first_use(isolated_hermes_home, monkey
     status, _, detail = doctor.check_store()
     assert status == doctor.OK and "1 canvases" in detail and f"copied to plugin-data/{PLUGIN_NAME}" in detail
     ctx, _ = registered(HostContext)
-    listed = ctx.call("atlas_ui_list")["canvases"]
+    listed = ctx.call("atlas_list")["canvases"]
     assert [row["id"] for row in listed] == [created["id"]]
     current = plugin_data(isolated_hermes_home) / PLUGIN_NAME
     assert runtime.database_path(create=False) == current / "atlas.db"
@@ -87,7 +87,7 @@ def test_an_existing_library_is_never_overwritten(isolated_hermes_home, monkeypa
     current.mkdir(parents=True)
     Store(path=current / "atlas.db")
     ctx, _ = registered(HostContext)
-    assert ctx.call("atlas_ui_list")["canvases"] == []
+    assert ctx.call("atlas_list")["canvases"] == []
     assert migration.read_marker(current) == {}
 
 
@@ -96,7 +96,7 @@ def test_an_unreadable_earlier_library_starts_empty_and_is_reported(isolated_her
     legacy.mkdir(parents=True)
     (legacy / "atlas.db").write_bytes(b"this is not a database" * 100)
     ctx, _ = registered(HostContext)
-    assert ctx.call("atlas_ui_list")["canvases"] == []
+    assert ctx.call("atlas_list")["canvases"] == []
     current = plugin_data(isolated_hermes_home) / PLUGIN_NAME
     assert "error" in migration.read_marker(current)
     assert any("failed" in finding and "still there" in finding for finding in doctor.legacy_findings())
@@ -135,8 +135,8 @@ def test_dashboard_routes_read_the_earlier_entry_too(hermes_config):
 
 def run_cli(ctx, *words):
     import argparse
-    entry = ctx.cli_commands["atlas-ui"]
-    parser = argparse.ArgumentParser(prog="hermes atlas-ui")
+    entry = ctx.cli_commands["atlas"]
+    parser = argparse.ArgumentParser(prog="hermes atlas")
     entry["setup_fn"](parser)
     try:
         entry["handler_fn"](parser.parse_args(list(words)))
@@ -178,9 +178,9 @@ def test_the_doctor_reports_what_the_earlier_install_left(isolated_hermes_home, 
 
 def test_atlas_status_points_to_the_doctor_when_something_was_left(isolated_hermes_home):
     ctx, _ = registered(HostContext)
-    assert "hermes-atlas" not in ctx.slash("atlas-ui")
+    assert "hermes-atlas" not in ctx.slash("atlas")
     (isolated_hermes_home / "plugins" / "hermes-atlas").mkdir(parents=True)
-    assert "hermes atlas-ui doctor" in ctx.slash("atlas-ui")
+    assert "hermes atlas doctor" in ctx.slash("atlas")
 
 
 def test_registration_warns_about_a_renamed_folder_or_a_competing_install(tmp_path, caplog):
@@ -238,7 +238,7 @@ def test_broadcasts_only_where_desktop_windows_can_be_connected(monkeypatch, des
 
 def test_the_session_hears_about_every_agent_save(desktop_transport):
     ctx, _ = registered(HostContext)
-    created = ctx.call("atlas_ui_render", {"canvas": TRIP})
+    created = ctx.call("atlas_render", {"canvas": TRIP})
     assert [event for _, event, _ in ctx.session_events] == ["canvas.saved"]
     assert ctx.session_events[0][2] == {"id": created["id"], "revision": 1, "title": "Viagem a Lisboa"}
     assert desktop_transport and desktop_transport[0][2]["origin"] == "agent"
@@ -251,9 +251,9 @@ def test_a_saved_canvas_is_reported_saved_even_if_its_page_cannot_be_written(mon
     def full_disk(*args, **kwargs):
         raise OSError(28, "No space left on device")
     monkeypatch.setattr(tools, "write_export", full_disk)
-    result = ctx.call("atlas_ui_render", {"canvas": TRIP})
+    result = ctx.call("atlas_render", {"canvas": TRIP})
     assert result["success"] and result["status"] == "created" and result["show"] in {"directive", "text"}
-    assert len(ctx.call("atlas_ui_list")["canvases"]) == 1
+    assert len(ctx.call("atlas_list")["canvases"]) == 1
 
 
 def test_pruning_exports_tolerates_files_removed_meanwhile(tmp_path, monkeypatch):

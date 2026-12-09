@@ -1,8 +1,8 @@
-"""``hermes atlas-ui ...``: the library, exports, the standalone app and a self-check from a terminal.
+"""``hermes atlas ...``: the library, exports, the standalone app and a self-check from a terminal.
 
 Registered with ``ctx.register_cli_command``; the same parser serves ``python -m hermes_atlas``
 when Atlas is installed on its own. Hermes skips CLI registration under ``plugins.isolation: host``,
-where ``/atlas-ui`` and the tools remain available.
+where ``/atlas`` and the tools remain available.
 """
 import argparse
 import json
@@ -13,7 +13,7 @@ from .. import __version__
 from .locale import resolve as resolve_locale
 from .messages import text
 
-NAME = "atlas-ui"
+NAME = "atlas"
 HELP = "Atlas canvases: library, export, standalone app and diagnostics"
 DEFAULT_PORT = 7331
 # The PluginContext of the running Hermes, bound by register(ctx); None for ``python -m hermes_atlas``.
@@ -26,7 +26,7 @@ def bind(ctx):
 
 
 def setup(parser):
-    """Build the argparse tree under ``hermes atlas-ui``."""
+    """Build the argparse tree under ``hermes atlas``."""
     commands = parser.add_subparsers(dest="atlas_command", metavar="command")
     commands.add_parser("status", help="Library summary and recent canvases")
     listing = commands.add_parser("list", help="Search canvases by title")
@@ -86,7 +86,8 @@ def _serve(port, locale):
         print(text(locale, "serve_missing"))
         return 1
     from ..server.app import serve
-    serve(port, announce=lambda url, _token: print(text(locale, "serve", url=url), flush=True))
+    print(text(locale, "serve", host="127.0.0.1", port=port))
+    serve(port)
     return 0
 
 
@@ -153,7 +154,7 @@ def dispatch(args):
 
 
 def handle(args):
-    """Entry point Hermes calls for ``hermes atlas-ui``; a non-zero result ends the process with that code."""
+    """Entry point Hermes calls for ``hermes atlas``; a non-zero result ends the process with that code."""
     code = dispatch(args)
     if code:
         raise SystemExit(code)

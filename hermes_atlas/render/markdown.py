@@ -1,6 +1,6 @@
 """Render a canvas as Markdown for surfaces that cannot show the interactive UI.
 
-Used by ``/atlas-ui show``, ``hermes atlas-ui show``, the Markdown export and the text preview the
+Used by ``/atlas show``, ``hermes atlas show``, the Markdown export and the text preview the
 agent can read back. Input is the stored canvas JSON (a plain ``dict``); nothing here imports the
 schema models, and a malformed block degrades to its title instead of raising.
 

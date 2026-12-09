@@ -7,7 +7,7 @@ Three jobs:
 - ``compact_stored_canvas`` strips the 19 default empty keys inside every ``state[block_id]``
   entry while keeping all block fields intact for the React renderers and TypeScript types;
 - ``compact_canvas_for_llm`` additionally trims harmless empty/null/default fields from canvas
-  blocks before returning JSON to the model (``atlas_ui_get`` and unsaved chat context), while
+  blocks before returning JSON to the model (``atlas_get`` and unsaved chat context), while
   preserving exact ``Canvas.model_validate`` round-trip fidelity;
 - ``compact_schema_shape`` converts any Pydantic JSON Schema into a concise 1-line signature
   (~8-15x smaller than raw JSON Schema) that preserves every field name, required/optional mark,
@@ -126,7 +126,7 @@ def compact_block_for_llm(block):
 
 
 def compact_canvas_for_llm(data):
-    """Return a compact JSON-ready copy of a canvas for LLM tools (``atlas_ui_get`` / chat context).
+    """Return a compact JSON-ready copy of a canvas for LLM tools (``atlas_get`` / chat context).
 
     Removes default ``Interaction`` keys, empty top-level ``description``/``sources``/``state``,
     the constant ``schema_version: "1.0"`` marker and empty optional defaults on blocks.

@@ -1,14 +1,14 @@
 # Ferramentas do agente
 
-Sete ferramentas no toolset `atlas_ui`. Todas respondem com um objeto JSON que tem `success`; quando
+Sete ferramentas no toolset `atlas`. Todas respondem com um objeto JSON que tem `success`; quando
 algo dá errado, `success` é `false` e `error` diz ao modelo o que corrigir (incluindo o formato
 compacto do bloco que falhou). As descrições que o modelo vê estão em inglês
 ([`hermes_atlas/agent/tool_schemas.py`](../hermes_atlas/agent/tool_schemas.py)); juntas, as sete
-definições somam cerca de 1.200 tokens.
+definições somam cerca de 1.050 tokens.
 
 Os exemplos abaixo são resultados reais, com os caminhos encurtados.
 
-## `atlas_ui_components`
+## `atlas_components`
 
 Consulta o catálogo de blocos.
 
@@ -16,17 +16,17 @@ Consulta o catálogo de blocos.
 | --- | --- | --- |
 | `type` / `types` | texto / lista (até 6) | Devolve a assinatura compacta (`shape`, ~93% menor que JSON Schema bruto) e um exemplo válido de cada tipo. |
 | `format` | texto | `compact` (padrão) ou `json_schema` (JSON Schema completo do Pydantic). |
-| `q` | texto | Busca por nome ou finalidade, em português ou inglês (“linha do tempo”, “timeline”, até 20 resultados). |
+| `q` | texto | Busca por nome ou finalidade, em português ou inglês (“linha do tempo”, “timeline”). |
 | `category` | texto | `text`, `layout`, `forms`, `controls`, `data`, `media`, `info`, `apps` ou `planning`. |
 
 Sem parâmetros, lista os 77 tipos agrupados por categoria, com uma frase de finalidade cada:
 
 ```json
 { "success": true, "count": 77, "categories": [ … ],
-  "next": "Call atlas_ui_components(types=[...]) for compact shapes and examples." }
+  "next": "Call atlas_components(types=[...]) for compact shapes and examples." }
 ```
 
-## `atlas_ui_render`
+## `atlas_render`
 
 Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
 
@@ -62,7 +62,7 @@ Invalid canvas. blocks[0].table: Every row must match the column count | blocks[
 type 'hologram' | blocks[2].metric.onclick: this field does not exist | Shape 'table': {columns:[str], rows:[[str]]}
 ```
 
-## `atlas_ui_update`
+## `atlas_update`
 
 Muda partes de um canvas e salva uma nova revisão.
 
@@ -83,14 +83,14 @@ Muda partes de um canvas e salva uma nova revisão.
 | `set_sources` | `sources` |
 | `set_state` | `id` do bloco e `state` (objeto; vazio limpa o estado) |
 
-O resultado tem os mesmos campos de `atlas_ui_render`, com `status: "updated"`. Revisão desatualizada:
+O resultado tem os mesmos campos de `atlas_render`, com `status: "updated"`. Revisão desatualizada:
 
 ```json
 { "success": false,
-  "error": "The canvas is now at revision 2, not 1: the user or another turn changed it. Read it again with atlas_ui_get, then retry." }
+  "error": "The canvas is now at revision 2, not 1: the user or another turn changed it. Read it again with atlas_get, then retry." }
 ```
 
-## `atlas_ui_get`
+## `atlas_get`
 
 Lê um canvas com o estado atual do usuário.
 
@@ -115,7 +115,7 @@ lista `blocks`. Um canvas grande demais para a resposta volta como esboço, com
               { "id": "cost", "type": "metric", "title": "Custo" } ] }
 ```
 
-## `atlas_ui_list`
+## `atlas_list`
 
 Busca na biblioteca, do mais recente ao mais antigo.
 
@@ -129,7 +129,7 @@ Busca na biblioteca, do mais recente ao mais antigo.
   "canvases": [ { "id": "canvas-81f7…", "revision": 2, "title": "Viagem a Lisboa", "updated": "2026-11-22T01:55:42+00:00" } ] }
 ```
 
-## `atlas_ui_export`
+## `atlas_export`
 
 Grava um canvas em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/`.
 
@@ -146,7 +146,7 @@ Grava um canvas em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/`.
   "present": "To deliver the file, write the `media` line by itself in your reply: …" }
 ```
 
-## `atlas_ui_resources`
+## `atlas_resources`
 
 Mede a máquina onde o Hermes roda: disco da raiz (usado e livre), memória disponível, swap,
 carga média de 1, 5 e 15 minutos e número de CPUs. Só lê contadores do sistema operacional; não

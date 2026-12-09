@@ -106,7 +106,7 @@ jobs:
           COLUMNS=200 hermes plugins list </dev/null | grep -F atlas-intelligent-ui   # wide enough not to truncate the name
           test -d "$HERMES_HOME/plugins/atlas-intelligent-ui"
           test ! -e "$HERMES_HOME/plugins/atlas-intelligent-ui/.env"   # Hermes copies root *.example files
-          hermes atlas-ui migrate
-          hermes atlas-ui doctor
-          hermes atlas-ui status
+          hermes atlas migrate
+          hermes atlas doctor
+          hermes atlas status
           hermes plugins doctor atlas-intelligent-ui --ci

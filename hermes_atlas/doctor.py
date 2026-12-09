@@ -1,4 +1,4 @@
-"""Self-check of an Atlas installation: ``hermes atlas-ui doctor`` and ``python -m hermes_atlas doctor``.
+"""Self-check of an Atlas installation: ``hermes atlas doctor`` and ``python -m hermes_atlas doctor``.
 
 ``hermes plugins doctor atlas-intelligent-ui`` proves that Hermes can discover, import and
 register the plugin. This check looks at what that one cannot see: that the shipped bundles are
@@ -68,7 +68,7 @@ def check_files():
 
 
 def check_assets():
-    optional = {"static/index.html": "standalone app (hermes atlas-ui serve)", "assets/viewer.html": "HTML export"}
+    optional = {"static/index.html": "standalone app (hermes atlas serve)", "assets/viewer.html": "HTML export"}
     missing = [f"{what} [{name}]" for name, what in optional.items() if not (PACKAGE / name).is_file()]
     if missing:
         return WARN, "built assets", "not built: " + "; ".join(missing) + ". Run npm ci && npm run build."
@@ -319,18 +319,18 @@ def check_desktop_extension():
 
 
 def check_toolset():
-    """1.1.2: platforms whose explicit toolset list leaves out `atlas_ui` (no canvas tools there)."""
+    """1.1.2: platforms whose explicit toolset list leaves out `atlas` (no canvas tools there)."""
     config = _config_view()
     agent = config.get("agent") if isinstance(config.get("agent"), dict) else {}
     disabled = agent.get("disabled_toolsets") if isinstance(agent.get("disabled_toolsets"), list) else []
-    if "atlas_ui" in disabled:
-        return WARN, "toolset", "agent.disabled_toolsets turns the atlas_ui toolset off everywhere"
+    if "atlas" in disabled:
+        return WARN, "toolset", "agent.disabled_toolsets turns the atlas toolset off everywhere"
     platforms = config.get("platform_toolsets") if isinstance(config.get("platform_toolsets"), dict) else {}
-    without = sorted(name for name, tools in platforms.items() if isinstance(tools, list) and "atlas_ui" not in tools)
+    without = sorted(name for name, tools in platforms.items() if isinstance(tools, list) and "atlas" not in tools)
     if without:
-        return WARN, "toolset", ("atlas_ui is missing from platform_toolsets." + ", platform_toolsets.".join(without) +
+        return WARN, "toolset", ("atlas is missing from platform_toolsets." + ", platform_toolsets.".join(without) +
                                  ": run hermes tools enable atlas --platform <name> where you want canvases")
-    return OK, "toolset", "atlas_ui is offered on every platform with an explicit list" if platforms else "default toolsets"
+    return OK, "toolset", "atlas is offered on every platform with an explicit list" if platforms else "default toolsets"
 
 
 def check_gateway():

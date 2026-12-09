@@ -9,7 +9,7 @@
 # the tools; FastAPI and httpx for the dashboard API), so enabling it never changes the shared
 # Python environment and needs no restart.
 name: atlas-intelligent-ui
-version: "1.3.0"
+version: "1.2.1"
 description: "Interactive canvases for Hermes Agent: answers become charts, tables, forms, maps, boards and 70+ other validated UI blocks, inline in Hermes Desktop, in the dashboard, and as text or files everywhere else."
 author: sesantanajr
 license: MIT
@@ -27,13 +27,13 @@ tags:
   - dashboard
   - desktop
 provides_tools:
-  - atlas_ui_components
-  - atlas_ui_render
-  - atlas_ui_update
-  - atlas_ui_get
-  - atlas_ui_list
-  - atlas_ui_export
-  - atlas_ui_resources
+  - atlas_components
+  - atlas_render
+  - atlas_update
+  - atlas_get
+  - atlas_list
+  - atlas_export
+  - atlas_resources
 provides_hooks:
   - pre_llm_call
 config_schema:
@@ -52,10 +52,10 @@ config_schema:
     type: bool
     default: true
     label: "Host metrics tool"
-    description: "Offer atlas_ui_resources (disk, memory, swap and load of the machine running Hermes) to the agent."
+    description: "Offer atlas_resources (disk, memory, swap and load of the machine running Hermes) to the agent."
   locale:
     type: str
     choices: [auto, pt-BR, en]
     default: auto
-    label: "Language of /atlas-ui and hermes atlas-ui"
+    label: "Language of /atlas and hermes atlas"
     description: "auto follows Hermes's display language, then the system locale."
