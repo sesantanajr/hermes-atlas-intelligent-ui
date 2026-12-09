@@ -42,9 +42,9 @@ COMPONENTS = {
 RENDER = {
     "name": "atlas_render",
     "description": (
-        "Create an interactive canvas: compose 3-6 diverse blocks (NEVER a lone table; pair via state:{id:{width:'half'}}). "
+        "Create a canvas (lists/films/books: 1 clean `collection` block; dashboards/plans: 3-6 diverse blocks, NEVER a lone table). "
         "FAST: 1-3 searches max (no per-site scraping; posters auto-resolve), skip skill_view/atlas_components for: "
-        "collection:{items:[{id,title,description,metadata,score?,image_url?}]}, metric:{value,detail?}, callout:{body}, "
+        "collection:{items:[{id,title,description,metadata,source?}]}, metric:{value,detail?}, callout:{body}, "
         "comparison:{options:[{name,description,features}]}, donut|ranking:{items:[{label,value}]}, "
         "tabs:{items:[{id,title,body}]}, cards:{items:[{id,title,body,prompt?}]}, table:{columns,rows}. Cite `sources`; follow `present`."
     ),

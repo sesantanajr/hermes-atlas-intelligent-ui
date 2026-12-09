@@ -186,14 +186,62 @@ it("auto-renders trusted Wikimedia/TMDB posters immediately in vertical stacked 
     container.querySelector(".collection-fact dt")?.textContent,
   ).toBe("Onde assistir:");
 
+  // Idle list mode hides the bottom selection footer until an item is checked.
+  expect(screen.queryByText("Selecione até 4 itens")).toBeNull();
+
   // User can switch to horizontal grid and back to list.
   fireEvent.click(screen.getByRole("button", { name: "Ver em grade" }));
   expect(
     container.querySelector('.collection-cards[data-layout="grid"]'),
   ).not.toBeNull();
+  expect(screen.getByText("Selecione até 4 itens")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Ver em lista" }));
   expect(
     container.querySelector('.collection-cards[data-layout="list"]'),
   ).not.toBeNull();
+});
+
+it("renders server-inlined raster data:image/ posters inside sandboxed frames while rejecting svg data URIs", () => {
+  const validPng =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+  const svgData = "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=";
+  const canvas: CanvasData = {
+    schema_version: "1.0",
+    id: "inline-posters",
+    title: "Top filmes",
+    description: "",
+    blocks: [
+      {
+        type: "collection",
+        id: "list",
+        title: "Top filmes",
+        items: [
+          {
+            id: "one",
+            title: "Caminhos do Crime",
+            image_url: validPng,
+            metadata: { Gênero: "Suspense", Original: "Crime 101" },
+            source: { title: "Rotten Tomatoes", url: "https://rottentomatoes.com/m/crime_101" },
+          },
+          {
+            id: "two",
+            title: "Bloqueado SVG",
+            image_url: svgData,
+          },
+        ],
+      },
+    ],
+  };
+
+  const { container } = render(<Canvas canvas={canvas} />);
+  const imgs = container.querySelectorAll("img");
+  expect(imgs.length).toBe(1);
+  expect(imgs[0]?.getAttribute("src")).toBe(validPng);
+  expect(container.querySelector(".collection-subtitle")?.textContent).toBe(
+    "Suspense · Crime 101",
+  );
+  expect(container.querySelector("h4 a.collection-title-link")?.textContent).toBe(
+    "Caminhos do Crime",
+  );
 });
 

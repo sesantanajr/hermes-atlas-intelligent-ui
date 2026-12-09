@@ -4,6 +4,7 @@ import { CanvasLink } from "./CanvasLink";
 import {
   ThumbnailArt,
   inferThumbnailTheme,
+  isSafeInlineDataImage,
   isTrustedThumbnailHost,
 } from "./thumbnails";
 import type { Interaction } from "../types";
@@ -486,8 +487,10 @@ export function EditorialView({ block, state, change, onAction }: Props) {
         </ol>
       );
     case "entity": {
-      let trustedImg: string | null = null;
-      if (block.image_url) {
+      let trustedImg: string | null = isSafeInlineDataImage(block.image_url)
+        ? block.image_url
+        : null;
+      if (!trustedImg && block.image_url) {
         try {
           const parsed = new URL(block.image_url);
           if (

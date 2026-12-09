@@ -5,37 +5,37 @@
     "scope": "local synthetic measurements, not a model or provider comparison"
   },
   "startup": {
-    "register_warm_median_ms": 49.2,
+    "register_warm_median_ms": 50.2,
     "heavy_libraries_imported": [],
     "tools_registered": 7,
-    "register_cold_median_ms": 64.2,
+    "register_cold_median_ms": 64.5,
     "runs": 7
   },
   "tools": {
     "definitions": 7,
-    "bytes": 4486,
+    "bytes": 4484,
     "approx_tokens": 1246,
-    "skill_bytes": 6483,
-    "skill_approx_tokens": 1798,
-    "components_6_heaviest_compact_tokens": 1640,
-    "components_6_heaviest_raw_tokens": 3934
+    "skill_bytes": 6472,
+    "skill_approx_tokens": 1795,
+    "components_6_heaviest_compact_tokens": 1637,
+    "components_6_heaviest_raw_tokens": 3921
   },
   "library": {
     "writes": 100,
     "workers": 4,
     "unique_revisions": 100,
-    "seconds": 0.091,
-    "write_median_ms": 0.53,
-    "write_p95_ms": 13.95,
+    "seconds": 0.084,
+    "write_median_ms": 0.94,
+    "write_p95_ms": 9.5,
     "read_median_ms": 0.599
   },
   "bundles": {
     "bytes": {
-      "dashboard/dist/index.js": 386715,
-      "dashboard/dist/index.css": 95624,
-      "desktop/plugin.js": 501428,
-      "hermes_atlas/assets/viewer.html": 602186
+      "dashboard/dist/index.js": 387466,
+      "dashboard/dist/index.css": 97094,
+      "desktop/plugin.js": 503650,
+      "hermes_atlas/assets/viewer.html": 604476
     },
-    "largest_vs_scan_limit": 0.57
+    "largest_vs_scan_limit": 0.58
   }
 }

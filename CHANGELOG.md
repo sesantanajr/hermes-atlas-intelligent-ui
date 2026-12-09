@@ -3,6 +3,16 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.2.6] - 2026-12-09
+
+Motor de pôsteres/miniaturas em 3 estágios **à prova de CSP `sandbox` e `HTTP 429`** (consultas MediaWiki em lote único com `pilicense=any`, desambiguação semântica por `description` + nomes próprios de direção/elenco, e embutimento server-side `data:image/(webp|jpeg|png);base64,...` validado por magic bytes), apresentação editorial **ultra-clean nível ChatGPT** (fundo transparente no chat sem caixa cinza, rodapé e subtítulos duplicados ocultos, link direto sublinhado no título, rodapé de seleção oculto até marcar um item) e roteamento de 1 bloco `collection` limpo para listas/curadorias.
+
+### Adicionado, Corrigido e Evoluído
+
+- **Pôsteres reais garantidos em `<iframe>` `sandbox` (`hermes_atlas/agent/thumbnails.py`, `hermes_atlas/schema/base.py`, `hermes_atlas/compact.py`):** corrige as duas causas raiz pelas quais filmes de 2026 ficavam sem pôster no Portal Atlas: (1) adiciona `pilicense="any"` e lotes únicos de até 48 títulos na API MediaWiki (eliminando `None` em pôsteres *fair-use* na Wikipédia EN e eliminando `HTTP 429 Too Many Requests`), com ponte semântica por diretor/elenco/ano para títulos traduzidos (*Caminhos do Crime* → *Crime 101*, *A Noiva!* → *The Bride!*) e rejeição automática de livros/quadrinhos/biografias; (2) baixa e valida os magic bytes no servidor convertendo cada pôster em `data:image/(webp|jpeg|png);base64,...` (`<= 42 KB`), atravessando qualquer `Content-Security-Policy: sandbox; img-src data:` sem vazar IP do navegador e removendo o base64 automaticamente em `compact_canvas_for_llm` (`0` tokens extras para o LLM).
+- **Apresentação editorial minimalista no chat (`src/blocks/collection.tsx`, `src/blocks/collection.css`, `src/host/viewer.css`, `src/blocks/canvas.css`):** `.atlas-viewer.framed` passa a ter `background: transparent` (sem retângulo cinza dentro da conversa escura), oculta `.viewer-foot` e `h3` duplicado em coleções únicas, transforma o título do item em link sublinhado direto quando há `source.url`, separa cada par `Onde assistir:` em linha própria e mantém o rodapé de seleção invisível até que o usuário selecione um item.
+- **Curadorias enxutas sem excesso de blocos (`hermes_atlas/agent/tool_schemas.py`, `skills/canvas/SKILL.md`):** instrui o modelo a usar **1 único bloco `collection` limpo** para listas/recomendações de filmes, livros e produtos (reservando composições de 3–6 blocos apenas para dashboards e planos).
+
 ## [1.2.5] - 2026-12-09
 
 Layout editorial empilhado estilo ChatGPT (`um abaixo do outro`) com **miniaturas fotográficas/pôsteres reais automáticos** (zero cliques para CDNs públicas confiáveis + resolvedor paralelo Wikimedia), remoção de bordas duplas/triplas nos canvases embutidos no chat, composer minimalista em linha única e **Fast-Path Zero-Extra-Turn** nos schemas das ferramentas para respostas muito mais rápidas.
