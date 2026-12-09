@@ -73,8 +73,8 @@ def test_registration_matches_the_manifest_exactly(host):
     assert sorted(host.tools) == sorted(yaml_list("provides_tools"))
     assert sorted(host.hooks) == sorted(yaml_list("provides_hooks"))
     assert set(host.hooks) <= VALID_HOOKS
-    assert {entry["toolset"] for entry in host.tools.values()} == {"atlas_ui"}
-    assert "atlas-ui" in host.commands and "atlas-ui" in host.cli_commands
+    assert {entry["toolset"] for entry in host.tools.values()} == {"atlas"}
+    assert "atlas" in host.commands and "atlas" in host.cli_commands
     assert set(host.skills) == {"canvas"}
 
 
@@ -137,16 +137,16 @@ def test_hook_callbacks_accept_kwargs_and_survive_any_payload(host):
 
 
 def test_slash_command_works_with_and_without_session_keywords(host):
-    handler = host.commands["atlas-ui"]["handler"]
+    handler = host.commands["atlas"]["handler"]
     assert isinstance(handler("help"), str)
-    assert isinstance(host.slash("atlas-ui", "", platform="telegram", session_id="s", session_key="k", source=None), str)
-    assert isinstance(host.slash("atlas-ui", "show does-not-exist"), str)
+    assert isinstance(host.slash("atlas", "", platform="telegram", session_id="s", session_key="k", source=None), str)
+    assert isinstance(host.slash("atlas", "show does-not-exist"), str)
     assert isinstance(handler(None), str)
 
 
 def test_cli_command_builds_an_argparse_tree(host):
-    entry = host.cli_commands["atlas-ui"]
-    parser = argparse.ArgumentParser(prog="hermes atlas-ui")
+    entry = host.cli_commands["atlas"]
+    parser = argparse.ArgumentParser(prog="hermes atlas")
     entry["setup_fn"](parser)
     args = parser.parse_args(["show", "canvas-1", "--revision", "2"])
     assert args.atlas_command == "show" and args.revision == 2 and callable(args.func)
@@ -162,15 +162,15 @@ def test_skill_is_registered_with_a_description_for_the_skill_index(host):
 def test_the_skill_example_is_a_valid_canvas(host):
     document = host.skills["canvas"]["path"].read_text(encoding="utf-8")
     example = json.loads(re.search(r"```json\n(.*?)\n```", document, re.S).group(1))
-    result = host.call("atlas_ui_render", example)
+    result = host.call("atlas_render", example)
     assert result["success"], result
 
 
 def test_older_hermes_without_optional_apis_still_gets_every_tool():
     ctx, _ = registered(LegacyHostContext)
     assert sorted(ctx.tools) == sorted(yaml_list("provides_tools"))
-    assert "pre_llm_call" in ctx.hooks and "atlas-ui" in ctx.commands and "canvas" in ctx.skills
-    created = ctx.call("atlas_ui_render", {"canvas": {"title": "T", "blocks": [{"type": "text", "id": "a", "title": "A", "text": "x"}]}})
+    assert "pre_llm_call" in ctx.hooks and "atlas" in ctx.commands and "canvas" in ctx.skills
+    created = ctx.call("atlas_render", {"canvas": {"title": "T", "blocks": [{"type": "text", "id": "a", "title": "A", "text": "x"}]}})
     assert created["success"] and created["show"] == "either"
 
 
@@ -188,7 +188,7 @@ def test_a_host_with_only_tools_and_hooks_loads_the_plugin():
     ctx = Minimal()
     load_plugin().register(ctx)
     assert len(ctx.tools) == 7 and "pre_llm_call" in ctx.hooks
-    assert json.loads(ctx.tools["atlas_ui_list"]({}))["success"]
+    assert json.loads(ctx.tools["atlas_list"]({}))["success"]
 
 
 def test_registration_is_cheap_and_free_of_side_effects(isolated_hermes_home):
@@ -202,9 +202,9 @@ def test_registration_is_cheap_and_free_of_side_effects(isolated_hermes_home):
 
 def test_resources_tool_can_be_hidden_by_its_setting():
     ctx, _ = registered(settings={"resources_tool": False})
-    assert "atlas_ui_resources" not in ctx.visible_tools() and len(ctx.visible_tools()) == 6
+    assert "atlas_resources" not in ctx.visible_tools() and len(ctx.visible_tools()) == 6
     ctx, _ = registered()
-    assert "atlas_ui_resources" in ctx.visible_tools()
+    assert "atlas_resources" in ctx.visible_tools()
 
 
 def test_only_public_hermes_modules_are_imported():
@@ -244,35 +244,3 @@ def test_no_core_override_shapes():
         source = path.read_text(encoding="utf-8")
         assert not re.search(r"sys\.modules\[\s*['\"](?:hermes_|agent|gateway|tools|plugins)", source), path.name
         assert "mock.patch" not in source and "setattr(sys.modules" not in source, path.name
-
-
-@pytest.mark.parametrize("foreign_first", [True, False])
-def test_pursuit_tracker_and_atlas_ui_can_coexist_in_either_load_order(foreign_first):
-    """Use the competing plugin's published tool/CLI/slash names in the same registry."""
-    ctx = HostContext()
-    def foreign_tool(args, **kwargs):
-        return '{"source": "pursuit-tracker"}'
-    def foreign_slash(raw_args="", **kwargs):
-        return "pursuit-tracker"
-    def foreign_cli(args):
-        return "pursuit-tracker"
-    def register_foreign():
-        ctx.register_tool("atlas_update", "atlas",
-                          {"name": "atlas_update", "parameters": {"type": "object"}},
-                          foreign_tool)
-        ctx.register_command("atlas", foreign_slash)
-        ctx.register_cli_command(name="atlas", help="pursuit tracker",
-                                 setup_fn=lambda parser: None, handler_fn=foreign_cli)
-    if foreign_first:
-        register_foreign()
-    load_plugin().register(ctx)
-    if not foreign_first:
-        register_foreign()
-    assert ctx.call("atlas_update") == {"source": "pursuit-tracker"}
-    assert ctx.slash("atlas") == "pursuit-tracker"
-    assert ctx.cli_commands["atlas"]["handler_fn"] is foreign_cli
-    assert ctx.tools["atlas_ui_update"]["toolset"] == "atlas_ui"
-    assert ctx.tools["atlas_ui_update"]["handler"] is not foreign_tool
-    assert ctx.commands["atlas-ui"]["handler"] is not foreign_slash
-    assert ctx.cli_commands["atlas-ui"]["handler_fn"] is not foreign_cli
-    assert set(yaml_list("provides_tools")).isdisjoint({"atlas_read", "atlas_note", "atlas_update"})

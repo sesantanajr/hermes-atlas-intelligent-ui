@@ -53,6 +53,9 @@ body {
 .atlas-viewer.framed > * {
   max-width: none;
 }
+.atlas-viewer.framed .table-scroll.tall {
+  max-height: 820px;
+}
 @media (max-width: 560px) {
   .atlas-viewer .viewer-head {
     flex-wrap: wrap;

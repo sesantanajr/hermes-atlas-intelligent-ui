@@ -2,11 +2,11 @@
 
 Two forms are understood, and the model may use either:
 
-* **directive** (preferred): the model calls the ``atlas_ui_render`` tool, which saves the canvas, and
+* **directive** (preferred): the model calls the ``atlas_render`` tool, which saves the canvas, and
   writes ``::atlas{id="..." rev="..."}`` in its reply. The same line is what Hermes Desktop turns
   into an inline canvas, so one habit serves every surface.
 * **fenced JSON**: one fenced ``atlas`` block holding the canvas itself. It needs no tool, so it
-  still works when the ``atlas_ui`` toolset is switched off, and it streams (blocks appear as they
+  still works when the ``atlas`` toolset is switched off, and it streams (blocks appear as they
   arrive). A JSON decoder, not a fence regex, owns the JSON boundary.
 """
 import json
@@ -17,9 +17,8 @@ from ..catalog import suggestions
 from ..chat.delivery import display_text
 from ..schema.canvas import Canvas
 
-INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language. Cite facts, label sample data. When UI helps, prefer atlas_ui_render and write its `directive` line by itself (or emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]} without tools). Each block has type,id,title. Never emit HTML or claim an unperformed action. Prefer atlas_ui_update (patch_block) to edit an active canvas, and atlas_ui_get(id,blocks=[...]) only when block JSON is needed. Common blocks:
-text{text}; metric{value,detail?}; chart{points:[{label,value}],unit?}; series{kind:line|bar|area,x_axis:category|date,labels:[str],datasets:[{id,label,values:[num|null]}],unit?}; table{columns:[str],rows:[[str]]}; checklist{items:[str]}; comparison{options:[{name,description,features:[str]}]}; collection{items:[{id,title,description?,score?:0..100,source?:{title,url}}]}.
-calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}; form{fields:[{id,label,kind:text|number|date|textarea|checkbox|select|radio,options?:[str],required?:bool}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?,milestone?,depends_on?:[str]}],today?}; calendar{events:[{id,label,date,end?,time?,tone?,detail?}],month?}; matrix{x_axis,y_axis,quadrants:[{id,label,hint?}],items:[{id,label,quadrant,detail?}]}; tree{nodes:[{id,label,parent?:str|null,detail?,tone?}]}; tabs|timeline{items:[{id,title,body,points?:[str]}]}; route{items:[{id,title,body,lat,lon}]}; flashcards{items:[{id,question,answer}]}. atlas_ui_components covers all 77 types.'''
+INSTRUCTIONS = '''You are answering in Hermes Atlas, a chat that draws interactive canvases. Reply in the user's language; cite facts, label sample data. When UI helps, prefer atlas_render and write its `directive` line alone (no heading repeating canvas title), or emit one fenced `atlas` JSON {title,blocks:[...],sources?:[{title,url}]}. Compose 3-6 diverse, topic-matched blocks — NEVER a lone table or generic metric+table+checklist; pair blocks via state:{id:{width:"half"}}. Each block has type,id,title; no HTML. Prefer atlas_update (patch_block) to edit, and atlas_get(id,blocks=[...]) only when JSON is needed. Shapes:
+text{text}; metric{value,detail?}; callout{body,tone?}; facts{entries:[{label,value}]}; badges{items:[{label,tone?}]}; collection{items:[{id,title,description?,metadata?:{k:v},score?:0..100,source?:{title,url}}]}; comparison{options:[{name,description,features:[str]}]}; ranking|donut|treemap|funnel{items:[{label,value}],unit?}; chart{points:[{label,value}],unit?}; radar{axes:[{label,value,max}]}; series{kind?:line|bar|area,labels:[str],datasets:[{id,label,values:[num|null]}],unit?}; table{columns:[str],rows:[[str]]}; checklist{items:[str]}; cards{items:[{id,title,body,prompt?}]}; tabs|timeline{items:[{id,title,body,points?:[str]}]}; gantt{tasks:[{id,label,start,end?,progress?:0..100,group?,owner?}]}; matrix{x_axis,y_axis,quadrants:[{id,label}],items:[{id,label,quadrant,detail?}]}; kanban{columns:[{id,label}],tasks:[{id,label,column}]}; calculator{operation:sum|product|split|compound,inputs:[{label,value,min,max,step}],unit?}. atlas_components covers all 77 types.'''
 
 
 def instructions_for(prompt, *, include_examples=False):
@@ -60,7 +59,9 @@ def extract(content):
             raise ValueError("Unclosed canvas fence")
         if not isinstance(value, dict):
             raise ValueError("Canvas must be a JSON object")
-        canvas = Canvas.model_validate({"id": "canvas-fenced", **value} if "id" not in value else value)
+        from ..agent.canvas_ops import normalize_canvas_input
+        normalized = normalize_canvas_input({"id": "canvas-fenced", **value} if "id" not in value else value)
+        canvas = Canvas.model_validate(normalized)
         text = display_text(content[:match.start()] + tail[closing.end():]).strip('\r\n').rstrip()
         return text, canvas, None
     except (ValueError, TypeError, RecursionError):

@@ -196,8 +196,8 @@
   border-color: var(--atlas-focus);
 }
 .atlas-app .table-scroll {
-  overflow: auto;
-  max-height: 520px;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 .atlas-app .atlas-block table {
   width: 100%;

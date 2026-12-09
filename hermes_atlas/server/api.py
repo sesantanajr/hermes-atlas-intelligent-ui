@@ -337,7 +337,7 @@ async def create_run(body: RunRequest, store: DB):
                 )
                 if diffs and not _input_has_canvas_summary(body.input, context.canvas.title):
                     note += '\nUnsaved user edits:\n' + '\n'.join(f'- {line}' for line in diffs)
-                note += '\n(Call atlas_ui_get(id, blocks=[...]) only if you need block JSON to edit it.)'
+                note += '\n(Call atlas_get(id, blocks=[...]) only if you need block JSON to edit it.)'
                 payload['input'] += note
             payload['_atlas_context'] = {'id': context.canvas.id, 'revision': context.revision}
         else:

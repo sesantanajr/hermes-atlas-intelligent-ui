@@ -13,7 +13,18 @@
   -webkit-font-smoothing: antialiased;
   overflow-wrap: anywhere;
 }
-.atlas-app *,
+.atlas-app[data-theme="dark"] {
+  color-scheme: dark;
+}
+.atlas-app[data-theme="light"] {
+  color-scheme: light;
+}
+.atlas-app,
+.atlas-app * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--atlas-line-strong) transparent;
+}
 .atlas-app *::before,
 .atlas-app *::after {
   box-sizing: border-box;

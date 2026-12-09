@@ -7,7 +7,7 @@
 **🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[🧩 77 Blocks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.3.0-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.2.1-0b7a5c)
 ![Catalogue](https://img.shields.io/badge/catalogue-77%20blocks-0f766e)
 [![Hermes Agent >= 0.21.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v0.23.6-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
@@ -25,37 +25,36 @@ In standard AI chats, complex answers become long walls of static text. Whenever
 1. **Ask naturally** — *"Build a Q4 Microsoft 365 rollout dashboard with KPIs, weekly pace vs. target, wave schedule, department costs, and cutover risks"* or *"Create a cloud FinOps budget simulator and a sprint Kanban board"*.
 2. **Receive a live, validated canvas** — assembled from **77 block types** validated against strict Pydantic/JSON schemas (zero model-written HTML or JavaScript), rendered directly inside the reply.
 3. **Interact right on the canvas** — double-click or `Tab` through table cells, append rows while totals recalculate live, slide Gantt task progress (`0%`–`100%`), pin personal notes to any block, drag cards across a 2×2 matrix, filter blocks accent-insensitively, and inspect series charts with an interactive hover crosshair.
-4. **Your edits flow back to the agent** — changes are saved as a live draft (`live_state`); on your next message Hermes notifies the model automatically with a concise diff (`pre_llm_call`), `atlas_ui_get` reads only the blocks you need in compact JSON, and `atlas_ui_update` (`patch_block` / `replace_block`) evolves the canvas without overwriting your work. Or click **Send changes to the chat** to place a clean summary straight into your message composer (never sent without your review).
+4. **Your edits flow back to the agent** — changes are saved as a live draft (`live_state`); on your next message Hermes notifies the model automatically with a concise diff (`pre_llm_call`), `atlas_get` reads only the blocks you need in compact JSON, and `atlas_update` (`patch_block` / `replace_block`) evolves the canvas without overwriting your work. Or click **Send changes to the chat** to place a clean summary straight into your message composer (never sent without your review).
 
 ```mermaid
 flowchart LR
   U["You ask in chat"] --> A["Hermes Agent"]
-  A -- "atlas_ui_render / atlas_ui_update (Validated JSON · 77 blocks)" --> C["Live Interactive Canvas"]
+  A -- "atlas_render / atlas_update (Validated JSON · 77 blocks)" --> C["Live Interactive Canvas"]
   C -- "Edits, notes, table cells, progress & selections" --> S[("SQLite WAL Library + Live Draft")]
-  S -- "pre_llm_call diff + atlas_ui_get (next turn)" --> A
+  S -- "pre_llm_call diff + atlas_get (next turn)" --> A
 ```
 
 ![Real Hermes Desktop conversation showing an inline operational canvas, live series crosshair, and Send changes to the chat](docs/screenshots/desktop-conversation-en.png)
 
 ---
 
-## Why version `1.3.0` stands out
+## Why version `1.2.1` stands out
 
 | Capability | What it delivers |
 | --- | --- |
-| **77 blocks in 9 categories** | Charts (`series`, `waterfall`, `funnel`, `heatmap`, `radar`, `donut`…), editable tables, forms, checklists, maps, routes, Kanban, Gantt, calendar, 2×2 matrix, org trees, calculator, quiz, flashcards, and budget planner. |
-| **Isolated namespace & hardened standalone (`1.3.0`)** | Dedicated `atlas_ui_*` tools (`atlas_ui` toolset), `hermes atlas-ui` CLI, `/atlas-ui` command, and `/atlas-ui` route coexist cleanly with other plugins; standalone `hermes atlas-ui serve` requires a random per-start access token (`HttpOnly` cookie or `X-Atlas-Token` header) on every API call. |
-| **Token-efficient & cache-safe (`1.2.2–1.3.0`)** | Byte-stable chat `instructions` preserve provider prompt caching; saved canvases send compact pointers + bounded diffs once (deduplicating follow-up turns and ignoring view-only clicks); `atlas_ui_components` returns 93%-smaller compact shapes; `pre_llm_call` delivers inline diffs without duplicating user text; `patch_block` edits blocks without full regeneration; compact tool schemas (~1.2k tokens) and `SKILL.md` (~1.8k tokens). |
-| **Lossless human ↔ agent round-trip** | `live_state()` preserves unsaved user drafts across `atlas_ui_update` and `atlas_ui_export`; `session_key` links survive Hermes `v0.23.6` session compression; plain-language summaries cover all **21 interactive block types**. |
-| **Native across Hermes & Atlas** | Compact Hermes Desktop/Webapp extension (`473 KB`, below the `512 KB` legacy loader cap), sandboxed live frame (`::atlas{…}`) in external framed chat hosts, Web Dashboard tab (`366 KB`), and optional loopback app (`hermes atlas-ui serve`). |
-| **6 offline export formats** | High-DPI **PNG**, paginated A4 **PDF** with smart whitespace page breaks, Excel-ready **CSV** (UTF-8 BOM + formula neutralisation), single-file **interactive HTML** (`~571 KB`), **Markdown**, and **JSON**. |
-| **Fast, safe & zero dependencies** | Zero extra Node or Python packages to install; custom GFM renderer (`SafeMarkdown`) with raw HTML stripped; SHA-256 `script-src` CSP with zero network calls in exported HTML. |
+| **77 blocks with multi-block composition** | Domain composition playbooks pair 3–6 diverse block types (`collection`, `comparison`, `ranking`, `radar`, `donut`, `series`, `tabs`, `timeline`, `cards`, `gantt`, `matrix`, `kanban`, `budget_planner`, `calculator`…) with 2-column Bento layout (`width: "half"`) instead of monotonous single-table replies. |
+| **Token-efficient, cache-safe & zero-retry** | Byte-stable chat `instructions` preserve provider prompt caching; zero-retry input normalizer fixes common LLM field aliases before strict Pydantic validation; saved canvases send compact pointers + bounded diffs once; `patch_block` edits blocks without full regeneration. |
+| **Lossless human ↔ agent round-trip** | `live_state()` preserves unsaved user drafts across `atlas_update` and `atlas_export`; `session_key` links survive Hermes `v0.23.6` session compression; plain-language summaries cover all **21 interactive block types**. |
+| **Native across Hermes & Atlas** | Compact Hermes Desktop/Webapp extension (`467 KB`, below the `512 KB` legacy loader cap), sandboxed live frame (`::atlas{…}`) in external framed chat hosts, Web Dashboard tab (`360 KB`), and optional loopback app (`hermes atlas serve`). |
+| **6 offline export formats** | High-DPI **PNG**, paginated A4 **PDF** with smart whitespace page breaks, Excel-ready **CSV** (UTF-8 BOM + formula neutralisation), single-file **interactive HTML** (`~570 KB`), **Markdown**, and **JSON**. |
+| **Fast, safe & zero dependencies** | ~19 ms plugin import; zero extra Node or Python packages to install; custom GFM renderer (`SafeMarkdown`) with raw HTML stripped; SHA-256 `script-src` CSP with zero network calls in exported HTML. |
 
 ---
 
 ## Quick Install
 
-Requires **Hermes Agent `0.21.0+`** (**`0.23.6+`** recommended for multi-profile Desktop/Webapp RPC and immediate `/atlas-ui` dispatch). All UI bundles ship pre-built in the repository.
+Requires **Hermes Agent `0.21.0+`** (**`0.23.6+`** recommended for multi-profile Desktop/Webapp RPC and immediate `/atlas` dispatch). All UI bundles ship pre-built in the repository.
 
 ```sh
 # Install from the Hermes Plugin Catalog (once listed) or directly from GitHub
@@ -66,7 +65,7 @@ hermes plugins install atlas-intelligent-ui --enable
 hermes -p work plugins install atlas-intelligent-ui --enable
 
 # Run all 13 live health checks
-hermes atlas-ui doctor --live
+hermes atlas doctor --live
 ```
 
 - **Hermes Desktop & Webapp**: open **Capabilities → Plugins** and enable both switches on **Atlas Intelligent UI** (**Agent** + **Desktop**). Click **Rescan** if Desktop was already open during CLI installation.
@@ -74,7 +73,7 @@ hermes atlas-ui doctor --live
 - **Framed chat hosts (`::atlas{…}`)**: work automatically once the plugin is enabled on the profile — every `::atlas{…}` directive renders a live sandboxed canvas synced with the host theme and composer.
 - **Explicit toolset lists**: if your `config.yaml` defines `platform_toolsets`, include `atlas` (`hermes tools enable atlas --platform cli`).
 
-> Upgrading from `1.0` (`hermes-atlas`)? Reinstall once and run `hermes atlas-ui migrate` — your library and settings come along automatically ([Migration Guide](docs/MIGRATION.md)).
+> Upgrading from `1.0` (`hermes-atlas`)? Reinstall once and run `hermes atlas migrate` — your library and settings come along automatically ([Migration Guide](docs/MIGRATION.md)).
 
 ---
 
@@ -84,7 +83,7 @@ hermes atlas-ui doctor --live
 
 One React codebase adapts natively to every host's theme tokens — light or dark, English or Portuguese — showing live connection status, recent chats, the saved library, and an interactive 77-block catalogue:
 
-| Hermes Web Dashboard (light theme, English) | Hermes Desktop `/atlas-ui` Page (dark theme) |
+| Hermes Web Dashboard (light theme, English) | Hermes Desktop `/atlas` Page (dark theme) |
 | --- | --- |
 | ![Hermes Web Dashboard Atlas tab in English light theme](docs/screenshots/dashboard-en.png) | ![Hermes Desktop Atlas page in dark theme with live canvas](docs/screenshots/desktop-atlas-page.png) |
 
@@ -119,7 +118,7 @@ In framed chat clients, `::atlas{…}` mounts a sandboxed `iframe` (`sandbox="al
 
 ## The 9 Categories & 77 Block Types
 
-The **21 blocks marked with `*`** carry full bidirectional user state read by `atlas_ui_get` and summarised automatically in plain language. Browse schemas and examples in the **[English 77-Block Catalogue Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)**.
+The **21 blocks marked with `*`** carry full bidirectional user state read by `atlas_get` and summarised automatically in plain language. Browse schemas and examples in the **[English 77-Block Catalogue Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)**.
 
 | Category | Count | Block types (`type`) |
 | --- | :---: | --- |
@@ -133,7 +132,7 @@ The **21 blocks marked with `*`** carry full bidirectional user state read by `a
 | **Apps & documents** (`apps`) | 6 | `document`*, `code`, `calculator`*, `kanban`*, `decision_tree`*, `budget_planner`* |
 | **Planning** (`planning`) | 4 | `gantt`*, `calendar`, `matrix`*, `tree` |
 
-### Sample declarative JSON (`atlas_ui_render`)
+### Sample declarative JSON (`atlas_render`)
 
 ```json
 {
@@ -163,29 +162,29 @@ The **21 blocks marked with `*`** carry full bidirectional user state read by `a
 
 ## Agent Tools, Commands & Configuration
 
-### The 7 tools in the `atlas_ui` toolset
+### The 7 tools in the `atlas` toolset
 
 | Tool | Purpose |
 | --- | --- |
-| `atlas_ui_components` | Lists all 77 blocks, filters by category, searches bilingually with synonyms, or returns exact schemas + examples for up to 6 types. |
-| `atlas_ui_render` | Validates and stores revision `1` of a canvas (up to 32 blocks), returning surface-aware presentation guidance. |
-| `atlas_ui_update` | Applies up to 40 atomic operations (`add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) while preserving live user drafts. |
-| `atlas_ui_get` | Reads a canvas (`full`, `outline`, or `text`) merged with the user's current state. |
-| `atlas_ui_list` | Accent-insensitive search across the active profile's canvas library. |
-| `atlas_ui_export` | Exports the canvas (including live drafts) as `html`, `markdown`, or `json` and returns `MEDIA:<path>`. |
-| `atlas_ui_resources` | Read-only check of disk, available RAM, swap, CPU count, and load averages on the Hermes host. |
+| `atlas_components` | Lists all 77 blocks, filters by category, searches bilingually with synonyms, or returns exact schemas + examples for up to 6 types. |
+| `atlas_render` | Validates and stores revision `1` of a canvas (up to 32 blocks), returning surface-aware presentation guidance. |
+| `atlas_update` | Applies up to 40 atomic operations (`add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) while preserving live user drafts. |
+| `atlas_get` | Reads a canvas (`full`, `outline`, or `text`) merged with the user's current state. |
+| `atlas_list` | Accent-insensitive search across the active profile's canvas library. |
+| `atlas_export` | Exports the canvas (including live drafts) as `html`, `markdown`, or `json` and returns `MEDIA:<path>`. |
+| `atlas_resources` | Read-only check of disk, available RAM, swap, CPU count, and load averages on the Hermes host. |
 
 ### In-chat & terminal commands
 
 ```text
 # In any conversation (dispatched immediately even during active runs on Hermes 0.23+)
-/atlas-ui                                        library summary and recent canvases
-/atlas-ui list [query]                           accent-insensitive title search
-/atlas-ui show <id or title> [revision]          print full Markdown
-/atlas-ui export <id or title> [html|md|json]    export and attach file
+/atlas                                        library summary and recent canvases
+/atlas list [query]                           accent-insensitive title search
+/atlas show <id or title> [revision]          print full Markdown
+/atlas export <id or title> [html|md|json]    export and attach file
 
 # In a terminal
-hermes atlas-ui status | list | show | export | doctor [--live] | migrate | serve
+hermes atlas status | list | show | export | doctor [--live] | migrate | serve
 hermes plugins config atlas-intelligent-ui    # options: reply_style, context_hints, resources_tool, locale
 ```
 
@@ -195,10 +194,10 @@ hermes plugins config atlas-intelligent-ui    # options: reply_style, context_hi
 
 - **Network & telemetry:** No telemetry and no network calls to third-party services. Exported HTML locks its inline script by SHA-256 Content-Security-Policy (`default-src 'none'`) and only loads HTTPS images or media explicitly cited by a canvas block.
 - **No self-updating code & no credential-file reads:** Never fetches code from GitHub and never reads `.env` or `auth.json` files. Inside Hermes, settings and keys are read exclusively through `agent.secret_scope.get_secret` and Hermes's own authenticated Desktop/Dashboard transports.
-- **Stored data & writes:** Canvases, revisions, live user drafts (`live_state`), and session bindings live per profile in SQLite (`WAL`) under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db` (copying a legacy `plugin-data/hermes-atlas/atlas.db` read-only once on migration if present). `atlas_ui_export` writes `.html`, `.md`, or `.json` files under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/` (keeping the 60 most recent files) or to the explicit destination passed to `hermes atlas-ui export`.
-- **Reads outside plugin data:** `atlas_ui_resources` (enabled by default; disable with `resources_tool: false`) reads local machine disk, memory, swap, CPU count, load averages, and uptime (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `os.statvfs`) when an agent calls it. `hermes atlas-ui doctor` reads `config.yaml` read-only (`load_config_readonly`) to report disabled toolsets or stale plugin lists without creating or writing to the database.
-- **Hermes surfaces & user-gated actions:** Registers 7 tools (`atlas_ui_*`), 1 `pre_llm_call` hook (appends a short one-shot note on the next turn in the same session after you edit a canvas, when `context_hints` is enabled), `/atlas-ui`, `hermes atlas-ui`, a Desktop chat renderer + `/atlas-ui` route (`desktop/plugin.js`, within `@hermes/plugin-sdk`), a Web Dashboard tab + `/api/plugins/atlas-intelligent-ui/` routes, and an in-process Gateway RPC handler (`plugin.atlas-intelligent-ui.http`, allowlisted to its own API paths). Canvas buttons and forms never execute code or send chat messages on their own — they stage plain text in your composer for you to review and send. Note: `hermes atlas-ui` uses the `atlas-ui` CLI subcommand (independent of the unrelated `atlas` community plugin).
-- **Optional standalone server:** Owner-run `hermes atlas-ui serve` starts an optional loopback-only (`127.0.0.1`) FastAPI web app that proxies chat turns to the local Hermes API server (`127.0.0.1:8642`).
+- **Stored data & writes:** Canvases, revisions, live user drafts (`live_state`), and session bindings live per profile in SQLite (`WAL`) under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db` (copying a legacy `plugin-data/hermes-atlas/atlas.db` read-only once on migration if present). `atlas_export` writes `.html`, `.md`, or `.json` files under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/` (keeping the 60 most recent files) or to the explicit destination passed to `hermes atlas export`.
+- **Reads outside plugin data:** `atlas_resources` (enabled by default; disable with `resources_tool: false`) reads local machine disk, memory, swap, CPU count, load averages, and uptime (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `os.statvfs`) when an agent calls it. `hermes atlas doctor` reads `config.yaml` read-only (`load_config_readonly`) to report disabled toolsets or stale plugin lists without creating or writing to the database.
+- **Hermes surfaces & user-gated actions:** Registers 7 tools (`atlas_*`), 1 `pre_llm_call` hook (appends a short one-shot note on the next turn in the same session after you edit a canvas, when `context_hints` is enabled), `/atlas`, `hermes atlas`, a Desktop chat renderer + `/atlas` route (`desktop/plugin.js`, within `@hermes/plugin-sdk`), a Web Dashboard tab + `/api/plugins/atlas-intelligent-ui/` routes, and an in-process Gateway RPC handler (`plugin.atlas-intelligent-ui.http`, allowlisted to its own API paths). Canvas buttons and forms never execute code or send chat messages on their own — they stage plain text in your composer for you to review and send. Note: `hermes atlas` uses the `atlas` CLI subcommand (independent of the unrelated `atlas` community plugin).
+- **Optional standalone server:** Owner-run `hermes atlas serve` starts an optional loopback-only (`127.0.0.1`) FastAPI web app that proxies chat turns to the local Hermes API server (`127.0.0.1:8642`).
 
 ---
 
@@ -218,6 +217,3 @@ hermes plugins config atlas-intelligent-ui    # options: reply_style, context_hi
 ---
 
 **[MIT Licence](LICENSE)** © 2026 **sesantanajr** · Independent community project, not affiliated with Nous Research.
-
-
-**Compatibility:** use the `atlas_ui` toolset and `atlas-ui` commands alongside the unrelated pursuit-tracker `atlas`. See [namespace migration](docs/MIGRATION.md#namespace-isolation-next-release). Existing canvas data and `::atlas{…}` references are preserved.

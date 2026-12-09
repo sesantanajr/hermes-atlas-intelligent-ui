@@ -4,7 +4,7 @@
  *
  * It loads the revision the reply named, lets the person interact, and keeps what they do as a
  * draft on the server, without creating a revision until they save one. That draft is what the
- * agent reads back with `atlas_ui_get`, so a tick here is visible to the agent on its next turn.
+ * agent reads back with `atlas_get`, so a tick here is visible to the agent on its next turn.
  *
  * Every write of a card (draft saves, a discard, a new version, the last change when the card
  * unmounts) runs through one queue, one after another: each reads the draft token and the revision

@@ -21,7 +21,7 @@ DEFAULTS = {
     "context_hints": True,
     # Offer the read-only host metrics tool (disk, memory, load).
     "resources_tool": True,
-    # Language of /atlas-ui and `hermes atlas-ui` output: auto | pt-BR | en.
+    # Language of /atlas and `hermes atlas` output: auto | pt-BR | en.
     "locale": "auto",
 }
 _CHOICES = {"reply_style": {"auto", "file", "directive", "text"}, "locale": {"auto", "pt-BR", "en"}}
@@ -122,7 +122,7 @@ def _legacy_value(config, key):
 
 
 def carry_over(ctx):
-    """Copy every setting that only the earlier entry has into the current one (``hermes atlas-ui
+    """Copy every setting that only the earlier entry has into the current one (``hermes atlas
     migrate``). Returns the keys written; nothing happens without ``ctx.set_config``."""
     writer = getattr(ctx, "set_config", None)
     config = _read_config()

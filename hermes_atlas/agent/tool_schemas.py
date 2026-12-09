@@ -2,15 +2,15 @@
 
 Every description is sent with each request, so they are kept tight: common block shapes live
 in the bundled ``atlas-intelligent-ui:canvas`` skill and specialized block shapes live in
-``atlas_ui_components``. Standard library only.
+``atlas_components``. Standard library only.
 """
 
-TOOLSET = "atlas_ui"
+TOOLSET = "atlas"
 
 _ID = {"type": "string", "maxLength": 64}
 _BLOCK = {
     "type": "object",
-    "description": "Block: type, id, title + type fields (canvas skill / atlas_ui_components).",
+    "description": "Block: type, id, title + type fields (canvas skill / atlas_components).",
     "properties": {"type": {"type": "string"}, "id": _ID, "title": {"type": "string", "maxLength": 160}},
     "required": ["type", "id", "title"],
     "additionalProperties": True,
@@ -22,10 +22,10 @@ _SOURCES = {
 }
 
 COMPONENTS = {
-    "name": "atlas_ui_components",
+    "name": "atlas_components",
     "description": (
-        "List 77 Atlas block types (no args) or inspect `type`/`types` (up to 6) for compact shape and example. "
-        "Skip for common blocks you already know."
+        "Inspect 77 block types (`types=[...]` up to 6, or `q`/`category`); skip for canvas-skill blocks "
+        "(also has dashboard, scatter, heatmap, waterfall, calendar, tree, decision_tree, quiz, map, places, route, diagram)."
     ),
     "parameters": {
         "type": "object",
@@ -41,11 +41,11 @@ COMPONENTS = {
 }
 
 RENDER = {
-    "name": "atlas_ui_render",
+    "name": "atlas_render",
     "description": (
-        "Create an interactive canvas (charts, tables, forms, checklists, Gantt, calendar, matrix, tree, kanban, maps) "
-        "when visual exploration beats prose. Declarative JSON; cite facts in `sources`; follow `present`. "
-        "Edit existing canvases with atlas_ui_update."
+        "Create an interactive canvas: compose 3-6 diverse, topic-matched blocks (NEVER a lone table or generic "
+        "metric+table+checklist; pair via state:{id:{width:'half'}}): metric/callout, collection, comparison, "
+        "ranking/donut/treemap/radar, series/chart, tabs/timeline/cards, gantt/matrix/kanban. 1-3 searches max; cite `sources`; follow `present`."
     ),
     "parameters": {
         "type": "object",
@@ -67,10 +67,9 @@ RENDER = {
 }
 
 UPDATE = {
-    "name": "atlas_ui_update",
+    "name": "atlas_update",
     "description": (
-        "Edit a saved canvas (new revision). Prefer patch_block for small changes; also add/replace/remove/move_block, "
-        "set, set_sources, set_state. Pass latest `expected_revision`."
+        "Edit a saved canvas (new rev). Prefer patch_block; also add/replace/remove/move_block, set, set_sources, set_state. Pass `expected_revision`."
     ),
     "parameters": {
         "type": "object",
@@ -104,10 +103,9 @@ UPDATE = {
 }
 
 GET = {
-    "name": "atlas_ui_get",
+    "name": "atlas_get",
     "description": (
-        "Read a saved canvas with live user state (ticks, edits, notes, progress, forms). "
-        "Prefer view='outline' or `blocks`=[ids] to save tokens; view='text' for Markdown."
+        "Read a saved canvas with live user state. Prefer view='outline' or `blocks`=[ids] to save tokens; view='text' for Markdown."
     ),
     "parameters": {
         "type": "object",
@@ -122,7 +120,7 @@ GET = {
 }
 
 LIST = {
-    "name": "atlas_ui_list",
+    "name": "atlas_list",
     "description": "Search the user's Atlas canvas library by title, newest first.",
     "parameters": {
         "type": "object",
@@ -135,7 +133,7 @@ LIST = {
 }
 
 EXPORT = {
-    "name": "atlas_ui_export",
+    "name": "atlas_export",
     "description": "Export a canvas to an 'html', 'markdown', or 'json' file and return a `media` line.",
     "parameters": {
         "type": "object",
@@ -149,7 +147,7 @@ EXPORT = {
 }
 
 RESOURCES = {
-    "name": "atlas_ui_resources",
+    "name": "atlas_resources",
     "description": "Read-only host OS counters (disk, memory, swap, CPU count, load) for capacity checks.",
     "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
 }

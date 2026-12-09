@@ -4,6 +4,8 @@ Kept apart from the tool handlers so the same rules serve the API and the tests.
 models are imported here, on first use, never when the plugin registers.
 """
 import copy
+import re
+import unicodedata
 import uuid
 
 from .. import CANVAS_SCHEMA_VERSION
@@ -59,12 +61,12 @@ def explain(error, limit=8):
             failing_types.append(loc[2])
         if kind == "union_tag_invalid":
             tag = (problem.get("ctx") or {}).get("tag", "?")
-            lines.append(f"{where}: unknown block type '{tag}'. Call atlas_ui_components to list the types.")
+            lines.append(f"{where}: unknown block type '{tag}'. Call atlas_components to list the types.")
         elif kind == "union_tag_not_found":
             lines.append(f"{where}: every block needs a 'type'.")
         elif kind == "extra_forbidden":
             hint = _valid_fields_hint(loc)
-            lines.append(f"{where}: this field does not exist for the block type." + (hint or " Check atlas_ui_components(type)."))
+            lines.append(f"{where}: this field does not exist for the block type." + (hint or " Check atlas_components(type)."))
         elif kind == "missing":
             lines.append(f"{where}: required field is missing.")
         else:
@@ -79,6 +81,254 @@ def explain(error, limit=8):
     return lines
 
 
+_VALID_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
+_LIST_FIELD_ALIASES = {
+    "facts": ("entries", ("items",)),
+    "glossary": ("entries", ("items",)),
+    "bibliography": ("entries", ("items", "sources")),
+    "steps_list": ("steps", ("items",)),
+    "columns": ("columns", ("items",)),
+    "carousel": ("slides", ("items",)),
+    "article": ("sections", ("items",)),
+    "chart": ("points", ("items", "data")),
+    "sparkline": ("points", ("items", "data")),
+    "donut": ("items", ("points", "data")),
+    "pie": ("items", ("points", "data")),
+    "treemap": ("items", ("points", "data")),
+    "funnel": ("items", ("points", "data")),
+    "ranking": ("items", ("points", "data")),
+    "waterfall": ("items", ("points", "data")),
+    "badges": ("items", ("badges",)),
+    "comparison": ("options", ("items",)),
+    "places": ("places", ("items",)),
+    "map": ("pins", ("items", "locations")),
+    "route": ("items", ("stops",)),
+    "calendar": ("events", ("items",)),
+    "gantt": ("tasks", ("items",)),
+    "tree": ("nodes", ("items",)),
+}
+_SUBITEM_ID_LISTS = {
+    "collection": "items",
+    "tabs": "items",
+    "accordion": "items",
+    "timeline": "items",
+    "cards": "items",
+    "columns": "columns",
+    "carousel": "slides",
+    "steps_list": "steps",
+    "article": "sections",
+    "flashcards": "items",
+    "map": "pins",
+    "places": "places",
+    "route": "items",
+    "calendar": "events",
+    "budget_planner": "items",
+    "single_choice": "options",
+    "multi_choice": "options",
+    "segmented": "options",
+    "poll": "options",
+}
+
+
+def _slug_id(raw, fallback, seen):
+    """Turn missing or space/accent-bearing human labels into valid unique Identifiers without hiding path traversal."""
+    if isinstance(raw, str) and _VALID_ID.match(raw):
+        base = raw
+    elif raw is None or raw == "":
+        base = fallback
+    elif isinstance(raw, str) and "/" not in raw and ".." not in raw:
+        folded = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode()
+        base = re.sub(r"[^A-Za-z0-9_-]+", "-", folded).strip("-_")[:56] or fallback
+    else:
+        return raw
+    candidate = base
+    n = 2
+    while candidate in seen:
+        suffix = f"-{n}"
+        candidate = f"{base[:64 - len(suffix)]}{suffix}"
+        n += 1
+    seen.add(candidate)
+    return candidate
+
+
+def _alias(mapping, target, *sources):
+    if target not in mapping:
+        for src in sources:
+            if src in mapping:
+                mapping[target] = mapping.pop(src)
+                return
+
+
+def normalize_canvas_input(data):
+    """Normalize unambiguous LLM field-name aliases and lift block-level chrome hints into ``state``.
+
+    Arbitrary or executable keys (``onclick``, ``script``, ``html``, unknown fields) are untouched so
+    Pydantic's ``Strict`` (``extra='forbid'``) continues rejecting them.
+    """
+    if not isinstance(data, dict):
+        return data
+    out = copy.deepcopy(data)
+    _alias(out, "title", "heading")
+    _alias(out, "description", "subtitle")
+    blocks = out.get("blocks")
+    if not isinstance(blocks, list):
+        return out
+    state_raw = out.get("state")
+    state = state_raw if isinstance(state_raw, dict) else {}
+    seen_block_ids = set()
+
+    for idx, block in enumerate(blocks, 1):
+        if not isinstance(block, dict):
+            continue
+        kind = block.get("type")
+        old_id = block.get("id")
+        bid = _slug_id(old_id, f"b{idx}", seen_block_ids)
+        block["id"] = bid
+        if isinstance(old_id, str) and old_id != bid and old_id in state and bid not in state:
+            state[bid] = state.pop(old_id)
+
+        _alias(block, "title", "heading", "label")
+
+        # Lift block-level layout/note chrome hints into canvas.state[bid].
+        if block.get("width") in ("auto", "half", "full"):
+            w = block.pop("width")
+            if w in ("half", "full") and isinstance(bid, str):
+                state.setdefault(bid, {})["width"] = w
+        if isinstance(block.get("collapsed"), bool):
+            col = block.pop("collapsed")
+            if col and isinstance(bid, str):
+                state.setdefault(bid, {})["collapsed"] = True
+        if isinstance(block.get("note"), str):
+            note = block.pop("note").strip()
+            if note and isinstance(bid, str):
+                state.setdefault(bid, {})["note"] = note
+
+        if kind in ("callout", "markdown", "document"):
+            _alias(block, "body", "text", "content")
+        elif kind == "text":
+            _alias(block, "text", "body", "content")
+        elif kind == "code":
+            _alias(block, "code", "body", "text", "content")
+        elif kind == "quote":
+            _alias(block, "quote", "text", "body")
+            _alias(block, "attribution", "author")
+
+        if kind in _LIST_FIELD_ALIASES:
+            target_field, aliases = _LIST_FIELD_ALIASES[kind]
+            _alias(block, target_field, *aliases)
+
+        if kind == "badges" and isinstance(block.get("items"), list):
+            block["items"] = [{"label": item} if isinstance(item, str) else item for item in block["items"]]
+        elif kind == "facts" and isinstance(block.get("entries"), list):
+            for entry in block["entries"]:
+                if isinstance(entry, dict):
+                    _alias(entry, "label", "key", "name")
+        elif kind == "glossary" and isinstance(block.get("entries"), list):
+            for entry in block["entries"]:
+                if isinstance(entry, dict):
+                    _alias(entry, "term", "label", "word")
+                    _alias(entry, "definition", "value", "description", "meaning")
+        elif kind == "checklist" and isinstance(block.get("items"), list):
+            allowed = {"id", "label", "text", "title", "checked", "done"}
+            if block["items"] and all(
+                isinstance(it, dict) and set(it.keys()) <= allowed and any(k in it for k in ("label", "text", "title"))
+                for it in block["items"]
+            ):
+                labels, checked = [], []
+                for item_idx, it in enumerate(block["items"]):
+                    labels.append(str(it.get("label") or it.get("text") or it.get("title") or ""))
+                    if it.get("checked") is True or it.get("done") is True:
+                        checked.append(item_idx)
+                block["items"] = labels
+                if checked and isinstance(bid, str):
+                    existing = state.setdefault(bid, {}).get("checked") or []
+                    state[bid]["checked"] = list(dict.fromkeys([*existing, *checked]))
+        elif kind == "table":
+            _alias(block, "columns", "headers")
+            cols = block.get("columns")
+            rows = block.get("rows")
+            if isinstance(cols, list) and cols and isinstance(rows, list):
+                block["rows"] = [[row.get(col, "") for col in cols] if isinstance(row, dict) else row for row in rows]
+        elif kind == "collection" and isinstance(block.get("items"), list):
+            for item in block["items"]:
+                if not isinstance(item, dict):
+                    continue
+                _alias(item, "title", "name", "label")
+                _alias(item, "description", "body", "summary")
+                raw_score = item.get("score")
+                if isinstance(raw_score, str):
+                    cleaned = raw_score.strip().removesuffix("%").strip()
+                    try:
+                        item["score"] = float(cleaned)
+                    except ValueError:
+                        pass
+                raw_src = item.get("source")
+                if isinstance(raw_src, str) and raw_src.startswith(("https://", "http://")):
+                    item["source"] = {"title": "Fonte", "url": raw_src}
+        elif kind == "comparison" and isinstance(block.get("options"), list):
+            for opt in block["options"]:
+                if isinstance(opt, dict):
+                    _alias(opt, "name", "title", "label")
+                    _alias(opt, "description", "body", "summary")
+                    _alias(opt, "features", "points", "pros")
+        elif kind in ("tabs", "accordion", "timeline", "cards") and isinstance(block.get("items"), list):
+            for item in block["items"]:
+                if isinstance(item, dict):
+                    _alias(item, "title", "label", "heading")
+                    _alias(item, "body", "description", "text", "content")
+        elif kind == "steps_list" and isinstance(block.get("steps"), list):
+            for step in block["steps"]:
+                if isinstance(step, dict):
+                    _alias(step, "title", "label", "heading")
+                    _alias(step, "body", "description", "detail", "text")
+        elif kind in ("columns", "carousel", "article"):
+            list_key = _SUBITEM_ID_LISTS[kind]
+            if isinstance(block.get(list_key), list):
+                for sub in block[list_key]:
+                    if isinstance(sub, dict):
+                        _alias(sub, "title", "label", "heading")
+                        _alias(sub, "body", "description", "text", "content")
+        elif kind in ("map", "places"):
+            list_key = "pins" if kind == "map" else "places"
+            if isinstance(block.get(list_key), list):
+                for pin in block[list_key]:
+                    if isinstance(pin, dict):
+                        _alias(pin, "label", "title", "name")
+                        _alias(pin, "lon", "lng")
+        elif kind == "route" and isinstance(block.get("items"), list):
+            for stop in block["items"]:
+                if isinstance(stop, dict):
+                    _alias(stop, "title", "label", "name")
+                    _alias(stop, "body", "detail", "description")
+                    _alias(stop, "lon", "lng")
+        elif kind == "calendar" and isinstance(block.get("events"), list):
+            for ev in block["events"]:
+                if isinstance(ev, dict):
+                    _alias(ev, "label", "title", "name")
+        elif kind == "gantt" and isinstance(block.get("tasks"), list):
+            for task in block["tasks"]:
+                if isinstance(task, dict):
+                    _alias(task, "label", "title", "name")
+        elif kind == "tree" and isinstance(block.get("nodes"), list):
+            for node in block["nodes"]:
+                if isinstance(node, dict):
+                    _alias(node, "label", "title", "name")
+
+        sub_key = _SUBITEM_ID_LISTS.get(kind)
+        if sub_key and isinstance(block.get(sub_key), list):
+            seen_sub = set()
+            for s_idx, sub in enumerate(block[sub_key], 1):
+                if isinstance(sub, dict):
+                    seed = sub.get("id")
+                    if seed is None or seed == "":
+                        seed = sub.get("title") or sub.get("label") or f"i{s_idx}"
+                    sub["id"] = _slug_id(seed, f"i{s_idx}", seen_sub)
+
+    if state or "state" in out:
+        out["state"] = state
+    return out
+
+
 def validate(data):
     """Return a validated ``Canvas`` or raise :class:`CanvasError` listing what to fix."""
     from pydantic import ValidationError
@@ -86,8 +336,9 @@ def validate(data):
     from ..schema.canvas import Canvas
     if not isinstance(data, dict):
         raise CanvasError("`canvas` must be an object with `title` and `blocks`.")
+    normalized = normalize_canvas_input(data)
     try:
-        return Canvas.model_validate({"schema_version": CANVAS_SCHEMA_VERSION, **data})
+        return Canvas.model_validate({"schema_version": CANVAS_SCHEMA_VERSION, **normalized})
     except ValidationError as error:
         raise CanvasError("Invalid canvas. " + " | ".join(explain(error))) from error
 
@@ -230,7 +481,7 @@ def _sanitize_block_state(block, raw_state):
 
 
 def apply_operations(canvas, operations):
-    """Apply ``atlas_ui_update`` operations to stored canvas JSON and return the edited copy (unvalidated)."""
+    """Apply ``atlas_update`` operations to stored canvas JSON and return the edited copy (unvalidated)."""
     if not isinstance(operations, list) or not operations:
         raise CanvasError("`operations` must be a non-empty list.")
     if len(operations) > 40:

@@ -121,17 +121,3 @@ mais o plugin. O comando `hermes-atlas install-plugin` foi removido; instale o p
   `GET /canvases/{id}/text` e `GET /canvases/{id}/export?format=html|markdown|json`.
 - **Módulo Python** `atlas` passou a se chamar `hermes_atlas`, organizado em subpacotes (veja a
   [Arquitetura](ARCHITECTURE.md)).
-
-
-## Namespace isolation (next release)
-
-The independent pursuit-tracker plugin `atlas` and Atlas Intelligent UI can now use separate
-registrations. Change active prompts and integrations from `atlas_<operation>` to
-`atlas_ui_<operation>` for all seven canvas tools, use toolset `atlas_ui`, and change
-`hermes atlas` to `hermes atlas-ui`, `/atlas` to `/atlas-ui` (including the Desktop workspace route).
-There are deliberately no legacy tool, CLI or slash aliases that could claim the pursuit tracker's
-registrations. Update explicit `platform_toolsets` allowlists and `agent.disabled_toolsets` for
-the UI plugin only; leave the pursuit tracker's `atlas` entries unchanged.
-The plugin id, per-profile SQLite library, RPC/API paths and existing `::atlas{…}` canvas
-directive remain unchanged. Rebuild the distributed UI bundles and run all existing checks
-before installing or pinning this revision in the official catalog.
