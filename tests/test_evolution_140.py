@@ -210,6 +210,8 @@ def test_4stage_poster_engine_inlines_trusted_urls_heals_dead_links_and_uses_itu
     items = enriched["blocks"][0]["items"]
     assert items[0]["image_url"].startswith("data:image/")
     assert items[1]["image_url"].startswith("data:image/")
+    # Even when canvas title is 'Melhores lançados em 2026' (no 'filmes' word), 'dirigido por' / 'Prime Video' infers 'filme'
+    assert thumbnails._infer_hint("Melhores lançados em 2026", "Os cinco que mais recomendo", "Dirigido por Bart Layton Prime Video") == "filme"
 
 
 def test_dedicated_inline_poster_storage_budget_keeps_256kb_prose_limit_strict():

@@ -173,15 +173,21 @@ def _safe_trusted_media_image(url: object) -> str | None:
 
 def _infer_hint(canvas_title: str, block_title: str, extra_text: str) -> str:
     bag = _fold(f"{canvas_title} {block_title} {extra_text}")
-    if re.search(r"\b(filmes?|cinema|movies?|films?|oscar|globo de ouro|box office|bilheteria|diretor|direcao|elenco)\b", bag):
-        return "filme"
-    if re.search(r"\b(series?|temporadas?|episodios?|tv show|minisserie)\b", bag):
+    if re.search(r"\b(series?|seriados?|temporadas?|episodios?|tv show|minisserie|sitcom)\b", bag) and not re.search(r"\b(filmes?|cinema|longa)\b", bag):
         return "série"
-    if re.search(r"\b(livros?|leituras?|books?|autores?|romances?|editora)\b", bag):
+    if re.search(
+        r"\b(filmes?|cinema|cinemas|movies?|films?|longa|imax|oscar|globo de ouro|cannes|veneza|sundance|"
+        r"box office|bilheteria|diretor|diretora|direcao|dirigid[oa]|elenco|estrelad[oa]|roteirista|"
+        r"onde assistir|prime video|apple tv|netflix|mubi|disney|hbo|vod|rotten tomatoes|letterboxd|"
+        r"ficcao cientifica|sci-fi|suspense|thriller|terror|horror|comedia|animacao|documentario)\b",
+        bag,
+    ):
+        return "filme"
+    if re.search(r"\b(livros?|leituras?|books?|autores?|escritor|romances?|editora|isbn|paginas)\b", bag):
         return "livro"
-    if re.search(r"\b(jogos?|games?|playstation|xbox|nintendo|steam)\b", bag):
+    if re.search(r"\b(jogos?|games?|playstation|xbox|nintendo|steam|gameplay)\b", bag):
         return "jogo"
-    if re.search(r"\b(albuns?|musicas?|spotify|playlist|podcasts?)\b", bag):
+    if re.search(r"\b(albuns?|musicas?|spotify|playlist|podcasts?|faixas|gravadora)\b", bag):
         return "música"
     if re.search(r"\b(apps?|aplicativos?|softwares?)\b", bag):
         return "app"
@@ -705,6 +711,12 @@ def enrich_canvas_thumbnails(
 
     canvas_title = str(data.get("title") or "")
     canvas_desc = str(data.get("description") or "")
+    sibling_cues = " ".join(
+        str(b.get("title") or "") + " " + " ".join(str(c) for c in (b.get("columns") or ()) if isinstance(c, str))
+        for b in blocks
+        if isinstance(b, dict)
+    )
+    canvas_hint_seed = f"{canvas_title} {canvas_desc} {sibling_cues}".strip()
     entries: list[dict] = []
 
     for block in blocks:
@@ -732,7 +744,7 @@ def enrich_canvas_thumbnails(
                 desc_text = " ".join(
                     str(item.get(k) or "") for k in ("description", "highlight", "badge")
                 ).strip()
-                hint = _infer_hint(canvas_title, b_title, f"{meta_text} {desc_text}")
+                hint = _infer_hint(canvas_hint_seed, b_title, f"{meta_text} {desc_text}")
                 alts = _extract_alt_titles(raw_title, meta, desc_text)
                 entries.append({
                     "target": item,
