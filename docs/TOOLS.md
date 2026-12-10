@@ -28,25 +28,25 @@ Sem parâmetros, lista os 77 tipos agrupados por categoria, com uma frase de fin
 
 ## `atlas_render`
 
-Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
+Cria um canvas, enriquece automaticamente capas/pôsteres `2:3` em blocos `collection` e `entity` (quando `auto_thumbnails` está ativo, padrão `true`), valida contra os 77 schemas Pydantic, salva a revisão `1` (até `256 KB` de texto/dados puros ou até `768 KB` quando há pôsteres `data:image/` inline) e diz ao modelo como mostrá-lo.
 
 | Parâmetro | Tipo | |
 | --- | --- | --- |
-| `canvas` | objeto | `title`, `blocks` (até 32) e, opcionalmente, `description`, `sources` (`{title, url}`) e `state`. Cada bloco tem `type`, `id` e `title`. |
+| `canvas` | objeto | `title`, `blocks` (até 32) e, opcionalmente, `description`, `sources` (`{title, url}`) e `state`. Cada bloco tem `type`, `id` e `title`. Em `collection`, cada item suporta `highlight` (destaque editorial), `badge` (plataforma/cinema), `score`, `metadata`, `source` e `image_url` (resolvido e embutido em WebP/PNG automaticamente em 4 estágios se omitido ou quebrado). |
 
 ```json
 {
   "success": true,
   "id": "canvas-81f797341c87494abb49a38b16f4cc4a",
   "revision": 1,
-  "title": "Viagem a Lisboa",
-  "blocks": 1,
+  "title": "Melhores Filmes de 2026",
+  "blocks": 2,
   "status": "created",
   "surface": "desktop",
   "show": "file",
   "directive": "::atlas{id=\"canvas-81f797341c87494abb49a38b16f4cc4a\" rev=\"1\"}",
-  "file": "/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/viagem-a-lisboa-f4cc4a-v1.html",
-  "media": "MEDIA:/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/viagem-a-lisboa-f4cc4a-v1.html",
+  "file": "/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/melhores-filmes-de-2026-f4cc4a-v1.html",
+  "media": "MEDIA:/home/ana/.hermes/plugin-data/atlas-intelligent-ui/exports/melhores-filmes-de-2026-f4cc4a-v1.html",
   "present": "End your reply with this line by itself: MEDIA:… Add 1-2 short sentences; do not repeat canvas content."
 }
 ```
@@ -55,7 +55,7 @@ Cria um canvas, valida, salva a revisão 1 e diz ao modelo como mostrá-lo.
 [Arquitetura → Como um canvas chega ao usuário](ARCHITECTURE.md#como-um-canvas-chega-ao-usuário).
 `file` e `media` só aparecem com `show: "file"`.
 
-Um canvas inválido não é salvo. O erro aponta o bloco, o campo e o formato compacto (`Shape`) do bloco que falhou:
+Um canvas inválido não é salvo. O normalizador tolerante (`canvas_ops.py`) corrige automaticamente aliases comuns antes da validação; caso persista algum erro estrutural, a resposta aponta o bloco, o campo e o formato compacto (`Shape`) do bloco que falhou:
 
 ```text
 Invalid canvas. blocks[0].table: Every row must match the column count | blocks[1]: unknown block

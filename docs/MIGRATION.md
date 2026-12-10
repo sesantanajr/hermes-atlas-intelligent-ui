@@ -1,10 +1,25 @@
-# Migrar para a 1.1
+# Atualizar e Migrar (`1.4.0`)
 
-**Seus canvases continuam.** O formato de canvas (`schema_version` 1.0) e os 73 tipos de bloco são
-os mesmos desde a 0.6. O que mudou na 1.1 é o nome do plugin no Hermes: `hermes-atlas` passou a ser
-**`atlas-intelligent-ui`**.
+**Seus canvases continuam.** O formato de canvas (`schema_version` 1.0) e todos os **77 tipos de bloco** são retrocompatíveis. Desde a `1.1`, o nome do plugin no Hermes é **`atlas-intelligent-ui`**.
 
-## Da 1.0 para a 1.1
+## Atualizar de `1.1` / `1.2` / `1.3` para a `1.4.0`
+
+Na `1.4.0`, **100% dos recursos vêm ativados por padrão** (`proactive_visual_routing`, `auto_thumbnails`, `inline_thumbnails`, `context_hints`, `resources_tool`, `reply_style: "auto"`). Basta atualizar cada perfil:
+
+```sh
+hermes plugins update atlas-intelligent-ui
+# Se você usa perfis nomeados (-p):
+hermes -p atlas-ai plugins update atlas-intelligent-ui
+hermes atlas doctor --live
+```
+
+> **Se o Hermes recusar atualizar dizendo `is a link to ..., outside the plugins directory`:** o Hermes bloqueia `plugins update` quando `plugins/atlas-intelligent-ui` é um link simbólico (`symlink`). Remova apenas o symlink (nunca apaga `plugin-data/`) e instale um clone Git real no perfil:
+> ```sh
+> rm ~/.hermes/profiles/<perfil>/plugins/atlas-intelligent-ui
+> hermes -p <perfil> plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
+> ```
+
+## Da 1.0 para a 1.1+
 
 O Hermes guarda tudo de um plugin pelo nome dele: a pasta em `plugins/`, as opções em
 `plugins.entries.<nome>`, a pasta de dados em `plugin-data/<nome>`, as rotas do dashboard e a

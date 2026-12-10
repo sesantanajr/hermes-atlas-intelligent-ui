@@ -246,3 +246,44 @@ def test_dedicated_inline_poster_storage_budget_keeps_256kb_prose_limit_strict()
     })
     with pytest.raises(ValueError, match="256 KB"):
         Store().save(bloated, 0)
+
+
+def test_doctor_warns_on_symlinked_profile_plugins_and_metadata_drift(isolated_hermes_home, monkeypatch):
+    from hermes_atlas import doctor
+
+    cur = hermes_atlas.__version__
+    head_sha = "c" * 40
+    stale_sha = "1" * 40
+    default_plugin = isolated_hermes_home / "plugins" / doctor.PLUGIN_NAME
+    (default_plugin / ".git" / "refs" / "heads").mkdir(parents=True, exist_ok=True)
+    (default_plugin / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (default_plugin / ".git" / "refs" / "heads" / "main").write_text(head_sha + "\n", encoding="utf-8")
+    (default_plugin / "plugin.yaml").write_text(f'name: atlas-intelligent-ui\nversion: "{cur}"\n', encoding="utf-8")
+
+    # Profile 1: symlinked plugin directory (blocks `hermes -p atlas-ai plugins update`)
+    prof_ai = isolated_hermes_home / "profiles" / "atlas-ai" / "plugins"
+    prof_ai.mkdir(parents=True, exist_ok=True)
+    (prof_ai / doctor.PLUGIN_NAME).symlink_to(default_plugin)
+
+    # Profile 2: real checkout, but stale .install-metadata.json
+    prof_code = isolated_hermes_home / "profiles" / "atlas-code" / "plugins" / doctor.PLUGIN_NAME
+    (prof_code / ".git" / "refs" / "heads").mkdir(parents=True, exist_ok=True)
+    (prof_code / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (prof_code / ".git" / "refs" / "heads" / "main").write_text(head_sha + "\n", encoding="utf-8")
+    (prof_code / "plugin.yaml").write_text(f'name: atlas-intelligent-ui\nversion: "{cur}"\n', encoding="utf-8")
+    (prof_code.parent / ".install-metadata.json").write_text(
+        json.dumps({doctor.PLUGIN_NAME: {"revision": stale_sha}}), encoding="utf-8"
+    )
+
+    monkeypatch.setattr(doctor, "ROOT", default_plugin)
+    status, name, detail = doctor.check_sibling_profiles()
+    assert (status, name) == (doctor.WARN, "profile fleet")
+    assert "atlas-ai (symlink blocks" in detail
+    assert f"atlas-code (metadata {stale_sha[:7]} != {head_sha[:7]})" in detail
+
+    # Even when running inside the symlinked profile where ROOT resolved to default_plugin, install record warns!
+    monkeypatch.setenv("HERMES_HOME", str(isolated_hermes_home / "profiles" / "atlas-ai"))
+    rec_status, rec_name, rec_detail = doctor.check_install_record()
+    assert (rec_status, rec_name) == (doctor.WARN, "install record")
+    assert "is a symlink" in rec_detail
+

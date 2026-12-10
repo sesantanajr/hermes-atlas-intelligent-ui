@@ -264,10 +264,22 @@ def _git_head(repo):
 
 
 def check_install_record():
-    """1.2.1: detect when ``plugins/.install-metadata.json`` drifted behind ``.git/HEAD``."""
+    """1.2.1+: detect symlinked installs (which Hermes refuses to update) and ``.install-metadata.json`` drift."""
     from .runtime import profile_home
 
     home = profile_home()
+    installed_dir = home / "plugins" / PLUGIN_NAME
+    if installed_dir.is_symlink():
+        return WARN, "install record", (
+            f"{installed_dir} is a symlink to {installed_dir.resolve()}, so Hermes refuses "
+            f"`hermes plugins update {PLUGIN_NAME}` — replace the symlink with a real git install "
+            f"(`hermes plugins install {REPOSITORY}`)"
+        )
+    if ROOT.is_symlink():
+        return WARN, "install record", (
+            f"{ROOT} is a symlink, so Hermes refuses `hermes plugins update {PLUGIN_NAME}` — "
+            f"replace it with a real git install (`hermes plugins install {REPOSITORY}`)"
+        )
     if ROOT.parent.resolve() != (home / "plugins").resolve():
         return OK, "install record", "not running inside a profile's plugins/ folder"
     meta_path = home / "plugins" / ".install-metadata.json"
@@ -318,8 +330,21 @@ def check_desktop_extension():
     return OK, "desktop extension", f"reconciled in {deployed.parent}"
 
 
+def _recorded_profile_revision(plugin_path: Path) -> str:
+    meta_path = plugin_path.parent / ".install-metadata.json"
+    if not meta_path.is_file():
+        return ""
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    entry = meta.get(PLUGIN_NAME) if isinstance(meta, dict) else None
+    rev = str(entry.get("revision") or "") if isinstance(entry, dict) else ""
+    return rev if re.fullmatch(r"[0-9a-f]{40}", rev) else ""
+
+
 def check_sibling_profiles():
-    """1.2.4: detect version/commit drift of ``atlas-intelligent-ui`` across sibling Hermes profiles."""
+    """1.2.4+: detect version/commit/metadata drift and symlinked installs across sibling Hermes profiles."""
     from .runtime import profile_home
 
     home = profile_home()
@@ -334,23 +359,30 @@ def check_sibling_profiles():
                 candidates.append((child.name, child / "plugins" / PLUGIN_NAME))
     except OSError:
         return OK, "profile fleet", "profiles directory unreadable"
-    installed = [(prof, path) for prof, path in candidates if (path / "plugin.yaml").is_file()]
-    if len(installed) <= 1:
-        return OK, "profile fleet", f"installed in {len(installed)} profile"
+    installed = [(prof, path) for prof, path in candidates if path.is_symlink() or (path / "plugin.yaml").is_file()]
     my_ver = __version__
     my_head = _git_head(ROOT)
     drifted = []
     for prof, path in installed:
+        if path.is_symlink():
+            drifted.append(f"{prof} (symlink blocks `hermes plugins update`)")
+            continue
         ver = manifest_field((path / "plugin.yaml").read_text(encoding="utf-8"), "version")
         head = _git_head(path)
+        rec = _recorded_profile_revision(path)
         if ver and ver != my_ver:
             drifted.append(f"{prof} ({ver})")
         elif my_head and head and head != my_head:
             drifted.append(f"{prof} ({head[:7]})")
+        elif head and rec and rec != head:
+            drifted.append(f"{prof} (metadata {rec[:7]} != {head[:7]})")
     if drifted:
         return WARN, "profile fleet", (
-            f"out of sync with {my_ver} in: {', '.join(drifted)} — run `hermes -p <profile> plugins update {PLUGIN_NAME}`"
+            f"out of sync with {my_ver} in: {', '.join(drifted)} — replace symlinks with real git installs and run "
+            f"`hermes -p <profile> plugins update {PLUGIN_NAME}`"
         )
+    if len(installed) <= 1:
+        return OK, "profile fleet", f"installed in {len(installed)} profile"
     return OK, "profile fleet", f"{len(installed)} profiles aligned on {my_ver}"
 
 

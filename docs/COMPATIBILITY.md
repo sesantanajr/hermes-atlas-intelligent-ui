@@ -1,30 +1,29 @@
 # Compatibilidade com o Hermes Agent
 
-O Atlas Intelligent UI 1.2.6 (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"` e é integralmente validado para o **Hermes Agent `v1.0.0` (*The Olympus Release*)**.
-Tudo o que surgiu depois disso é detectado em tempo de execução: num Hermes mais antigo, o recurso
+O Atlas Intelligent UI `1.4.0` (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"` e é integralmente validado para o **Hermes Agent `v1.0.0` (*The Olympus Release*)** e o **Atlas AI `16.2.0`** (Portal Web + Atlas Desktop).
+Tudo o que surgiu depois do `0.21.0` é detectado em tempo de execução: num Hermes mais antigo, o recurso
 correspondente simplesmente não aparece, e o resto funciona.
 
-O contrato abaixo foi conferido no código-fonte do Hermes Agent v0.23.3 (commit `caafe538`, a
-versão estável de 20/11/2026), no `main` de 20/11/2026 para o Desktop e o dashboard, e com o
-`hermes plugins doctor` de uma instalação real v0.23.3 (Linux, Python 3.14). Desde a 1.1.2 o
-contrato foi conferido também no código do Hermes Agent v0.23.4 (`8fc03744`, 25/11/2026):
+O contrato abaixo foi conferido no código-fonte do Hermes Agent `v0.23.3`–`v0.23.6` e validado em produção no **Hermes Agent `v1.0.0`**:
 `gateway/session_policy.py` (`source: gui` → superfície `desktop`), `hermes_cli/plugin_session.py`
 (`turn_client`), `hermes_cli/plugin_rpc.py` e `gateway/session_plugin_rpc.py` (RPC de plugins),
-`hermes_cli/web_server_plugin_profiles.py` (PLG-3), e com `hermes plugins validate` e
-`hermes plugins doctor --ci` dessa instalação. Na 1.2.0 e na 1.2.1, `desktop/plugin.js` permanece
-abaixo de **512 KB** (`~466 KB`), o que garante o carregamento inclusive em shells do Hermes Desktop
-sem a ponte `readPluginSource` (`runtime-loader.ts`), e o contrato foi validado também no Hermes
-Agent v0.23.6 (`a6d60eda`, 12/2026), no portal Atlas e no Atlas Desktop.
+`hermes_cli/web_server_plugin_profiles.py` (PLG-3), e com `hermes plugins validate`,
+`hermes plugins doctor --ci` e `hermes atlas doctor --live`. Na `1.4.0`, `desktop/plugin.js` permanece
+abaixo de **512 KiB** (`494 KB`), o que garante o carregamento inclusive em shells do Hermes Desktop
+sem a ponte `readPluginSource` (`runtime-loader.ts`), com 100% dos 77 blocos renderizados inteiros sem cortes.
 
-**Nome do plugin.** O Hermes deriva do campo `name` do `plugin.yaml` a pasta de instalação, a
-chave em `plugins.enabled`, as opções em `plugins.entries.<nome>`, o nome do módulo
-(`hermes_plugins.atlas_intelligent_ui`), a skill (`atlas-intelligent-ui:canvas`) e, pelo
+**Nome do plugin e atualizações em múltiplos perfis.** O Hermes deriva do campo `name` do `plugin.yaml`
+a pasta de instalação, a chave em `plugins.enabled`, as opções em `plugins.entries.<nome>`, o nome do
+módulo (`hermes_plugins.atlas_intelligent_ui`), a skill (`atlas-intelligent-ui:canvas`) e, pelo
 `dashboard/manifest.json`, as rotas `/api/plugins/<nome>/`. A extensão do Desktop usa o `id` do
 `plugin.js` para `ctx.rest`, para a chave Desktop e para o armazenamento local. Os cinco valores
-precisam ser iguais, e `scripts/check-bundles.mjs` e `tests/test_rename.py` conferem isso. O Hermes
-recusa atualizar uma instalação Git cujo `name` mudou, e não há campo de manifesto para declarar um
-nome anterior; por isso a 1.1 migra sozinha a biblioteca e as opções da 1.0
-([Migração](MIGRATION.md#da-10-para-a-11)).
+precisam ser iguais (`scripts/check-bundles.mjs` e `tests/test_rename.py` conferem isso).
+**Importante para múltiplos perfis (`-p <perfil>`):** o atualizador do Hermes (`hermes plugins update`)
+**recusa atualizar pastas de plugin que sejam links simbólicos (`symlink`)** apontando para fora do
+diretório `plugins/` do perfil. Instale sempre um clone Git real em cada perfil
+(`hermes -p <perfil> plugins install sesantanajr/hermes-atlas-intelligent-ui --enable`) e atualize com
+`hermes -p <perfil> plugins update atlas-intelligent-ui`; `hermes atlas doctor` (checagens `install record`
+e `profile fleet`) alerta imediatamente se encontrar algum symlink ou `.install-metadata.json` defasado.
 
 ## Metade do agente
 

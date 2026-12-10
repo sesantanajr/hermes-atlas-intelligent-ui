@@ -6,7 +6,7 @@ reproduzem o carregamento do plugin pelo Hermes.
 
 ```sh
 npm ci
-python -m pip install pydantic fastapi httpx uvicorn pytest
+python -m pip install pydantic fastapi httpx uvicorn Pillow pytest
 ```
 
 ## Compilar
@@ -17,8 +17,8 @@ npm run build
 
 Roda, em ordem: `tsc`, o catálogo (`hermes_atlas/catalog.json` a partir de
 `src/blocks/catalogData.ts`), o app independente (Vite, em `hermes_atlas/static/`), os bundles do
-Hermes (`scripts/build.mjs`: `dashboard/dist/`, `desktop/plugin.js` e
-`hermes_atlas/assets/viewer.html`) e as verificações dos bundles (`scripts/check-bundles.mjs`).
+Hermes (`scripts/build.mjs`: `dashboard/dist/` `379 KB`, `desktop/plugin.js` `494 KB` e
+`hermes_atlas/assets/viewer.html` `593 KB`) e as verificações dos bundles (`scripts/check-bundles.mjs`).
 
 **Os arquivos gerados são versionados**, porque `hermes plugins install` clona o repositório e não
 compila nada. Rode `npm run build` antes de cada commit que mexe em `src/`; o CI falha se os
@@ -31,11 +31,13 @@ python -m pytest
 npm test
 ```
 
-- `tests/hermes_host.py` é um duplo do Hermes: carrega o plugin como `hermes_plugins.hermes_atlas`
-  e chama ferramentas, gancho e comandos como o Hermes chama. Os testes nunca tocam o
-  `HERMES_HOME` real (`tests/conftest.py` aponta tudo para pastas temporárias).
+- `tests/hermes_host.py` é um duplo do Hermes: carrega o plugin como
+  `hermes_plugins.atlas_intelligent_ui` e chama ferramentas, gancho (`pre_llm_call`, incluindo o
+  roteador proativo de intenção visual `intent.py` e o enriquecimento de pôsteres `thumbnails.py`) e
+  comandos como o Hermes chama. Os testes nunca tocam o `HERMES_HOME` real (`tests/conftest.py`
+  aponta tudo para pastas temporárias).
 - `src/host/testing/plugin-sdk.ts` é um duplo do SDK do Desktop, ligado no lugar de
-  `@hermes/plugin-sdk` só durante os testes.
+  `@hermes/plugin-sdk` só durante os testes (`295` testes Vitest + `499+` testes Pytest na `1.4.0`).
 - `src/i18n/*.coverage.test.ts` e `tests/test_server_messages.py` falham se algum texto da
   interface ou do servidor ficar sem tradução para o inglês.
 

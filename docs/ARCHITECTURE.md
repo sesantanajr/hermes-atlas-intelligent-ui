@@ -1,57 +1,59 @@
-# Arquitetura do Atlas Intelligent UI 1.2.6
+# Arquitetura do Atlas Intelligent UI 1.4.0
 
 O Atlas é um **pacote unificado** do Hermes Agent: uma pasta com a metade do agente
-(`plugin.yaml` + `__init__.py`), uma skill, a aba do dashboard (`dashboard/`) e a extensão do
-Desktop (`desktop/plugin.js`). Uma única instalação liga tudo; cada metade tem sua chave em
-**Capacidades → Plugins**.
+(`plugin.yaml` + `__init__.py`), uma skill (`skills/canvas/`), a aba do dashboard (`dashboard/`) e a
+extensão do Desktop (`desktop/plugin.js`). Uma única instalação liga **100% dos recursos por padrão**;
+cada metade tem sua chave em **Capacidades → Plugins**.
 
 ```mermaid
 flowchart LR
   subgraph Hermes["Processo do Hermes"]
     M[Modelo] -- chama --> T["Ferramentas atlas_*"]
-    H["Gancho pre_llm_call"] -- "[Atlas] o usuário mudou…" --> M
-    T --> S[("atlas.db<br/>SQLite")]
+    H["Gancho pre_llm_call<br/>(intent.py + changes.py)"] -- "roteamento visual + busca ao vivo + diffs" --> M
+    T -- "thumbnails.py (4 estágios WebP inline)" --> S[("atlas.db<br/>SQLite WAL")]
     H --> S
   end
   subgraph Hosts["Interfaces"]
-    D["Extensão do Desktop<br/>desktop/plugin.js"]
-    B["Aba do dashboard<br/>dashboard/dist"]
+    D["Extensão do Desktop<br/>desktop/plugin.js (494 KB)"]
+    B["Aba do dashboard<br/>dashboard/dist (379 KB)"]
     A["App independente<br/>hermes atlas serve"]
-    V["Página exportada<br/>viewer.html"]
+    V["Página exportada / Quadro<br/>viewer.html (593 KB)"]
   end
   R["API do plugin<br/>/api/plugins/atlas-intelligent-ui"] --> S
-  D -- ctx.rest --> R
+  D -- "RPC / ctx.rest" --> R
   B -- SDK do dashboard --> R
   A -- fetch --> R
-  T -- "MEDIA:…html" --> V
+  T -- "MEDIA:…html / ::atlas" --> V
 ```
 
 ## A pasta do plugin
 
 | Caminho | O que é |
 | --- | --- |
-| `plugin.yaml` | Manifesto v2: ferramentas e gancho declarados, `config_schema`, `requires_hermes: ">=0.21.0"`. Nenhuma `python_dependencies`. |
+| `plugin.yaml` | Manifesto v2 (`1.4.0`): ferramentas e gancho declarados, `config_schema` com as 7 opções ativas por padrão, `requires_hermes: ">=0.21.0"`. Nenhuma `python_dependencies`. |
 | `__init__.py` | `register(ctx)`: delega para `hermes_atlas/agent/plugin.py` com import relativo, como o Hermes exige. |
-| `skills/canvas/SKILL.md` | A skill `atlas-intelligent-ui:canvas`: quando usar um canvas, como montar, mostrar e atualizar. |
+| `skills/canvas/SKILL.md` + `references/shapes.md` | A skill `atlas-intelligent-ui:canvas` e a referência rápida com as assinaturas de todos os **77 blocos**. |
 | `hermes_atlas/` | O pacote Python (abaixo). |
 | `dashboard/manifest.json`, `dashboard/plugin_api.py`, `dashboard/dist/` | A aba **Atlas** do dashboard e as rotas `/api/plugins/atlas-intelligent-ui/…`, que servem também o Desktop. |
-| `desktop/plugin.js` | A extensão do Desktop e do Webapp: um único módulo ES. |
+| `desktop/plugin.js` | A extensão do Desktop e do Webapp: um único módulo ES (`494 KB`, abaixo do teto de `512 KiB`). |
 | `src/` | O código TypeScript/React de todas as interfaces. Os bundles gerados ficam versionados, então instalar pelo Git não exige Node. |
 
 ### O pacote `hermes_atlas`
 
 | Módulo | Responsabilidade |
 | --- | --- |
-| `schema/` | Os 77 tipos de bloco e o `Canvas`, em pydantic (os de planejamento em `schema/planning.py`). Só é importado quando um canvas é validado. |
-| `compact.py` | Biblioteca padrão pura (1.2.2): remove as 19 chaves vazias de `state[block_id]` na persistência, compacta payloads de `atlas_get` para o LLM e sintetiza assinaturas compactas (`shape`) a partir dos schemas JSON (~93% menores). |
-| `changes.py` | Biblioteca padrão pura (1.2.2): calcula diffs humanos curtos entre o canvas original e o estado editado pela pessoa (cobrindo os 21 blocos interativos, notas, layout, células e linhas de tabela e progresso do cronograma). |
+| `schema/` | Os 77 tipos de bloco e o `Canvas`, em pydantic (incluindo `highlight` e `badge` em `CollectionItem` e `image_url` em `Entity`). Só é importado quando um canvas é validado. |
+| `compact.py` | Biblioteca padrão pura: remove as 19 chaves vazias de `state[block_id]` na persistência, omite strings vazias (`highlight`, `badge`) e substitui pôsteres `data:image/` por `[inline-poster]` ao enviar `atlas_get` ao LLM (zero desperdício de tokens base64), além de sintetizar assinaturas `shape` ~93% menores. |
+| `changes.py` | Biblioteca padrão pura: calcula diffs humanos curtos entre o canvas original e o estado editado pela pessoa (cobrindo os 21 blocos interativos, notas, layout, células e linhas de tabela e progresso do cronograma). |
 | `catalog.py`, `catalog.json` | O catálogo (rótulos pt/en, categoria, resumo, exemplo) gerado de `src/blocks/catalogData.ts`, com `compact_detail` padrão para `atlas_components` e `detail` completo para a API HTTP. |
-| `storage/` | `Store`: revisões imutáveis (compactadas), rascunhos, vínculos canvas–sessão, conversas do chat do Atlas. Só biblioteca padrão (`sqlite3`). |
-| `render/` | Canvas → Markdown (77 tipos, com e sem tabelas) e canvas → página HTML autossuficiente. |
-| `agent/` | A integração com o agente: `plugin.py` (registro), `tool_schemas.py`, `tools.py`, `canvas_ops.py` (inclui `patch_block` e assinaturas inline em erros de validação), `surfaces.py`, `hooks.py`, `rpc.py` (a API pelo RPC de plugins, 1.1.2), `commands.py` (`/atlas`), `cli.py` (`hermes atlas`), `settings.py`. |
+| `storage/` | `Store`: revisões imutáveis (`256 KB` para prosa/dados puros, expandido automaticamente até `768 KB` quando há pôsteres `data:image/` inline validados), rascunhos, vínculos canvas–sessão, conversas do chat do Atlas. Só biblioteca padrão (`sqlite3`). |
+| `render/` | Canvas → Markdown (77 tipos, incluindo `badge` e `highlight`) e canvas → página HTML autossuficiente (`viewer.html`). |
+| `agent/intent.py` | Roteador proativo (`< 0,15 ms`, stdlib pura, `1.4.0`): classifica pedidos visuais (curadorias/rankings, comparações, roteiros/cronogramas, dashboards, simuladores) e consultas temporais/atuais (`2025`–`2029`, *"já lançados"*, *"atuais"*) no `pre_llm_call`, orientando o modelo a pesquisar ao vivo primeiro e compor múltiplos blocos complementares sem cortes. |
+| `agent/thumbnails.py` | Motor universal de pôsteres e capas em 4 estágios (`1.4.0`): resolve e repara URLs mortas via Wikimedia PT/EN (`pilicense=any`), Apple iTunes Search API (BR/US), OpenLibrary Covers e ponte SearXNG local, convertendo imagens verificadas em WebP/PNG `data:image/` inline imunes à CSP `sandbox`. |
+| `agent/` | Integração com o agente: `plugin.py`, `tool_schemas.py`, `tools.py`, `canvas_ops.py` (normalizador zero-retry + `patch_block`), `surfaces.py`, `hooks.py`, `rpc.py`, `commands.py` (`/atlas`), `cli.py` (`hermes atlas`), `settings.py` (7 opções ativas por padrão). |
 | `server/` | A API HTTP (`api.py`), a reexecução dela para o RPC (`rpc.py`), o chat do Atlas pela Runs API (`runs.py`, `gateway.py`, `protocol.py` com instruções estáticas que preservam o cache de prompt) e o app independente (`app.py`). |
 | `runtime.py` | Onde ficam os dados, qual perfil e qual gateway, lidos do jeito do Hermes (`get_hermes_home`, secret scope, `plugin_data_dir`). |
-| `doctor.py` | O diagnóstico de `hermes atlas doctor`, só leitura. |
+| `doctor.py` | As 14 verificações de `hermes atlas doctor --live`, somente leitura (incluindo detecção de symlinks em `plugins/` e desalinhamento de `.install-metadata.json` entre perfis). |
 
 ## Custo na inicialização
 
