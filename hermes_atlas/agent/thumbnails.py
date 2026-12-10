@@ -27,7 +27,7 @@ import urllib.parse
 import urllib.request
 
 _USER_AGENT = (
-    "HermesAtlasIntelligentUI/1.2.6 "
+    "HermesAtlasIntelligentUI/1.3.0 "
     "(https://github.com/sesantanajr/hermes-atlas-intelligent-ui; contact@portalatlas.app) "
     "Python-urllib/3.12"
 )

@@ -3,6 +3,11 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-09
+
+### Performance & Token Economy
+- Compacted `skills/canvas/SKILL.md` by 50% (`6,472 B` -> `3,253 B`, `< 6,000` Hermes proactive prune ceiling) and extracted extended 77-block shape catalog into on-demand `skills/canvas/references/shapes.md`, eliminating prune-and-reload `skill_view` loops in long multi-turn sessions while keeping 1-step canvas rendering.
+
 ## [1.2.6] - 2026-12-09
 
 Motor de pôsteres/miniaturas em 3 estágios **à prova de CSP `sandbox` e `HTTP 429`** (consultas MediaWiki em lote único com `pilicense=any`, desambiguação semântica por `description` + nomes próprios de direção/elenco, e embutimento server-side `data:image/(webp|jpeg|png);base64,...` validado por magic bytes), apresentação editorial **ultra-clean nível ChatGPT** (fundo transparente no chat sem caixa cinza, rodapé e subtítulos duplicados ocultos, link direto sublinhado no título, rodapé de seleção oculto até marcar um item) e roteamento de 1 bloco `collection` limpo para listas/curadorias.
