@@ -20,6 +20,8 @@ export type CollectionItem = {
   id: string;
   title: string;
   description?: string;
+  highlight?: string;
+  badge?: string;
   metadata?: { [label: string]: string };
   score?: number | null;
   source?: { title: string; url: string } | null;

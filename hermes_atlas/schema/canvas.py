@@ -78,6 +78,8 @@ class CollectionItem(Strict):
     id: Identifier
     title: Label
     description: Annotated[str, Field(max_length=1000)] = ""
+    highlight: Annotated[str, Field(max_length=400)] = ""
+    badge: Annotated[str, Field(max_length=80)] = ""
     metadata: Annotated[dict[Label, Annotated[Label, BeforeValidator(coerce_scalar)]], Field(max_length=8)] = {}
     score: Annotated[float | None, BeforeValidator(no_bool), Field(ge=0, le=100, allow_inf_nan=False)] = None
     source: Source | None = None

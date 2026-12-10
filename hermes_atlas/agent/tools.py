@@ -78,12 +78,13 @@ def _revision(value, name="revision"):
 def _save(store, canvas, expected):
     """Save a revision, explaining a refusal to the model in its own terms (the store's messages
     are written for people, in Portuguese)."""
-    from ..storage.store import CANVAS_LIMIT_BYTES
+    from ..storage.store import CANVAS_LIMIT_BYTES, CANVAS_STORAGE_LIMIT_BYTES, inline_thumbnail_bytes
 
     data = compact_stored_canvas(json.loads(canvas.model_dump_json()))
     size = len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
-    if size > CANVAS_LIMIT_BYTES:
-        raise ToolError(f"The canvas is {size // 1000} KB; the limit is {CANVAS_LIMIT_BYTES // 1000} KB. "
+    text_size = size - inline_thumbnail_bytes(data)
+    if text_size > CANVAS_LIMIT_BYTES or size > CANVAS_STORAGE_LIMIT_BYTES:
+        raise ToolError(f"The canvas is {text_size // 1000} KB; the limit is {CANVAS_LIMIT_BYTES // 1000} KB. "
                         "Use fewer or smaller blocks, or split it into several canvases.")
     try:
         return store.save(canvas, expected)
@@ -240,7 +241,11 @@ class Toolbox:
             raise ToolError("`canvas` must be an object with `title` and `blocks`.")
         store = _store()
         expected = args.get("expected_revision", 0)
-        prepared = thumbnails.enrich_canvas_thumbnails(canvas_ops.normalize_canvas_input(data))
+        prepared = thumbnails.enrich_canvas_thumbnails(
+            canvas_ops.normalize_canvas_input(data),
+            enabled=self.settings.auto_thumbnails,
+            inline_data_uri=self.settings.inline_thumbnails,
+        )
         if type(expected) is int and expected > 0 and isinstance(prepared.get("id"), str):
             # Atlas 0.x let atlas_render replace a canvas; keep that working for saved prompts.
             canvas = canvas_ops.validate(prepared)
@@ -269,7 +274,9 @@ class Toolbox:
         live = store.live_state(current)
         base = live["canvas"] if live else current["canvas"]
         patched = thumbnails.enrich_canvas_thumbnails(
-            canvas_ops.normalize_canvas_input(canvas_ops.apply_operations(base, args.get("operations")))
+            canvas_ops.normalize_canvas_input(canvas_ops.apply_operations(base, args.get("operations"))),
+            enabled=self.settings.auto_thumbnails,
+            inline_data_uri=self.settings.inline_thumbnails,
         )
         canvas = canvas_ops.validate(patched)
         record = _save(store, canvas, expected)

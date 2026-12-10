@@ -19,6 +19,12 @@ DEFAULTS = {
     "reply_style": "auto",
     # Tell the agent, once, when the user changed a canvas it created.
     "context_hints": True,
+    # Proactively guide visual curations, rankings, comparisons, dashboards and live-search freshness.
+    "proactive_visual_routing": True,
+    # Resolve official posters, covers and artwork automatically on collection/entity blocks.
+    "auto_thumbnails": True,
+    # Inline verified posters as data:image/...;base64 URIs so strict sandbox CSP frames always render them.
+    "inline_thumbnails": True,
     # Offer the read-only host metrics tool (disk, memory, load).
     "resources_tool": True,
     # Language of /atlas and `hermes atlas` output: auto | pt-BR | en.

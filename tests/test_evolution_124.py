@@ -20,7 +20,7 @@ def make_host(**kwargs):
 
 def test_version_124_and_hermes_v100_skill_index_frontloading():
     parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
-    assert parts[:2] == (1, 2) and parts >= (1, 2, 4)
+    assert parts[0] == 1 and parts >= (1, 2, 4)
     skill_path = ROOT / "skills" / "canvas" / "SKILL.md"
     raw = skill_path.read_bytes()
     text = raw.decode("utf-8")

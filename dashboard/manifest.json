@@ -3,7 +3,7 @@
   "label": "Atlas",
   "description": "Interactive canvases made by your agent: library, block catalogue and chat",
   "icon": "Sparkles",
-  "version": "1.2.6",
+  "version": "1.4.0",
   "tab": {
     "path": "/atlas",
     "position": "after:chat"

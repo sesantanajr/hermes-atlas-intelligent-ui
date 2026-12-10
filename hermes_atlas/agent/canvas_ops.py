@@ -264,13 +264,64 @@ def normalize_canvas_input(data):
             _alias(block, "attribution", "author")
         elif kind == "gauge":
             _alias(block, "value", "current")
+            for num_k in ("value", "min", "max"):
+                if isinstance(block.get(num_k), str):
+                    try:
+                        block[num_k] = float(block[num_k].strip().removesuffix("%").strip())
+                    except ValueError:
+                        pass
         elif kind == "progress":
             _alias(block, "completed", "value", "current")
             _alias(block, "total", "max")
+            for num_k in ("completed", "total"):
+                if isinstance(block.get(num_k), str):
+                    try:
+                        block[num_k] = float(block[num_k].strip().removesuffix("%").strip())
+                    except ValueError:
+                        pass
 
         if kind in _LIST_FIELD_ALIASES:
             target_field, aliases = _LIST_FIELD_ALIASES[kind]
             _alias(block, target_field, *aliases)
+
+        if kind in ("donut", "pie", "treemap", "funnel", "ranking", "waterfall") and isinstance(block.get("items"), list):
+            for pt in block["items"]:
+                if isinstance(pt, dict):
+                    _alias(pt, "label", "name", "title")
+                    if isinstance(pt.get("value"), str):
+                        try:
+                            pt["value"] = float(pt["value"].strip().removesuffix("%").strip())
+                        except ValueError:
+                            pass
+            if isinstance(block.get("start"), str):
+                try:
+                    block["start"] = float(block["start"].strip())
+                except ValueError:
+                    pass
+        elif kind in ("chart", "sparkline") and isinstance(block.get("points"), list):
+            for pt in block["points"]:
+                if isinstance(pt, dict):
+                    _alias(pt, "label", "name", "title")
+                    if isinstance(pt.get("value"), str):
+                        try:
+                            pt["value"] = float(pt["value"].strip().removesuffix("%").strip())
+                        except ValueError:
+                            pass
+        elif kind == "series" and isinstance(block.get("datasets"), list):
+            for ds in block["datasets"]:
+                if isinstance(ds, dict):
+                    _alias(ds, "label", "name", "title")
+                    if isinstance(ds.get("values"), list):
+                        coerced_vals = []
+                        for v in ds["values"]:
+                            if isinstance(v, str):
+                                try:
+                                    coerced_vals.append(float(v.strip().removesuffix("%").strip()))
+                                    continue
+                                except ValueError:
+                                    pass
+                            coerced_vals.append(v)
+                        ds["values"] = coerced_vals
 
         if kind == "badges" and isinstance(block.get("items"), list):
             block["items"] = [{"label": item} if isinstance(item, str) else item for item in block["items"]]
@@ -309,11 +360,41 @@ def normalize_canvas_input(data):
                 if not isinstance(item, dict):
                     continue
                 _alias(item, "title", "name", "label")
-                _alias(item, "description", "body", "summary")
+                _alias(item, "description", "body", "summary", "synopsis", "sinopse")
+                _alias(item, "highlight", "destaque", "recommendation", "recomendacao", "why", "por_que_assistir")
+                _alias(item, "badge", "tag", "pill", "streaming", "platform", "plataforma", "where_to_watch", "onde_assistir")
+                meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else None
+                for meta_src, meta_label in (
+                    ("original_title", "Título original"),
+                    ("titulo_original", "Título original"),
+                    ("original", "Título original"),
+                    ("genre", "Gênero"),
+                    ("genero", "Gênero"),
+                    ("category", "Categoria"),
+                    ("categoria", "Categoria"),
+                    ("director", "Direção"),
+                    ("diretor", "Direção"),
+                    ("direcao", "Direção"),
+                    ("cast", "Elenco"),
+                    ("elenco", "Elenco"),
+                    ("year", "Ano"),
+                    ("ano", "Ano"),
+                ):
+                    if meta_src in item:
+                        val = item.pop(meta_src)
+                        if isinstance(val, (str, int, float)) and str(val).strip():
+                            if meta is None:
+                                meta = {}
+                                item["metadata"] = meta
+                            meta.setdefault(meta_label, str(val).strip()[:160])
+                if "url" in item and "source" not in item:
+                    raw_u = item.pop("url")
+                    if isinstance(raw_u, str) and raw_u.startswith(("https://", "http://")):
+                        item["source"] = {"title": "Fonte", "url": raw_u}
                 for media_key in ("poster", "thumbnail", "thumb", "image", "cover"):
                     if media_key in item:
                         val = item.pop(media_key)
-                        if isinstance(val, str) and val.startswith("https://") and "image_url" not in item:
+                        if isinstance(val, str) and val.startswith(("https://", "data:image/")) and "image_url" not in item:
                             item["image_url"] = val
                         elif isinstance(val, str) and "illustration" not in item:
                             item["illustration"] = val
@@ -349,6 +430,16 @@ def normalize_canvas_input(data):
             for axis in block["axes"]:
                 if isinstance(axis, dict):
                     _alias(axis, "label", "name", "title")
+                    if isinstance(axis.get("value"), str):
+                        try:
+                            axis["value"] = float(axis["value"].strip().removesuffix("%").strip())
+                        except ValueError:
+                            pass
+                    if isinstance(axis.get("max"), str):
+                        try:
+                            axis["max"] = float(axis["max"].strip().removesuffix("%").strip())
+                        except ValueError:
+                            pass
                     val = axis.get("value")
                     if "max" not in axis and isinstance(val, (int, float)) and 0 <= val <= 100:
                         axis["max"] = 100
@@ -361,7 +452,7 @@ def normalize_canvas_input(data):
             for media_key in ("poster", "thumbnail", "thumb", "image"):
                 if media_key in block:
                     val = block.pop(media_key)
-                    if isinstance(val, str) and val.startswith("https://") and "image_url" not in block:
+                    if isinstance(val, str) and val.startswith(("https://", "data:image/")) and "image_url" not in block:
                         block["image_url"] = val
             if isinstance(block.get("attributes"), list):
                 for attr in block["attributes"]:
@@ -429,6 +520,8 @@ def normalize_canvas_input(data):
                 if isinstance(item, dict):
                     _alias(item, "title", "label", "heading")
                     _alias(item, "body", "description", "text", "content")
+                    if kind == "timeline":
+                        _alias(item, "when", "date", "time")
         elif kind == "steps_list" and isinstance(block.get("steps"), list):
             for step in block["steps"]:
                 if isinstance(step, dict):
@@ -458,10 +551,14 @@ def normalize_canvas_input(data):
             for ev in block["events"]:
                 if isinstance(ev, dict):
                     _alias(ev, "label", "title", "name")
+                    _alias(ev, "date", "start", "start_date")
+                    _alias(ev, "end", "end_date")
         elif kind == "gantt" and isinstance(block.get("tasks"), list):
             for task in block["tasks"]:
                 if isinstance(task, dict):
                     _alias(task, "label", "title", "name")
+                    _alias(task, "start", "start_date")
+                    _alias(task, "end", "end_date")
         elif kind == "tree" and isinstance(block.get("nodes"), list):
             for node in block["nodes"]:
                 if isinstance(node, dict):

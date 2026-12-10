@@ -37,7 +37,7 @@ const TRUSTED_THUMBNAIL_HOSTS = new Set([
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export function isSafeInlineDataImage(value: string | null | undefined): value is string {
-  return typeof value === "string" && value.length <= 58_000 && SAFE_DATA_IMAGE_RE.test(value);
+  return typeof value === "string" && value.length <= 96_000 && SAFE_DATA_IMAGE_RE.test(value);
 }
 
 export function isTrustedThumbnailHost(hostname: string): boolean {

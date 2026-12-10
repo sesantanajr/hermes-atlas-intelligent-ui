@@ -715,17 +715,41 @@ export function Canvas({
       )}
       {!!canvas.sources?.length && (
         <section className="canvas-sources">
-          <h3>{t("Fontes")}</h3>
-          {canvas.sources.map((s, i) => (
-            <CanvasLink
-              key={i}
-              href={/^https?:\/\//i.test(s.url) ? s.url : undefined}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {i + 1}. {s.title}
-            </CanvasLink>
-          ))}
+          <div className="canvas-sources-head">
+            <h3>{t("Fontes")}</h3>
+            {(() => {
+              const hosts: string[] = [];
+              for (const s of canvas.sources) {
+                try {
+                  const host = new URL(s.url).hostname.replace(/^www\./i, "").toLowerCase();
+                  if (host && !hosts.includes(host)) hosts.push(host);
+                } catch {
+                  // Ignore non-URL placeholders
+                }
+              }
+              if (!hosts.length) return null;
+              const extra = Math.max(0, canvas.sources.length - 1);
+              return (
+                <span className="canvas-sources-pill" aria-hidden="true">
+                  {hosts[0]}
+                  {extra > 0 ? ` +${extra}` : ""}
+                </span>
+              );
+            })()}
+          </div>
+          <div className="canvas-sources-list">
+            {canvas.sources.map((s, i) => (
+              <CanvasLink
+                key={i}
+                className="canvas-source-chip"
+                href={/^https?:\/\//i.test(s.url) ? s.url : undefined}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {i + 1}. {s.title}
+              </CanvasLink>
+            ))}
+          </div>
         </section>
       )}
     </>

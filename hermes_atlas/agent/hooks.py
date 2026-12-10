@@ -51,21 +51,38 @@ def _already_in_user_message(change, text):
 def make_pre_llm_call(settings):
     def atlas_pre_llm_call(session_id="", **kwargs):
         try:
-            if not settings.context_hints:
-                return None
-            session_key = surfaces.current_session_key(kwargs)
-            sessions = [value for value in (session_id, kwargs.get("conversation_id"), kwargs.get("parent_session_id"), session_key)
-                        if isinstance(value, str) and value]
-            if not sessions:
-                return None
-            database = database_path(create=False)
-            if not database.is_file():
-                return None  # Atlas has never been used in this profile: stay out of the way
-            from ..storage.store import Store
-            changes = Store().user_changes(sessions)
             user_message = kwargs.get("user_message") or kwargs.get("message") or ""
-            changes = [c for c in changes if not _already_in_user_message(c, user_message)]
-            return {"context": user_changes_note(changes)} if changes else None
+            notes = []
+
+            if settings.context_hints:
+                session_key = surfaces.current_session_key(kwargs)
+                sessions = [
+                    value
+                    for value in (session_id, kwargs.get("conversation_id"), kwargs.get("parent_session_id"), session_key)
+                    if isinstance(value, str) and value
+                ]
+                if sessions:
+                    database = database_path(create=False)
+                    if database.is_file():
+                        from ..storage.store import Store
+
+                        changes = Store().user_changes(sessions)
+                        changes = [c for c in changes if not _already_in_user_message(c, user_message)]
+                        if changes:
+                            notes.append(user_changes_note(changes))
+
+            if settings.proactive_visual_routing and isinstance(user_message, str) and user_message:
+                from . import intent
+
+                surface = (
+                    str(kwargs.get("platform") or kwargs.get("surface") or "").strip().lower()
+                    or surfaces.current_surface(None)
+                )
+                visual_hint = intent.proactive_visual_note(user_message, surface=surface)
+                if visual_hint:
+                    notes.append(visual_hint)
+
+            return {"context": "\n\n".join(notes)} if notes else None
         except Exception as exc:  # a hook must never disturb the turn
             logger.debug("Atlas pre_llm_call skipped: %s", exc)
             return None

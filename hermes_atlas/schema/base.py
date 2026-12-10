@@ -14,8 +14,8 @@ def validate_image_source(value):
     if value is None:
         return None
     if isinstance(value, str) and value.startswith("data:"):
-        if len(value) > 58_000:
-            raise ValueError("Inline data:image thumbnail exceeds 58 KB limit")
+        if len(value) > 96_000:
+            raise ValueError("Inline data:image thumbnail exceeds 96 KB limit")
         match = _DATA_IMAGE_RE.match(value)
         if not match:
             raise ValueError("Inline images must be base64-encoded image/webp, image/jpeg or image/png")

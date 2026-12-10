@@ -157,7 +157,7 @@ export function TableView({
           <Download size={14} /> CSV
         </button>
       </div>
-      <div className={`table-scroll${all.length > 12 ? " tall" : ""}`}>
+      <div className={`table-scroll${all.length > 30 ? " tall" : ""}`}>
         <table>
           <thead>
             <tr>

@@ -94,6 +94,29 @@ function externalUrl(value: string | null | undefined, image = false) {
 
 const PHOTO_SIZES = new Set(["coast", "orbit", "rain", "dining"]);
 
+const LEADING_RANK_RE = /^\s*(?:#?\d{1,3}\s*(?:[.º°)\-:]|ª)\s+)/;
+
+function cleanRankedTitle(title: string, stripRank: boolean): string {
+  if (!stripRank) return title;
+  const cleaned = title.replace(LEADING_RANK_RE, "").trim();
+  return cleaned || title;
+}
+
+function renderInlineEmphasis(text: string): React.ReactNode {
+  if (!text.includes("*")) return text;
+  const tokens = text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g);
+  if (tokens.length === 1) return text;
+  return tokens.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 // Inline raster data:image/ posters (server-verified) and trusted static media CDNs load
 // automatically with zero clicks. Unknown third-party origins still require explicit click consent.
 function Cover({
@@ -122,8 +145,8 @@ function Cover({
           src={resolvedSrc}
           alt=""
           referrerPolicy="no-referrer"
-          loading="lazy"
-          decoding="async"
+          loading={inlineSrc ? "eager" : "lazy"}
+          decoding={inlineSrc ? "sync" : "async"}
           onError={() => setStatus("error")}
         />
       </div>
@@ -200,7 +223,7 @@ function ComparisonTable({ items }: { items: CollectionItem[] }) {
             <th scope="col">{t("Critério")}</th>
             {items.map((item) => (
               <th key={item.id} scope="col">
-                {item.title}
+                {cleanRankedTitle(item.title, true)}
               </th>
             ))}
           </tr>
@@ -210,7 +233,7 @@ function ComparisonTable({ items }: { items: CollectionItem[] }) {
             <tr>
               <th scope="row">{t("Descrição")}</th>
               {items.map((item) => (
-                <td key={item.id}>{item.description || "—"}</td>
+                <td key={item.id}>{item.description ? renderInlineEmphasis(item.description) : "—"}</td>
               ))}
             </tr>
           )}
@@ -317,7 +340,7 @@ export function CollectionView({ block, state, change, onAction }: Props) {
     });
   const draft = () => {
     const names = selected
-      .map((item) => `• ${item.title} [${item.id}]`)
+      .map((item) => `• ${cleanRankedTitle(item.title, true)} [${item.id}]`)
       .join("\n");
     const request = t("Analise minha seleção em “{title}”.", {
       title: block.title,
@@ -434,16 +457,20 @@ export function CollectionView({ block, state, change, onAction }: Props) {
             const itemIndex = block.items.indexOf(item);
             const itemHref = externalUrl(item.image_url, true)?.href;
             const sourceUrl = externalUrl(item.source?.url);
+            const showRank = layout === "list" && block.items.length > 1;
+            const displayTitle = cleanRankedTitle(item.title, showRank);
+            const badgeText = item.badge?.trim() || "";
+            const highlightText = item.highlight?.trim() || "";
             const { subtitle, rest } =
               layout === "list"
-                ? splitMetadata(item.metadata, item.title)
+                ? splitMetadata(item.metadata, displayTitle)
                 : { subtitle: null, rest: Object.entries(item.metadata ?? {}) };
             const pickControl = (
               <label className="collection-pick">
                 <input
                   type="checkbox"
                   aria-label={t("Selecionar {title}", {
-                    title: item.title,
+                    title: displayTitle,
                   })}
                   checked={isSelected}
                   disabled={!isSelected && count >= 4}
@@ -469,7 +496,7 @@ export function CollectionView({ block, state, change, onAction }: Props) {
                 <div className="collection-card-body">
                   <div className="collection-head-row">
                     <div className="collection-title-wrap">
-                      {layout === "list" && block.items.length > 1 && (
+                      {showRank && (
                         <span className="collection-rank" aria-hidden="true">
                           {visibleIndex + 1}.
                         </span>
@@ -483,14 +510,17 @@ export function CollectionView({ block, state, change, onAction }: Props) {
                             rel="noreferrer noopener"
                             title={item.source?.title || sourceUrl.hostname}
                           >
-                            {item.title}
+                            {displayTitle}
                           </CanvasLink>
                         ) : (
-                          item.title
+                          displayTitle
                         )}
                       </h4>
                     </div>
                     <div className="collection-head-meta">
+                      {badgeText && (
+                        <span className="collection-badge">{badgeText}</span>
+                      )}
                       {item.score != null && (
                         <span className="collection-score">
                           {t("Nota {score}", { score: scoreText(item) })}
@@ -500,7 +530,16 @@ export function CollectionView({ block, state, change, onAction }: Props) {
                     </div>
                   </div>
                   {subtitle && <div className="collection-subtitle">{subtitle}</div>}
-                  {item.description && <p className="collection-desc">{item.description}</p>}
+                  {item.description && (
+                    <p className="collection-desc">
+                      {renderInlineEmphasis(item.description)}
+                    </p>
+                  )}
+                  {highlightText && (
+                    <p className="collection-highlight">
+                      {renderInlineEmphasis(highlightText)}
+                    </p>
+                  )}
                   {rest.length > 0 && (
                     <dl className="collection-facts">
                       {rest.map(([label, value]) => (

@@ -1,24 +1,28 @@
-"""Automatic high-precision thumbnail resolution & inline data-URI poster engine.
+"""Automatic high-precision thumbnail resolution & sandbox-CSP-proof inline poster engine (v1.4.0).
 
-Three-stage pipeline designed for zero Wikimedia HTTP 429 throttling, cross-language (PT-BR <-> EN)
-accuracy on new releases, and 100% compatibility with strict sandboxed iframe CSPs (``img-src data:``):
+Four-stage pipeline designed for zero Wikimedia HTTP 429 throttling, cross-language (PT-BR <-> EN)
+accuracy on 2025/2026+ releases, dead-link self-healing, and 100% compatibility with strict sandboxed
+iframe CSPs (``img-src data: blob:``):
 
 1. **Batched MediaWiki ``pageimages|description`` lookup** (``pt.wikipedia.org`` then
    ``en.wikipedia.org``) with ``pilicense=any`` (required for fair-use theatrical film posters on
    English Wikipedia) and ``redirects=1``, resolving an entire canvas in 1-2 batched requests.
 2. **Context-aware proper-noun & year search bridge** for localized titles without a ``ptwiki``
    page yet (e.g. *Caminhos do Crime* -> *Crime 101 (2026 film)*, *A Noiva!* -> *The Bride!*),
-   filtering by MediaWiki ``description`` so novels, comics, paintings and biographies are never
-   mistaken for films.
-3. **Server-side raster ``data:image/(webp|jpeg|png);base64,...`` inlining** (capped at 26 KB per
-   poster and 220 KB per canvas, magic-byte verified) so posters render with zero clicks inside
-   sandboxed iframes even when external ``https:`` images are blocked by host CSP headers.
+   plus optional local SearXNG loopback title-discovery bridge (`127.0.0.1:8888`) when available.
+3. **Apple iTunes / Apple TV Official Artwork & OpenLibrary Covers fallback** (zero API key,
+   ``country=BR`` + ``country=US``) for localized releases, movies, series, books, albums and apps
+   whose Wikipedia pages lack a thumbnail.
+4. **Server-side raster ``data:image/(webp|jpeg|png);base64,...`` inlining & trusted-URL healing**
+   (including LLM-supplied trusted HTTPS ``image_url``s and optional Pillow WebP Retina compression)
+   so posters always render whole with zero clicks inside strict CSP sandboxed iframes.
 """
 from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from functools import lru_cache
+import io
 import json
 import os
 import re
@@ -27,12 +31,24 @@ import urllib.parse
 import urllib.request
 
 _USER_AGENT = (
-    "HermesAtlasIntelligentUI/1.3.0 "
+    "HermesAtlasIntelligentUI/1.4.0 "
     "(https://github.com/sesantanajr/hermes-atlas-intelligent-ui; contact@portalatlas.app) "
     "Python-urllib/3.12"
 )
 _WIKI_IMAGE_HOSTS = frozenset({"upload.wikimedia.org", "thumb.wikimedia.org"})
-_LEADING_RANK_RE = re.compile(r"^\s*(?:#?\d+[.)\-:]\s*)+")
+_TRUSTED_MEDIA_HOSTS = frozenset({
+    "upload.wikimedia.org",
+    "thumb.wikimedia.org",
+    "image.tmdb.org",
+    "m.media-amazon.com",
+    "ia.media-imdb.com",
+    "i.scdn.co",
+    "covers.openlibrary.org",
+    "books.google.com",
+    "images.unsplash.com",
+    "avatars.githubusercontent.com",
+})
+_LEADING_RANK_RE = re.compile(r"^\s*(?:#?\d+[.º°)\-:]\s*)+")
 _PAREN_CAPTURE_RE = re.compile(r"\(([^()]{2,80})\)")
 _YEAR_RE = re.compile(r"\b(202[4-9]|19\d{2}|20[01]\d)\b")
 _PROPER_SEQ_RE = re.compile(r"\b([A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]{2,}(?:\s+[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]{2,})+)\b")
@@ -44,6 +60,7 @@ _ORIGINAL_META_KEYS = frozenset({"original", "titulo original", "original title"
 _STOP_PROPER = frozenset({
     "Prime Video", "Apple Tv", "Netflix", "Disney Plus", "Hbo Max", "Rotten Tomatoes",
     "Sight And Sound", "Los Angeles", "Nova York", "New York", "Estados Unidos", "Brasil",
+    "Globo De Ouro", "Golden Globes",
 })
 
 _FILM_POSITIVE_RE = re.compile(
@@ -56,8 +73,10 @@ _FILM_NEGATIVE_RE = re.compile(
     r"munic[ií]pio|painting|pintura|nationalistic concept|conceito|disambiguation|desambigua[cç][aã]o)\b"
 )
 
-_MAX_INLINE_BYTES = 42_000
-_MAX_CANVAS_INLINE_BYTES = 330_000
+_MAX_INLINE_BYTES = 68_000
+_MAX_RAW_DOWNLOAD_BYTES = 320_000
+_MAX_DATA_URI_CHARS = 94_000
+_MAX_CANVAS_INLINE_BYTES = 480_000
 
 
 def _fold(text: str) -> str:
@@ -71,7 +90,7 @@ def _clean_title(raw: str) -> str:
     return cleaned
 
 
-def _extract_alt_titles(raw_title: str, metadata: dict | None) -> list[str]:
+def _extract_alt_titles(raw_title: str, metadata: dict | None, extra_text: str = "") -> list[str]:
     alts: list[str] = []
     for match in _PAREN_CAPTURE_RE.findall(raw_title):
         cand = match.strip()
@@ -81,6 +100,9 @@ def _extract_alt_titles(raw_title: str, metadata: dict | None) -> list[str]:
         for k, v in metadata.items():
             if _fold(str(k)).strip() in _ORIGINAL_META_KEYS and isinstance(v, str) and v.strip():
                 alts.append(_clean_title(v))
+    if extra_text:
+        for m in re.findall(r"(?:original|ingl[eê]s)\s*:\s*([A-Z0-9][A-Za-z0-9 !?:,'\-]{2,60})", extra_text):
+            alts.append(_clean_title(m))
     base = re.sub(r"\s*\([^()]*\)\s*", " ", _clean_title(raw_title)).strip()
     if base and base != _clean_title(raw_title):
         alts.insert(0, base)
@@ -120,6 +142,11 @@ def _titles_match(query_title: str, page_title: str) -> bool:
     return hits >= needed
 
 
+def _is_trusted_media_host(hostname: str) -> bool:
+    h = (hostname or "").lower()
+    return h in _TRUSTED_MEDIA_HOSTS or h.endswith(".mzstatic.com")
+
+
 def _safe_wiki_image(url: object) -> str | None:
     if not isinstance(url, str) or not url.startswith("https://"):
         return None
@@ -130,16 +157,34 @@ def _safe_wiki_image(url: object) -> str | None:
     return None
 
 
+def _safe_trusted_media_image(url: object) -> str | None:
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or parsed.username or parsed.password:
+        return None
+    host = (parsed.hostname or "").lower()
+    if not _is_trusted_media_host(host):
+        return None
+    if host in _WIKI_IMAGE_HOSTS:
+        return url.split("?", 1)[0]
+    return url
+
+
 def _infer_hint(canvas_title: str, block_title: str, extra_text: str) -> str:
     bag = _fold(f"{canvas_title} {block_title} {extra_text}")
-    if re.search(r"\b(filmes?|cinema|movies?|films?|oscar|box office|bilheteria|diretor|elenco)\b", bag):
+    if re.search(r"\b(filmes?|cinema|movies?|films?|oscar|globo de ouro|box office|bilheteria|diretor|direcao|elenco)\b", bag):
         return "filme"
-    if re.search(r"\b(series?|temporadas?|episodios?|tv show)\b", bag):
+    if re.search(r"\b(series?|temporadas?|episodios?|tv show|minisserie)\b", bag):
         return "série"
-    if re.search(r"\b(livros?|leituras?|books?|autores?|romances?)\b", bag):
+    if re.search(r"\b(livros?|leituras?|books?|autores?|romances?|editora)\b", bag):
         return "livro"
     if re.search(r"\b(jogos?|games?|playstation|xbox|nintendo|steam)\b", bag):
         return "jogo"
+    if re.search(r"\b(albuns?|musicas?|spotify|playlist|podcasts?)\b", bag):
+        return "música"
+    if re.search(r"\b(apps?|aplicativos?|softwares?)\b", bag):
+        return "app"
     return ""
 
 
@@ -159,12 +204,10 @@ def _score_page(page: dict, *, hint: str, strict_media: bool, years: list[str], 
         if _FILM_POSITIVE_RE.search(combined):
             score += 18
         elif desc:
-            # Has a description on Wikipedia, and it says nothing about being a film.
             score -= 12
     for yr in years[:2]:
         if yr in combined:
             score += 9
-    # Boost when director/actor surname from item context appears in Wikipedia's description.
     for word in re.findall(r"[a-z]{5,}", desc):
         if word not in _STOP_TOKENS and word in context_fold:
             score += 6
@@ -189,34 +232,67 @@ def _detect_raster_mime(raw: bytes) -> str | None:
     return None
 
 
-@lru_cache(maxsize=256)
+def _compress_raster_if_possible(raw: bytes) -> tuple[bytes, str] | None:
+    """Optionally transcode oversized raster posters to crisp ~14 KB 240px WebP when Pillow is present."""
+    mime = _detect_raster_mime(raw)
+    if not mime:
+        return None
+    if len(raw) <= 24_000 or (len(raw) <= 36_000 and mime == "image/webp"):
+        return raw, mime
+    try:
+        from PIL import Image  # optional runtime acceleration; never required by plugin.yaml
+    except Exception:
+        return (raw, mime) if len(raw) <= _MAX_INLINE_BYTES else None
+    try:
+        with Image.open(io.BytesIO(raw)) as img:
+            img_rgb = img.convert("RGBA" if img.mode in ("RGBA", "LA") else "RGB")
+            w, h = img_rgb.size
+            if w > 240 or h > 360:
+                img_rgb.thumbnail((240, 360), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img_rgb.save(buf, format="WEBP", quality=80, method=4)
+            webp_bytes = buf.getvalue()
+            if webp_bytes and len(webp_bytes) <= _MAX_INLINE_BYTES and _detect_raster_mime(webp_bytes) == "image/webp":
+                return webp_bytes, "image/webp"
+    except Exception:
+        pass
+    return (raw, mime) if len(raw) <= _MAX_INLINE_BYTES else None
+
+
+@lru_cache(maxsize=384)
 def _cached_inline_download(url: str) -> str | None:
     return _download_as_data_uri(url, opener=None)
 
 
 def _download_as_data_uri(url: str, *, opener=None) -> str | None:
-    safe = _safe_wiki_image(url)
+    safe = _safe_trusted_media_image(url)
     if not safe:
         return None
     open_fn = opener or urllib.request.urlopen
     candidates = [safe]
-    smaller = re.sub(r"/\d+px-", "/120px-", safe, count=1)
+    smaller = re.sub(r"/\d+px-", "/180px-", safe, count=1)
     if smaller != safe:
         candidates.append(smaller)
+    smaller2 = re.sub(r"/\d+px-", "/120px-", safe, count=1)
+    if smaller2 not in candidates:
+        candidates.append(smaller2)
     for target in candidates:
         req = urllib.request.Request(target, headers={"User-Agent": _USER_AGENT})
         try:
-            with open_fn(req, timeout=1.6) as resp:
-                raw = resp.read(_MAX_INLINE_BYTES + 1)
+            with open_fn(req, timeout=1.8) as resp:
+                raw = resp.read(_MAX_RAW_DOWNLOAD_BYTES + 1)
         except Exception:
             continue
-        if not raw or len(raw) > _MAX_INLINE_BYTES:
+        if not raw or len(raw) > _MAX_RAW_DOWNLOAD_BYTES:
             continue
-        mime = _detect_raster_mime(raw)
-        if not mime:
+        packed = _compress_raster_if_possible(raw)
+        if not packed:
             continue
-        encoded = base64.b64encode(raw).decode("ascii")
-        return f"data:{mime};base64,{encoded}"
+        final_bytes, mime = packed
+        encoded = base64.b64encode(final_bytes).decode("ascii")
+        uri = f"data:{mime};base64,{encoded}"
+        if len(uri) <= _MAX_DATA_URI_CHARS:
+            return uri
     return None
 
 
@@ -233,8 +309,9 @@ def _extract_context_queries(title: str, context_text: str, years: list[str], en
     if propers:
         queries.append(f"{' '.join(propers[:2])} {yr} {media_word}".strip())
         if len(propers) >= 1:
+            queries.append(f"{propers[0]} {yr} {media_word}".strip())
             queries.append(f"{propers[0]} {media_word}".strip())
-    return queries
+    return list(dict.fromkeys(queries))
 
 
 def _candidates_for(names: list[str], lang: str, hint: str, years: list[str], strict_media: bool) -> list[str]:
@@ -265,7 +342,7 @@ def _query_batch(lang: str, titles: list[str], *, opener=None) -> tuple[dict[str
         "prop": "pageimages|description",
         "piprop": "thumbnail",
         "pilicense": "any",
-        "pithumbsize": 200,
+        "pithumbsize": 240,
         "format": "json",
     })
     data = _fetch_json(f"https://{lang}.wikipedia.org/w/api.php?{params}", opener=opener)
@@ -288,6 +365,122 @@ def _query_batch(lang: str, titles: list[str], *, opener=None) -> tuple[dict[str
     return alias_map, pages_by_title
 
 
+def _itunes_lookup(clean: str, hint: str, year_hint: str, *, opener=None) -> str | None:
+    """Resolve official theatrical poster or media cover from Apple's public iTunes Search API (BR + US)."""
+    entity_map = {
+        "filme": "movie",
+        "série": "tvSeason",
+        "livro": "ebook",
+        "música": "album",
+        "app": "software",
+    }
+    entity = entity_map.get(hint)
+    if not entity:
+        return None
+    for country in ("BR", "US"):
+        params = urllib.parse.urlencode({
+            "term": clean,
+            "country": country,
+            "entity": entity,
+            "limit": 5,
+        })
+        try:
+            data = _fetch_json(f"https://itunes.apple.com/search?{params}", opener=opener, timeout=1.5)
+        except Exception:
+            continue
+        for row in data.get("results") or ():
+            if not isinstance(row, dict):
+                continue
+            track_name = str(row.get("trackName") or row.get("collectionName") or "")
+            if not track_name or not _titles_match(clean, track_name):
+                continue
+            rel_date = str(row.get("releaseDate") or "")[:4]
+            if year_hint and rel_date and rel_date.isdigit() and year_hint.isdigit():
+                if abs(int(rel_date) - int(year_hint)) > 2:
+                    continue
+            art = str(row.get("artworkUrl100") or "")
+            if art.startswith("https://") and ".mzstatic.com/" in art:
+                return re.sub(r"/\d+x\d+bb\.", "/300x450bb.", art)
+    return None
+
+
+@lru_cache(maxsize=256)
+def _cached_itunes_artwork(clean: str, hint: str, year_hint: str) -> str | None:
+    return _itunes_lookup(clean, hint, year_hint, opener=None)
+
+
+def _resolve_itunes_artwork(clean: str, hint: str, year_hint: str, *, opener=None) -> str | None:
+    if opener is None:
+        return _cached_itunes_artwork(clean, hint, year_hint)
+    return _itunes_lookup(clean, hint, year_hint, opener=opener)
+
+
+def _openlibrary_lookup(clean: str, *, opener=None) -> str | None:
+    params = urllib.parse.urlencode({"title": clean, "limit": 3, "fields": "title,cover_i"})
+    try:
+        data = _fetch_json(f"https://openlibrary.org/search.json?{params}", opener=opener, timeout=1.5)
+    except Exception:
+        return None
+    for doc in data.get("docs") or ():
+        if isinstance(doc, dict) and doc.get("cover_i") and _titles_match(clean, str(doc.get("title") or "")):
+            return f"https://covers.openlibrary.org/b/id/{int(doc['cover_i'])}-M.jpg"
+    return None
+
+
+@lru_cache(maxsize=128)
+def _cached_openlibrary_cover(clean: str) -> str | None:
+    return _openlibrary_lookup(clean, opener=None)
+
+
+def _resolve_openlibrary_cover(clean: str, *, opener=None) -> str | None:
+    if opener is None:
+        return _cached_openlibrary_cover(clean)
+    return _openlibrary_lookup(clean, opener=opener)
+
+
+@lru_cache(maxsize=128)
+def _discover_canonical_en_wiki_via_searxng(clean: str, hint: str, year_hint: str) -> str | None:
+    """Use local loopback SearXNG (127.0.0.1:8888), if running, to bridge localized PT-BR titles to en.wikipedia.org."""
+    searx_url = os.environ.get("ATLAS_SEARXNG_URL", "http://127.0.0.1:8888").rstrip("/")
+    if not searx_url.startswith(("http://127.0.0.1", "http://localhost")):
+        return None
+    media_kw = {"filme": "filme film", "série": "série TV series", "livro": "livro book", "jogo": "game"}.get(hint, "")
+    q = f'"{clean}" {year_hint} {media_kw} wikipedia'.strip()
+    params = urllib.parse.urlencode({"q": q, "format": "json"})
+    try:
+        data = _fetch_json(f"{searx_url}/search?{params}", opener=None, timeout=1.1)
+    except Exception:
+        return None
+    wiki_titles: list[tuple[str, str]] = []
+    for res in (data.get("results") or ())[:6]:
+        if not isinstance(res, dict):
+            continue
+        u = str(res.get("url") or "")
+        m = re.match(r"^https://(pt|en)\.wikipedia\.org/wiki/([^?#]+)", u)
+        if m:
+            lang = m.group(1)
+            page_title = urllib.parse.unquote(m.group(2)).replace("_", " ").strip()
+            if page_title and ":" not in page_title:
+                wiki_titles.append((lang, page_title))
+    for lang, page_title in wiki_titles:
+        try:
+            _, pages = _query_batch(lang, [page_title], opener=None)
+            for page in pages.values():
+                sc = _score_page(
+                    page,
+                    hint=hint,
+                    strict_media=hint in ("filme", "série"),
+                    years=[year_hint] if year_hint else [],
+                    context_fold="",
+                )
+                src = _safe_wiki_image((page.get("thumbnail") or {}).get("source"))
+                if sc > 0 and src:
+                    return src
+        except Exception:
+            continue
+    return None
+
+
 def resolve_wikipedia_thumbnail(
     title: str,
     hint: str = "",
@@ -297,7 +490,7 @@ def resolve_wikipedia_thumbnail(
     alt_titles: list[str] | None = None,
     strict_media: bool = False,
 ) -> str | None:
-    """Resolve an official HTTPS Wikimedia thumbnail URL for *title* (or ``None`` when uncertain)."""
+    """Resolve an official HTTPS media thumbnail URL for *title* (or ``None`` when uncertain)."""
     clean = _clean_title(title)
     if len(clean) < 2 or len(clean) > 120:
         return None
@@ -337,7 +530,6 @@ def _uncached_resolve(
         try:
             alias_map, pages_by_title = _query_batch(lang, candidates, opener=opener)
             ranked: list[tuple[int, int, str]] = []
-            # Evaluate mapped candidates in priority order; also consider direct single-page mock responses.
             pool_pages: list[tuple[int, dict]] = []
             for idx, cand in enumerate(candidates):
                 target = alias_map.get(cand, cand)
@@ -356,7 +548,6 @@ def _uncached_resolve(
         except Exception:
             pass
 
-        # Stage 2 fallback: search by title + media hint, then proper-noun context bridge (EN).
         search_queries = [f"{name} {lang_hint}".strip() for name in names[:2]]
         if lang == "en" and strict_media and context_text:
             search_queries.extend(_extract_context_queries(clean, context_text, years, en_hint))
@@ -371,7 +562,7 @@ def _uncached_resolve(
                 "prop": "pageimages|description",
                 "piprop": "thumbnail",
                 "pilicense": "any",
-                "pithumbsize": 200,
+                "pithumbsize": 240,
                 "format": "json",
             })
             try:
@@ -389,7 +580,7 @@ def _uncached_resolve(
                         continue
                     if not is_context_bridge and not any(_titles_match(n, p_title) for n in names):
                         continue
-                    if is_context_bridge and sc < 25:
+                    if is_context_bridge and sc < 24:
                         continue
                     if best is None or sc > best[0]:
                         best = (sc, src)
@@ -397,11 +588,28 @@ def _uncached_resolve(
                     return best[1]
             except Exception:
                 continue
+
+    # Stage 3 & 4 fallbacks (iTunes BR/US artwork, OpenLibrary covers, and live loopback SearXNG Wiki bridge).
+    yr = years[0] if years else ""
+    if hint in ("filme", "série", "livro", "música", "app"):
+        for cand_name in names[:2]:
+            art = _resolve_itunes_artwork(cand_name, hint, yr, opener=opener)
+            if art:
+                return art
+    if hint == "livro":
+        for cand_name in names[:2]:
+            cov = _resolve_openlibrary_cover(cand_name, opener=opener)
+            if cov:
+                return cov
+    if opener is None and hint in ("filme", "série", "livro", "jogo"):
+        bridged = _discover_canonical_en_wiki_via_searxng(clean, hint, yr or "2026")
+        if bridged:
+            return bridged
     return None
 
 
 def _resolve_batch_production(entries: list[dict]) -> None:
-    """Resolve up to 16 entries with batched PT/EN queries first (zero 429s), then targeted fallbacks."""
+    """Resolve up to 16 entries with batched PT/EN queries first (zero 429s), then parallel multi-source fallbacks."""
     for lang in ("pt", "en"):
         unresolved = [e for e in entries if not e.get("resolved_url")]
         if not unresolved:
@@ -445,10 +653,9 @@ def _resolve_batch_production(entries: list[dict]) -> None:
                 if best:
                     entry["resolved_url"] = best[2]
 
-    # Targeted fallback only for the few localized items not hit by exact/redirect batching.
     still_missing = [e for e in entries if not e.get("resolved_url")]
     if still_missing:
-        pool = ThreadPoolExecutor(max_workers=min(3, len(still_missing)))
+        pool = ThreadPoolExecutor(max_workers=min(4, len(still_missing)))
         futs = [
             (
                 e,
@@ -467,7 +674,7 @@ def _resolve_batch_production(entries: list[dict]) -> None:
         try:
             for e, fut in futs:
                 try:
-                    url = fut.result(timeout=2.2)
+                    url = fut.result(timeout=2.6)
                     if url:
                         e["resolved_url"] = url
                 except (FuturesTimeoutError, Exception):
@@ -476,9 +683,16 @@ def _resolve_batch_production(entries: list[dict]) -> None:
             pool.shutdown(wait=False, cancel_futures=True)
 
 
-def enrich_canvas_thumbnails(data: dict, *, force: bool = False, opener=None, inline_data_uri: bool = True) -> dict:
-    """Populate missing ``image_url`` fields on ``collection`` items and ``entity`` blocks."""
-    if not isinstance(data, dict):
+def enrich_canvas_thumbnails(
+    data: dict,
+    *,
+    force: bool = False,
+    enabled: bool = True,
+    opener=None,
+    inline_data_uri: bool = True,
+) -> dict:
+    """Populate and server-inline ``image_url`` fields on ``collection`` items and ``entity`` blocks."""
+    if not isinstance(data, dict) or not enabled:
         return data
     if not force:
         if os.environ.get("ATLAS_AUTO_THUMBNAILS", "1").strip() in ("0", "false", "off"):
@@ -500,30 +714,46 @@ def enrich_canvas_thumbnails(data: dict, *, force: bool = False, opener=None, in
         b_title = str(block.get("title") or "")
         if kind == "collection" and isinstance(block.get("items"), list):
             for item in block["items"]:
-                if isinstance(item, dict) and not item.get("image_url") and isinstance(item.get("title"), str):
-                    raw_title = item["title"]
-                    clean = _clean_title(raw_title)
-                    if len(clean) < 2:
-                        continue
-                    meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
-                    meta_text = " ".join(f"{k} {v}" for k, v in meta.items())
-                    desc_text = str(item.get("description") or "")
-                    ctx_text = f"{canvas_title} {canvas_desc} {b_title} {meta_text} {desc_text}"
-                    hint = _infer_hint(canvas_title, b_title, f"{meta_text} {desc_text}")
-                    alts = _extract_alt_titles(raw_title, meta)
-                    entries.append({
-                        "target": item,
-                        "clean": clean,
-                        "alt_titles": alts,
-                        "names": list(dict.fromkeys([clean, *alts])),
-                        "hint": hint,
-                        "strict_media": hint in ("filme", "série"),
-                        "context_text": f"{desc_text} {meta_text} {canvas_title}",
-                        "context_fold": _fold(f"{desc_text} {meta_text}"),
-                        "years": _YEAR_RE.findall(f"{raw_title} {desc_text} {meta_text} {canvas_title}"),
-                        "resolved_url": None,
-                    })
-        elif kind == "entity" and not block.get("image_url"):
+                if not isinstance(item, dict) or not isinstance(item.get("title"), str):
+                    continue
+                existing_img = item.get("image_url")
+                if isinstance(existing_img, str) and existing_img.startswith("data:image/"):
+                    continue
+                pre_trusted = _safe_trusted_media_image(existing_img) if existing_img else None
+                if existing_img and not pre_trusted:
+                    # Keep explicit non-trusted HTTPS URLs untouched so UI click-consent applies.
+                    continue
+                raw_title = item["title"]
+                clean = _clean_title(raw_title)
+                if len(clean) < 2:
+                    continue
+                meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+                meta_text = " ".join(f"{k} {v}" for k, v in meta.items())
+                desc_text = " ".join(
+                    str(item.get(k) or "") for k in ("description", "highlight", "badge")
+                ).strip()
+                hint = _infer_hint(canvas_title, b_title, f"{meta_text} {desc_text}")
+                alts = _extract_alt_titles(raw_title, meta, desc_text)
+                entries.append({
+                    "target": item,
+                    "clean": clean,
+                    "alt_titles": alts,
+                    "names": list(dict.fromkeys([clean, *alts])),
+                    "hint": hint,
+                    "strict_media": hint in ("filme", "série"),
+                    "context_text": f"{desc_text} {meta_text} {canvas_title} {canvas_desc}",
+                    "context_fold": _fold(f"{desc_text} {meta_text}"),
+                    "years": _YEAR_RE.findall(f"{raw_title} {desc_text} {meta_text} {canvas_title}"),
+                    "pre_trusted_url": pre_trusted,
+                    "resolved_url": pre_trusted,
+                })
+        elif kind == "entity":
+            existing_img = block.get("image_url")
+            if isinstance(existing_img, str) and existing_img.startswith("data:image/"):
+                continue
+            pre_trusted = _safe_trusted_media_image(existing_img) if existing_img else None
+            if existing_img and not pre_trusted:
+                continue
             name = block.get("name") or block.get("title")
             if isinstance(name, str) and len(_clean_title(name)) >= 2:
                 clean = _clean_title(name)
@@ -540,56 +770,72 @@ def enrich_canvas_thumbnails(data: dict, *, force: bool = False, opener=None, in
                     "context_text": f"{cat} {summ}",
                     "context_fold": _fold(f"{cat} {summ}"),
                     "years": _YEAR_RE.findall(f"{name} {summ}"),
-                    "resolved_url": None,
+                    "pre_trusted_url": pre_trusted,
+                    "resolved_url": pre_trusted,
                 })
 
     if not entries:
         return data
 
     entries = entries[:16]
-    if opener is None:
-        _resolve_batch_production(entries)
-    else:
-        for e in entries:
-            e["resolved_url"] = resolve_wikipedia_thumbnail(
-                e["clean"],
-                e["hint"],
-                opener=opener,
-                context_text=e["context_text"],
-                alt_titles=e["alt_titles"],
-                strict_media=e["strict_media"],
-            )
+    need_lookup = [e for e in entries if not e.get("resolved_url")]
+    if need_lookup:
+        if opener is None:
+            _resolve_batch_production(need_lookup)
+        else:
+            for e in need_lookup:
+                e["resolved_url"] = resolve_wikipedia_thumbnail(
+                    e["clean"],
+                    e["hint"],
+                    opener=opener,
+                    context_text=e["context_text"],
+                    alt_titles=e["alt_titles"],
+                    strict_media=e["strict_media"],
+                )
 
-    # Stage 3: inline raster data:image/...;base64,... so sandboxed iframes (img-src data:) always render posters.
     resolved_entries = [e for e in entries if e.get("resolved_url")]
     if not resolved_entries:
         return data
 
     if inline_data_uri and os.environ.get("ATLAS_INLINE_THUMBNAILS", "1").strip() not in ("0", "false", "off"):
         pool = ThreadPoolExecutor(max_workers=min(4, len(resolved_entries)))
-        dl_futs = [
-            (
-                e,
-                pool.submit(
-                    _cached_inline_download if opener is None else lambda u=e["resolved_url"]: _download_as_data_uri(u, opener=opener),
-                    *([e["resolved_url"]] if opener is None else []),
-                ),
-            )
-            for e in resolved_entries
-        ]
+
+        def _fetch_or_heal(entry: dict) -> tuple[str | None, str | None]:
+            url = entry["resolved_url"]
+            uri = _cached_inline_download(url) if opener is None else _download_as_data_uri(url, opener=opener)
+            if uri:
+                return uri, url
+            # Self-heal dead/hallucinated LLM trusted URLs by resolving the real official poster!
+            if entry.get("pre_trusted_url"):
+                entry["target"]["image_url"] = None
+                fresh = _uncached_resolve(
+                    entry["clean"],
+                    entry["hint"],
+                    opener=opener,
+                    context_text=entry["context_text"],
+                    alt_titles=tuple(entry["alt_titles"]),
+                    strict_media=entry["strict_media"],
+                )
+                if fresh:
+                    uri2 = _cached_inline_download(fresh) if opener is None else _download_as_data_uri(fresh, opener=opener)
+                    return uri2, fresh
+                return None, None
+            return None, url
+
+        dl_futs = [(e, pool.submit(_fetch_or_heal, e)) for e in resolved_entries]
         used_bytes = 0
         try:
             for e, fut in dl_futs:
-                data_uri = None
+                data_uri, final_url = None, e.get("resolved_url")
                 try:
-                    data_uri = fut.result(timeout=1.8)
+                    data_uri, final_url = fut.result(timeout=2.4)
                 except (FuturesTimeoutError, Exception):
                     data_uri = None
                 if data_uri and used_bytes + len(data_uri) <= _MAX_CANVAS_INLINE_BYTES:
                     e["target"]["image_url"] = data_uri
                     used_bytes += len(data_uri)
-                else:
-                    e["target"]["image_url"] = e["resolved_url"]
+                elif final_url:
+                    e["target"]["image_url"] = final_url
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
     else:

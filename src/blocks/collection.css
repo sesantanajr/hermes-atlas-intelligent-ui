@@ -116,10 +116,10 @@
 }
 .atlas-app .collection-card[data-layout="list"] {
   display: grid;
-  grid-template-columns: 94px minmax(0, 1fr);
+  grid-template-columns: 106px minmax(0, 1fr);
   align-items: start;
-  gap: 1.15rem;
-  padding: 1.15rem 0.15rem;
+  gap: 1.25rem;
+  padding: 1.2rem 0.15rem;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
@@ -139,8 +139,8 @@
 }
 .atlas-app .collection-card[data-layout="list"] .collection-cover {
   aspect-ratio: 2 / 3;
-  width: 94px;
-  border-radius: 0.62rem;
+  width: 106px;
+  border-radius: 0.68rem;
   border: 1px solid var(--line);
   box-shadow: var(--atlas-shadow-sm);
 }
@@ -148,17 +148,17 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.34rem;
+  gap: 0.36rem;
   padding: 0.05rem 0 0;
   min-width: 0;
 }
 @media (max-width: 520px) {
   .atlas-app .collection-card[data-layout="list"] {
-    grid-template-columns: 68px minmax(0, 1fr);
-    gap: 0.8rem;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 0.85rem;
   }
   .atlas-app .collection-card[data-layout="list"] .collection-cover {
-    width: 68px;
+    width: 74px;
   }
 }
 
@@ -214,14 +214,14 @@
   min-width: 0;
 }
 .atlas-app .collection-rank {
-  font-size: 1.04rem;
+  font-size: 1.05rem;
   font-weight: 650;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .atlas-app .collection-card h4 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.06rem;
   font-weight: 650;
   line-height: 1.32;
   color: var(--text);
@@ -230,7 +230,8 @@
 .atlas-app .collection-head-meta {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   margin-inline-start: auto;
 }
 .atlas-app .collection-title-link {
@@ -244,7 +245,7 @@
   text-decoration-color: currentColor;
 }
 .atlas-app .collection-subtitle {
-  font-size: 0.83rem;
+  font-size: 0.84rem;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -258,6 +259,27 @@
 .atlas-app .collection-card[data-layout="grid"] .collection-desc {
   color: var(--muted);
   font-size: 0.86rem;
+}
+.atlas-app .collection-highlight {
+  margin: 0.12rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+.atlas-app .collection-highlight strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.atlas-app .collection-badge {
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.12rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--atlas-surface-2);
+  color: var(--text);
+  white-space: nowrap;
 }
 .atlas-app .collection-facts {
   display: grid;

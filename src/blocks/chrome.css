@@ -158,7 +158,7 @@
   margin: 0;
 }
 .atlas-app .table-scroll.tall {
-  max-height: 460px;
+  max-height: 960px;
   overflow: auto;
 }
 .atlas-app .table-scroll thead th {

@@ -58,9 +58,9 @@
 }
 .atlas-app .ana-plot {
   width: 100%;
-  max-height: 15rem;
+  max-height: 22rem;
   display: block;
-  overflow: hidden;
+  overflow: visible;
 }
 .atlas-app .ana-plot text {
   fill: currentColor;

@@ -17,9 +17,30 @@ from ..runtime import data_dir
 from .identity import bind_workspace
 
 CANVAS_LIMIT_BYTES = 256_000
+CANVAS_THUMBNAIL_BUDGET_BYTES = 512_000
+CANVAS_STORAGE_LIMIT_BYTES = CANVAS_LIMIT_BYTES + CANVAS_THUMBNAIL_BUDGET_BYTES
 _WAL_LOCK = threading.Lock()
 _WAL_READY: set[tuple[str, int]] = set()
 _INDEX_READY: set[tuple[str, int]] = set()
+
+
+def inline_thumbnail_bytes(data) -> int:
+    """Count UTF-8 bytes occupied by server-verified ``data:image/...;base64,...`` URIs on blocks/items."""
+    if not isinstance(data, dict):
+        return 0
+    total = 0
+    for block in data.get("blocks") or ():
+        if not isinstance(block, dict):
+            continue
+        b_img = block.get("image_url")
+        if isinstance(b_img, str) and b_img.startswith("data:image/"):
+            total += len(b_img)
+        for item in block.get("items") or ():
+            if isinstance(item, dict):
+                img = item.get("image_url")
+                if isinstance(img, str) and img.startswith("data:image/"):
+                    total += len(img)
+    return min(total, CANVAS_THUMBNAIL_BUDGET_BYTES)
 
 
 def _fold(value):
@@ -156,7 +177,8 @@ class Store:
         and ``model_dump_json``; the schema package is deliberately not imported here)."""
         data = compact_stored_canvas(json.loads(canvas.model_dump_json()))
         payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        if len(payload.encode()) > CANVAS_LIMIT_BYTES:
+        raw_bytes = len(payload.encode())
+        if raw_bytes - inline_thumbnail_bytes(data) > CANVAS_LIMIT_BYTES or raw_bytes > CANVAS_STORAGE_LIMIT_BYTES:
             raise ValueError("O canvas excede o limite de 256 KB.")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -576,7 +598,8 @@ class Store:
     def save_draft(self, canvas, base_revision, expected_token=None):
         """Keep the user's in-progress state of a saved canvas without creating a revision."""
         value = compact_stored_canvas(json.loads(canvas.model_dump_json()))
-        if len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()) > CANVAS_LIMIT_BYTES:
+        raw_bytes = len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
+        if raw_bytes - inline_thumbnail_bytes(value) > CANVAS_LIMIT_BYTES or raw_bytes > CANVAS_STORAGE_LIMIT_BYTES:
             raise ValueError("O canvas excede o limite de 256 KB.")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")

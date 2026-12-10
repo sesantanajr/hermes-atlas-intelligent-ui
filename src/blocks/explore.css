@@ -91,8 +91,8 @@
 .atlas-app .explore-timeline .explore-rail {
   flex-direction: column;
   gap: 0;
-  overflow-y: auto;
-  max-height: 18rem;
+  overflow-y: visible;
+  max-height: none;
 }
 .atlas-app .explore-timeline .explore-tab {
   position: relative;

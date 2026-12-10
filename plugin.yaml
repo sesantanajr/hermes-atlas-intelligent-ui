@@ -9,7 +9,7 @@
 # the tools; FastAPI and httpx for the dashboard API), so enabling it never changes the shared
 # Python environment and needs no restart.
 name: atlas-intelligent-ui
-version: "1.3.0"
+version: "1.4.0"
 description: "Interactive canvases for Hermes Agent: answers become charts, tables, forms, maps, boards and 70+ other validated UI blocks, inline in Hermes Desktop, in the dashboard, and as text or files everywhere else."
 author: sesantanajr
 license: MIT
@@ -48,6 +48,21 @@ config_schema:
     default: true
     label: "Tell the agent when I change a canvas"
     description: "When you tick, edit or save a canvas the agent created, its next turn in that conversation is told once."
+  proactive_visual_routing:
+    type: bool
+    default: true
+    label: "Automatic Intelligent UI & live-search grounding"
+    description: "Detect curations, rankings, comparisons, dashboards, plans and interactive requests automatically so the agent searches current facts and renders rich multi-block canvases."
+  auto_thumbnails:
+    type: bool
+    default: true
+    label: "Automatic official posters and covers"
+    description: "Resolve official posters, covers and artwork automatically for films, series, books, games, products and profiles."
+  inline_thumbnails:
+    type: bool
+    default: true
+    label: "Sandbox-proof inline base64 posters"
+    description: "Inline verified posters as data:image URIs on the server so images always render inside strict CSP sandboxed frames."
   resources_tool:
     type: bool
     default: true

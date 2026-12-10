@@ -7,7 +7,7 @@
 .atlas-map svg {
   display: block;
   width: 100%;
-  max-height: 310px;
+  max-height: 460px;
   object-fit: contain;
   border-radius: 10px;
   background: var(--atlas-surface-2);
@@ -68,7 +68,7 @@
 }
 .atlas-product-thumb {
   aspect-ratio: 16 / 7;
-  max-height: 150px;
+  max-height: 220px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--atlas-line);

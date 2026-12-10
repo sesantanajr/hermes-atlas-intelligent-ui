@@ -145,8 +145,10 @@ function Viewer({ data }: { data: Exported }) {
   const lastHeight = useRef(0);
   const reportHeight = useCallback((force = false) => {
     if (!framed) return;
-    const boxHeight = sheet.current?.getBoundingClientRect().height;
-    const height = Math.ceil(boxHeight && boxHeight > 0 ? boxHeight : document.body.scrollHeight);
+    const boxHeight = sheet.current?.getBoundingClientRect().height ?? 0;
+    const scrollHeight = sheet.current?.scrollHeight ?? 0;
+    const raw = Math.max(boxHeight, scrollHeight);
+    const height = Math.ceil(raw > 0 ? raw : document.body.scrollHeight);
     if (height <= 0 || (!force && Math.abs(height - lastHeight.current) < 2)) return;
     lastHeight.current = height;
     post("height", { height });
@@ -210,11 +212,15 @@ function Viewer({ data }: { data: Exported }) {
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onMeasure) : null;
     observer?.observe(target);
     window.addEventListener("resize", onMeasure);
+    document.addEventListener("load", onMeasure, true);
+    document.addEventListener("toggle", onMeasure, true);
     void document.fonts?.ready?.then(() => reportHeight(false)).catch(() => {});
     reportHeight(true);
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", onMeasure);
+      document.removeEventListener("load", onMeasure, true);
+      document.removeEventListener("toggle", onMeasure, true);
     };
   }, [reportHeight]);
 

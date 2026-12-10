@@ -217,8 +217,11 @@ def _block(w, block, state):
         for item in _items(block, "items"):
             score = f" ({w.number(item['score'])}/100)" if isinstance(item.get("score"), (int, float)) else ""
             chosen = f" ← {w.t('selected')}" if item.get("id") in selected else ""
-            w.add(f"- **{item.get('title', '')}**{score}{chosen}" +
+            badge_txt = f" [{item['badge']}]" if item.get("badge") else ""
+            w.add(f"- **{item.get('title', '')}**{badge_txt}{score}{chosen}" +
                   (f": {item['description']}" if item.get("description") else ""))
+            if item.get("highlight"):
+                w.add(f"  - *{item['highlight']}*")
             meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
             w.add(*(f"  - {key}: {value}" for key, value in meta.items()))
             source = item.get("source")

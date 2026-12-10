@@ -43,7 +43,7 @@ INTERACTION_DEFAULTS = {
 _EMPTY_STRING_KEYS = frozenset({
     "detail", "unit", "group", "owner", "hint", "time", "when", "prompt", "caption",
     "alt", "transcript", "subtitle", "author", "source_label", "placeholder", "currency_symbol",
-    "x_label", "y_label", "language", "badge", "category", "description", "address", "hours",
+    "x_label", "y_label", "language", "badge", "highlight", "category", "description", "address", "hours",
     "notes", "note", "url", "href", "illustration",
 })
 _NULL_KEYS = frozenset({

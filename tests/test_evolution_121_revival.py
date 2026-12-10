@@ -16,7 +16,7 @@ def make_host(**kwargs):
 
 def test_version_and_1_2_public_contract_are_restored():
     parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
-    assert parts[:2] == (1, 2) and parts >= (1, 2, 1)
+    assert parts[0] == 1 and parts >= (1, 2, 1)
     assert tool_schemas.TOOLSET == "atlas"
     assert tool_schemas.NAMES == (
         "atlas_components",
