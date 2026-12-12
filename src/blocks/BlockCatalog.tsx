@@ -1,10 +1,16 @@
 import React, { useState } from "react";
 import { ArrowUpRight, Plus, Search, Layers } from "lucide-react";
 import { catalog, categories, normalize } from "./catalogData";
+import { exampleTitlesEn } from "./exampleTitlesEn";
 import { Canvas } from "./Canvas";
 import type { Block, Interaction, Canvas as CanvasData } from "../types";
-import { t } from "../i18n";
+import { getLocale, t } from "../i18n";
 import "./catalog.css";
+
+/** The example title is a Portuguese source string; show its English counterpart in English. */
+const exampleTitle = (entry: (typeof catalog)[number]) =>
+  getLocale() === "en" ? exampleTitlesEn[entry.type] || entry.example.title : entry.example.title;
+
 export function BlockCatalog({
   onAdd,
   disabled,
@@ -21,7 +27,7 @@ export function BlockCatalog({
   const results = catalog.filter(
     (e) =>
       (!category || e.category === category) &&
-      normalize([t(e.label), e.type, e.example.title].join(" ")).includes(
+      normalize([t(e.label), e.type, e.example.title, exampleTitle(e)].join(" ")).includes(
         normalize(query.trim()),
       ),
   );
@@ -88,7 +94,7 @@ export function BlockCatalog({
                 <div className="catalog-row">
                   <div>
                     <strong>{t(e.label)}</strong>
-                    <small>{e.example.title}</small>
+                    <small>{exampleTitle(e)}</small>
                   </div>
                   <button
                     aria-label={t("Experimentar {label}", {
