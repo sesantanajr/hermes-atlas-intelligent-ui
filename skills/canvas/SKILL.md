@@ -13,6 +13,10 @@ metadata:
 
 Use `atlas_render` when visual curation, rankings, comparisons, planning, dashboards, or interactive controls beat prose. Skip for short Q&A or raw code.
 
+## Language
+
+Write every piece of canvas copy in the language the person is speaking: title, subtitle, column headings, labels, descriptions, highlights and badges. The example below shows shape, not wording. Do not copy Portuguese text into a canvas for someone who wrote in English.
+
 ## Fast Workflow
 
 1. **1–2 live searches max** (`web_pesquisar` or `pesquisa_profunda(..., modo="rapido")`) for 2025/2026+ releases, rankings, prices, or streaming availability — **never answer recent facts from memory and never scrape 10+ pages**. Official posters & covers auto-resolve inline server-side when `image_url` is omitted.
@@ -54,8 +58,8 @@ form: {fields: [{id, label, kind?: "text"|"number"|"select"|"date"|"textarea"|"c
 ## Example
 
 ```json
-{"canvas": {"title": "Melhores filmes de 2026", "blocks": [
-  {"type": "table", "id": "rank", "title": "Ranking 2026", "columns": ["#", "Filme", "Gênero", "Onde assistir"], "rows": [["1º", "A Odisseia", "Épico", "Cinemas / VOD"], ["2º", "Devoradores de Estrelas", "Ficção científica", "Prime Video"]]},
-  {"type": "collection", "id": "top", "title": "Os que mais recomendo", "items": [{"id": "f1", "title": "A Odisseia", "badge": "Cinemas", "description": "Épico de Christopher Nolan sobre o retorno de Odisseu.", "highlight": "Destaque: direção grandiosa em IMAX 70mm.", "metadata": {"Gênero": "Épico / Aventura", "Título original": "The Odyssey"}, "score": 94}]}
+{"canvas": {"title": "Best films of 2026", "blocks": [
+  {"type": "table", "id": "rank", "title": "2026 ranking", "columns": ["#", "Film", "Genre", "Where to watch"], "rows": [["1", "The Odyssey", "Epic", "Cinemas / VOD"], ["2", "Star Devourers", "Science fiction", "Prime Video"]]},
+  {"type": "collection", "id": "top", "title": "My top picks", "items": [{"id": "f1", "title": "The Odyssey", "badge": "Cinemas", "description": "Christopher Nolan's epic about Odysseus's return.", "highlight": "Highlight: grand direction in IMAX 70mm.", "metadata": {"Genre": "Epic / Adventure", "Original title": "The Odyssey"}, "score": 94}]}
 ], "sources": [{"title": "BFI Sight and Sound", "url": "https://www.bfi.org.uk"}]}}
 ```
