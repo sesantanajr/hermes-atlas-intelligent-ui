@@ -5,9 +5,23 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BlockCatalog } from "./BlockCatalog";
 import { Canvas } from "./Canvas";
 import { catalog, categories } from "./catalogData";
+import { exampleTitlesEn } from "./exampleTitlesEn";
+import { setLocale } from "../i18n";
 import packagedCatalog from "../../hermes_atlas/catalog.json";
 
 afterEach(cleanup);
+afterEach(() => setLocale("pt-BR"));
+
+it("shows an English example title for every catalogue block", () => {
+  for (const entry of catalog) {
+    const title = exampleTitlesEn[entry.type];
+    expect(title, entry.type).toBeTruthy();
+    expect(title, entry.type).not.toBe(entry.example.title);
+  }
+  setLocale("en");
+  render(<BlockCatalog disabled={false} onAdd={vi.fn()} />);
+  expect(screen.getByText("Compound interest lab")).toBeTruthy();
+});
 
 it("exposes 77 distinct renderable block types in nine nonempty categories", () => {
   expect(new Set(catalog.map((entry) => entry.type)).size).toBe(77);
