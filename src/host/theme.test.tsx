@@ -1,14 +1,40 @@
 // @vitest-environment jsdom
 import React, { useState } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { backgroundBehind, isDark, luminance, parseColor, useResolvedTheme } from "./theme";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { backgroundBehind, isDark, luminance, measureAvailableHeight, parseColor, useResolvedTheme } from "./theme";
 import type { HostKind } from "./context";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   document.documentElement.removeAttribute("style");
   document.body.removeAttribute("style");
+});
+
+it("measures against the pane, not a display:contents route layer", () => {
+  const pane = document.createElement("div");
+  const layer = document.createElement("div");
+  const element = document.createElement("div");
+  layer.style.display = "contents";
+  pane.append(layer);
+  layer.append(element);
+  document.body.append(pane);
+  const rect = (top: number, height: number, width: number) =>
+    ({ top, height, width, bottom: top + height, left: 0, right: width, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+  const boxes = new Map<Element, DOMRect>([
+    [element, rect(20, 100, 500)],
+    [layer, rect(0, 0, 0)],
+    [pane, rect(0, 600, 1200)],
+  ]);
+  Object.defineProperty(pane, "clientHeight", { value: 600, configurable: true });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return boxes.get(this) ?? rect(0, 0, 0);
+  });
+  expect(measureAvailableHeight(element)).toBe(580);
+  expect(element.style.height).toBe("");
+  expect(element.style.minHeight).toBe("");
+  pane.remove();
 });
 
 describe("reading colours", () => {
