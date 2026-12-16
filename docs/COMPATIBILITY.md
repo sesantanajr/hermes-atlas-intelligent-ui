@@ -1,6 +1,10 @@
 # Compatibilidade com o Hermes Agent
 
-O Atlas Intelligent UI `1.6.0` (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"` e é integralmente validado para o **Hermes Agent `v1.0.0` (*The Olympus Release*)** e o **Atlas AI `16.2.0`** (Portal Web + Atlas Desktop).
+O Atlas Intelligent UI `1.7.0` (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"`.
+As opções de consulta `plan` e `changes` requerem o plugin 1.7 ou posterior. A estrutura do documento,
+a diretiva `::atlas` e o catálogo de 77 tipos permanecem compatíveis com a versão 1.6.
+Pedidos offline dispensam a descoberta de capas se o host fornecer a mensagem da rodada à ferramenta.
+Em hosts que omitem a mensagem, use a configuração auto_thumbnails para controlar essas consultas.
 Tudo o que surgiu depois do `0.21.0` é detectado em tempo de execução: num Hermes mais antigo, o recurso
 correspondente simplesmente não aparece, e o resto funciona.
 

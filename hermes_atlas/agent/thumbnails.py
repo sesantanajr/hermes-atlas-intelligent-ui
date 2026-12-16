@@ -1,4 +1,4 @@
-"""Automatic high-precision thumbnail resolution & sandbox-CSP-proof inline poster engine (v1.6.0).
+"""Automatic high-precision thumbnail resolution & sandbox-CSP-proof inline poster engine (v1.7.0).
 
 Four-stage pipeline designed for zero Wikimedia HTTP 429 throttling, cross-language (PT-BR <-> EN)
 accuracy on 2025/2026+ releases, dead-link self-healing, and 100% compatibility with strict sandboxed
@@ -54,7 +54,7 @@ def _submit(fn, *args, **kwargs):
 
 
 _USER_AGENT = (
-    "HermesAtlasIntelligentUI/1.6.0 "
+    "HermesAtlasIntelligentUI/1.7.0 "
     "(https://github.com/sesantanajr/hermes-atlas-intelligent-ui; contact@portalatlas.app) "
     "Python-urllib/3.12"
 )

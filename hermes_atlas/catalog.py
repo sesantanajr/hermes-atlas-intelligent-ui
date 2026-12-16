@@ -157,15 +157,25 @@ _SYNONYMS = {
 }
 
 
+@lru_cache(maxsize=1)
+def _suggestion_terms():
+    """Only static catalogue labels go in this index. Never retain a user prompt."""
+    terms = {}
+    for item in entries():
+        raw = ' '.join((item['label'], item.get('label_en', ''), item.get('summary', '')))
+        terms[item['type']] = {t for t in re.findall(r'[a-z_][a-z0-9_]*', normalized(raw)) if len(t) > 2} - _STOP
+    return terms
+
+
 def suggestions(prompt):
     words = {w for w in re.findall(r'[a-z_][a-z0-9_]*', normalized(prompt)) if len(w) > 2} - _STOP
     if not words:
         return []
     ranked = []
+    indexed = _suggestion_terms()
     for item in entries():
         kind = item['type']
-        raw_terms = ' '.join((item['label'], item.get('label_en', ''), item.get('summary', '')))
-        terms = {t for t in re.findall(r'[a-z_][a-z0-9_]*', normalized(raw_terms)) if len(t) > 2} - _STOP
+        terms = indexed[kind]
         synonyms = _SYNONYMS.get(kind, set())
         matches = sum(
             len(word) for word in terms

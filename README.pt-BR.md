@@ -7,7 +7,7 @@
 **[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.6.0-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.7.0-0b7a5c)
 ![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
 [![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Recursos: 100% ativos por padrão](https://img.shields.io/badge/recursos-100%25%20ativos%20por%20padr%C3%A3o-0284c7)
@@ -21,7 +21,7 @@
 
 Em chats comuns de IA, respostas ricas viram blocos longos de texto estático, capas externas quebradas ou tabelas cortadas ao meio. Sempre que você quer ajustar um número, marcar tarefas concluídas, repriorizar riscos ou simular um orçamento, precisa explicar tudo de novo por escrito.
 
-O **Atlas Intelligent UI 1.6.0** oferece 77 tipos de bloco para os chats compatíveis do Hermes e do Atlas. A seleção considera o pedido e as preferências de apresentação.
+O **Atlas Intelligent UI 1.7.0** oferece 77 tipos de bloco para os chats compatíveis do Hermes e do Atlas. A seleção considera o pedido e as preferências de apresentação.
 
 1. **Você pergunta naturalmente** — *"Melhores filmes já lançados em 2026"*, *"Compare Claude vs GPT-5 vs Gemini"* ou *"Monte o painel da migração Microsoft 365 com indicadores, ritmo semanal, ondas, custos e riscos"*.
 2. **Seleção de blocos** — o plugin sugere uma composição curta. Para consultar os nomes disponíveis por categoria, use `atlas_components(format="index")`.
@@ -38,6 +38,12 @@ flowchart LR
 ```
 
 ---
+
+## O que mudou na versão 1.7.0
+
+Use `atlas_components(format="plan", q="dashboard de vendas")` para obter só os campos de até três blocos. Para consultar até seis tipos conhecidos, passe os nomes em `types`. Os outros formatos de consulta continuam disponíveis. O agente distingue mapas de calor, mapas mentais e mapas geográficos.
+
+Use `atlas_get(id=canvas_id, view="changes")` para comparar um rascunho com a revisão salva mais recente. A resposta traz os identificadores afetados e um resumo curto, sem consumir a notificação. Se uma gravação bem-sucedida indicar `refresh_required`, reabra a área de trabalho antes de editar de novo. A revisão já foi salva.
 
 ## O que mudou na versão 1.6.0
 
@@ -71,7 +77,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Opcional) Instalar em outros perfis do Hermes — use sempre instalação real por perfil, nunca symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Atualizar instalações existentes para a v1.6.0
+# Atualizar instalações existentes para a v1.7.0
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 

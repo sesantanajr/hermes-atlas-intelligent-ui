@@ -7,7 +7,7 @@
 **🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[🧩 77 Blocks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.6.0-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.7.0-0b7a5c)
 ![Catalogue](https://img.shields.io/badge/catalogue-77%20blocks-0f766e)
 [![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Features: 100% on by default](https://img.shields.io/badge/features-100%25%20on%20by%20default-0284c7)
@@ -21,7 +21,7 @@
 
 In standard AI chats, complex answers collapse into walls of static prose, broken external poster URLs, or truncated tables. Whenever you tweak a number, tick off completed steps, reprioritise risks, or test a budget scenario, you have to re-explain your edits in text.
 
-**Atlas Intelligent UI 1.6.0** offers 77 block types for compatible Hermes and Atlas chats. The agent selects blocks according to the request and presentation settings.
+**Atlas Intelligent UI 1.7.0** offers 77 block types for compatible Hermes and Atlas chats. The agent selects blocks according to the request and presentation settings.
 
 1. **Ask naturally** — *"Best 2026 movies released so far"*, *"Compare Claude vs GPT-5 vs Gemini"*, or *"Build a Q4 Microsoft 365 rollout dashboard with KPIs, weekly pace vs. target, wave schedule, department costs, and cutover risks"*.
 2. **Block selection** — the plugin suggests a concise layout. Use `atlas_components(format="index")` to discover block names by category.
@@ -38,6 +38,12 @@ flowchart LR
 ```
 
 ---
+
+## Changes in 1.7.0
+
+Use `atlas_components(format="plan", q="sales dashboard")` for up to three field signatures, or pass up to six explicit names through `types`. The response omits examples. Existing discovery formats remain available. A heat map and a geographic map now lead to different suggestions.
+
+Use `atlas_get(id=canvas_id, view="changes")` to inspect a draft against the latest saved revision. The response includes changed block IDs and a short summary. It leaves the change notification pending. If a successful save reports `refresh_required`, reopen the workspace before editing again. The revision has already been saved.
 
 ## Changes in 1.6.0
 
@@ -71,7 +77,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Optional) Install on additional Hermes profiles — always use a real install per profile, never symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Update existing installations to v1.6.0
+# Update existing installations to v1.7.0
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 

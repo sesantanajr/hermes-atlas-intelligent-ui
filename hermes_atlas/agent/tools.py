@@ -167,7 +167,10 @@ class Toolbox:
                               session_key=session_key)
         except Exception as exc:  # the link only drives "the user changed it" hints
             logger.warning("Atlas saved canvas %s but could not link it to the session: %s", record["id"], exc)
-        self._announce(session_id, record)
+        try:
+            self._announce(session_id, record)
+        except Exception as exc:
+            logger.warning("Atlas notification unavailable after save (%s)", type(exc).__name__)
         canvas = record["canvas"]
         result = {"id": record["id"], "revision": record["revision"], "title": canvas.get("title", ""),
                   "blocks": len(canvas.get("blocks", [])), "status": verb}
@@ -180,6 +183,15 @@ class Toolbox:
                     "present": (f"The canvas is saved. If the user is in Hermes Desktop or the Atlas chat, write this "
                                 f"line by itself to show it: {line} Otherwise summarise it in plain text.")}
 
+    def _after_update(self, store, record, kwargs, expected):
+        """A saved revision remains successful if its open workspace needs refreshing."""
+        try:
+            store.sync_after_save(record, previous_revision=expected)
+        except Exception as exc:
+            logger.warning("Atlas workspace refresh unavailable after save (%s)", type(exc).__name__)
+            return {**self._saved(store, record, kwargs, "updated"), "refresh_required": True}
+        return self._saved(store, record, kwargs, "updated")
+
     # -- handlers ------------------------------------------------------------------------------
     def components(self, args, **kwargs):
         from .. import catalog
@@ -187,10 +199,23 @@ class Toolbox:
         if isinstance(args.get("types"), list):
             wanted += [name for name in args["types"] if isinstance(name, str) and name]
         wanted = list(dict.fromkeys(wanted))[:6]
+        query, category = args.get("q", ""), args.get("category", "")
+        if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
+            raise ToolError("Search and category must be short strings.")
+        if any(len(name) > 64 for name in wanted):
+            raise ToolError("Block names must be at most 64 characters.")
+        if args.get("format") == "plan":
+            from .intent import plan_types
+            names = plan_types(query.strip(), wanted, category.strip())
+            result = {"shapes": {name: catalog.compact_shape(name) for name in names}}
+            if wanted:
+                missing = [name for name in wanted if name not in names]
+                if missing:
+                    result["unmatched"] = missing
+            if not names:
+                result["next"] = "Supply q or types. Use format=index for names."
+            return result
         if args.get("format") == "index":
-            query, category = args.get("q", ""), args.get("category", "")
-            if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
-                raise ToolError("`q` and `category` must be short strings.")
             selected = {m["type"] for m in catalog.search(query, category)}
             if wanted:
                 selected.intersection_update(wanted)
@@ -217,9 +242,6 @@ class Toolbox:
                 result["unknown"] = unknown
                 result["hint"] = "Call atlas_components(format='index') for valid types."
             return result
-        query, category = args.get("q", ""), args.get("category", "")
-        if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
-            raise ToolError("`q` and `category` must be short strings.")
         if query or category:
             all_matches = [{"type": m["type"], "label": m.get("label_en") or m["label"], "category": m.get("category_en", m["category"]),
                             "purpose": m.get("summary", ""), "shape": catalog.compact_shape(m["type"])}
@@ -242,8 +264,15 @@ class Toolbox:
         return {"count": len(catalog.types()), "categories": groups,
                 "next": "Shapes are included inline; call atlas_components(types=[...]) only if you need examples."}
 
+    def _prepare(self, data, kwargs):
+        from . import intent, thumbnails
+        prepared = canvas_ops.normalize_canvas_input(data)
+        turn = kwargs.get("user_message") or kwargs.get("message")
+        if not self.settings.auto_thumbnails or (isinstance(turn, str) and intent.offline_requested(turn)):
+            return prepared
+        return thumbnails.enrich_canvas_thumbnails(prepared, inline_data_uri=self.settings.inline_thumbnails)
+
     def render(self, args, **kwargs):
-        from . import thumbnails
         data = args.get("canvas")
         if data is None and isinstance(args.get("title"), str) and isinstance(args.get("blocks"), list):
             data = {k: v for k, v in args.items() if k != "expected_revision"}
@@ -251,11 +280,7 @@ class Toolbox:
             raise ToolError("`canvas` must be an object with `title` and `blocks`.")
         store = _store()
         expected = args.get("expected_revision", 0)
-        prepared = thumbnails.enrich_canvas_thumbnails(
-            canvas_ops.normalize_canvas_input(data),
-            enabled=self.settings.auto_thumbnails,
-            inline_data_uri=self.settings.inline_thumbnails,
-        )
+        prepared = self._prepare(data, kwargs)
         if type(expected) is int and expected > 0 and isinstance(prepared.get("id"), str):
             # Atlas 0.x let atlas_render replace a canvas; keep that working for saved prompts.
             canvas = canvas_ops.validate(prepared)
@@ -265,11 +290,10 @@ class Toolbox:
             expected, verb = 0, "created"
         record = _save(store, canvas, expected)
         if verb == "updated":
-            store.sync_after_save(record, previous_revision=expected)
+            return self._after_update(store, record, kwargs, expected)
         return self._saved(store, record, kwargs, verb)
 
     def update(self, args, **kwargs):
-        from . import thumbnails
         canvas_id = _canvas_id(args.get("id"))
         expected = _revision(args.get("expected_revision"), "expected_revision")
         if expected is None:
@@ -283,22 +307,19 @@ class Toolbox:
                             "turn changed it. Read it again with atlas_get, then retry.")
         live = store.live_state(current)
         base = live["canvas"] if live else current["canvas"]
-        patched = thumbnails.enrich_canvas_thumbnails(
-            canvas_ops.normalize_canvas_input(canvas_ops.apply_operations(base, args.get("operations"))),
-            enabled=self.settings.auto_thumbnails,
-            inline_data_uri=self.settings.inline_thumbnails,
-        )
+        patched = self._prepare(canvas_ops.apply_operations(base, args.get("operations")), kwargs)
         canvas = canvas_ops.validate(patched)
         record = _save(store, canvas, expected)
-        store.sync_after_save(record, previous_revision=expected)
-        return self._saved(store, record, kwargs, "updated")
+        return self._after_update(store, record, kwargs, expected)
 
     def get(self, args, **kwargs):
         canvas_id = _canvas_id(args.get("id"))
         revision = _revision(args.get("revision"))
         view = args.get("view") or "full"
-        if view not in ("full", "outline", "text"):
-            raise ToolError("`view` must be 'full', 'outline' or 'text'.")
+        if view not in ("full", "outline", "text", "changes"):
+            raise ToolError("View must be full, outline, text or changes.")
+        if view == "changes" and (revision is not None or args.get("blocks")):
+            raise ToolError("For draft changes, omit revision and blocks.")
         store = _store()
         record = store.get(canvas_id, revision)
         if not record:
@@ -317,6 +338,9 @@ class Toolbox:
                     if live_changes:
                         result["changes"] = live_changes
         result["title"] = canvas.get("title", "")
+        # The bounded edit summary must not consume the notification or transmit the canvas.
+        if view == "changes":
+            return {**result, "changed_blocks": changed_ids, "changes": live_changes}
         if view == "text":
             from ..render import render_canvas
             result["text"] = render_canvas(canvas, locale=resolve_locale(self.settings.locale), max_chars=24_000,
