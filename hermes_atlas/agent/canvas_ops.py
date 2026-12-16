@@ -4,6 +4,7 @@ Kept apart from the tool handlers so the same rules serve the API and the tests.
 models are imported here, on first use, never when the plugin registers.
 """
 import copy
+import math
 import re
 import unicodedata
 import uuid
@@ -116,6 +117,8 @@ _LIST_FIELD_ALIASES = {
     "scatter": ("points", ("items", "data")),
     "bubble": ("points", ("items", "data")),
     "histogram": ("samples", ("values", "data", "items")),
+    "series": ("datasets", ("series",)),
+    "heatmap": ("values", ("matrix", "data")),
     "radar": ("axes", ("items", "points", "data")),
     "donut": ("items", ("points", "data")),
     "pie": ("items", ("points", "data")),
@@ -143,6 +146,7 @@ _LIST_FIELD_ALIASES = {
     "entity": ("attributes", ("items", "facts")),
 }
 _SUBITEM_ID_LISTS = {
+    "series": "datasets",
     "collection": "items",
     "tabs": "items",
     "accordion": "items",
@@ -207,6 +211,36 @@ def _normalize_illustration(raw):
     return _ILLUSTRATION_ALIASES.get(cleaned, raw)
 
 
+def _number(value):
+    """Normalize finite measurements without interpreting commas, units, booleans or missing data."""
+    if not isinstance(value, str):
+        return value
+    text = value.strip().removesuffix("%").strip()
+    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", text):
+        return value
+    parsed = float(text)
+    return parsed if math.isfinite(parsed) else value
+
+
+def _table_rows(block):
+    """Preserve column order. Reject unmatched keys rather than silently dropping a cell."""
+    _alias(block, "columns", "headers")
+    cols, rows = block.get("columns"), block.get("rows")
+    if not isinstance(rows, list) or not rows:
+        return
+    if cols is None and all(isinstance(row, dict) for row in rows) and "columns" not in block:
+        cols = list(dict.fromkeys(key for row in rows for key in row))
+        block["columns"] = cols
+    if not isinstance(cols, list) or not all(isinstance(c, str) for c in cols):
+        return
+    keys = set(cols)
+    for pos, row in enumerate(rows):
+        if isinstance(row, dict):
+            if not keys.issuperset(row):
+                raise CanvasError(f"Table row {pos + 1} has keys outside columns. Include each key in columns.")
+            rows[pos] = [row.get(col, "") for col in cols]
+
+
 def normalize_canvas_input(data):
     """Normalize unambiguous LLM field-name aliases and lift block-level chrome hints into ``state``.
 
@@ -222,6 +256,8 @@ def normalize_canvas_input(data):
     if not isinstance(blocks, list):
         return out
     state_raw = out.get("state")
+    if "state" in out and not isinstance(state_raw, dict):
+        raise CanvasError("Canvas state must be an object keyed by block id.")
     state = state_raw if isinstance(state_raw, dict) else {}
     seen_block_ids = set()
 
@@ -229,11 +265,17 @@ def normalize_canvas_input(data):
         if not isinstance(block, dict):
             continue
         kind = block.get("type")
+        if not isinstance(kind, str):
+            raise CanvasError(f"Block {idx} needs a string type. Use atlas_components(format='index') for names.")
         old_id = block.get("id")
         bid = _slug_id(old_id, f"b{idx}", seen_block_ids)
+        if not isinstance(bid, str):
+            raise CanvasError(f"Block {idx} needs a string id.")
         block["id"] = bid
         if isinstance(old_id, str) and old_id != bid and old_id in state and bid not in state:
             state[bid] = state.pop(old_id)
+        if bid in state and not isinstance(state[bid], dict):
+            raise CanvasError(f"State of block {idx} must be an object.")
 
         _alias(block, "title", "heading", "label")
         if kind == "entity" and "title" not in block and isinstance(block.get("name"), str):
@@ -265,63 +307,41 @@ def normalize_canvas_input(data):
         elif kind == "gauge":
             _alias(block, "value", "current")
             for num_k in ("value", "min", "max"):
-                if isinstance(block.get(num_k), str):
-                    try:
-                        block[num_k] = float(block[num_k].strip().removesuffix("%").strip())
-                    except ValueError:
-                        pass
+                if num_k in block:
+                    block[num_k] = _number(block[num_k])
         elif kind == "progress":
             _alias(block, "completed", "value", "current")
             _alias(block, "total", "max")
             for num_k in ("completed", "total"):
-                if isinstance(block.get(num_k), str):
-                    try:
-                        block[num_k] = float(block[num_k].strip().removesuffix("%").strip())
-                    except ValueError:
-                        pass
+                if num_k in block:
+                    block[num_k] = _number(block[num_k])
 
         if kind in _LIST_FIELD_ALIASES:
             target_field, aliases = _LIST_FIELD_ALIASES[kind]
             _alias(block, target_field, *aliases)
 
-        if kind in ("donut", "pie", "treemap", "funnel", "ranking", "waterfall") and isinstance(block.get("items"), list):
-            for pt in block["items"]:
-                if isinstance(pt, dict):
-                    _alias(pt, "label", "name", "title")
-                    if isinstance(pt.get("value"), str):
-                        try:
-                            pt["value"] = float(pt["value"].strip().removesuffix("%").strip())
-                        except ValueError:
-                            pass
-            if isinstance(block.get("start"), str):
-                try:
-                    block["start"] = float(block["start"].strip())
-                except ValueError:
-                    pass
-        elif kind in ("chart", "sparkline") and isinstance(block.get("points"), list):
-            for pt in block["points"]:
-                if isinstance(pt, dict):
-                    _alias(pt, "label", "name", "title")
-                    if isinstance(pt.get("value"), str):
-                        try:
-                            pt["value"] = float(pt["value"].strip().removesuffix("%").strip())
-                        except ValueError:
-                            pass
+        if kind in ("donut", "pie", "treemap", "funnel", "ranking", "waterfall", "chart", "sparkline", "scatter", "bubble"):
+            points = block.get(_LIST_FIELD_ALIASES[kind][0])
+            if isinstance(points, list):
+                for pt in points:
+                    if isinstance(pt, dict):
+                        _alias(pt, "label", "name", "title")
+                        for field in ("x", "y", "size") if kind in ("scatter", "bubble") else ("value",):
+                            if field in pt:
+                                pt[field] = _number(pt[field])
+            if "start" in block:
+                block["start"] = _number(block["start"])
+        elif kind == "histogram" and isinstance(block.get("samples"), list):
+            block["samples"] = [_number(v) for v in block["samples"]]
+        elif kind == "heatmap" and isinstance(block.get("values"), list):
+            block["values"] = [[_number(v) for v in row] if isinstance(row, list) else row for row in block["values"]]
         elif kind == "series" and isinstance(block.get("datasets"), list):
             for ds in block["datasets"]:
                 if isinstance(ds, dict):
                     _alias(ds, "label", "name", "title")
+                    _alias(ds, "values", "data")
                     if isinstance(ds.get("values"), list):
-                        coerced_vals = []
-                        for v in ds["values"]:
-                            if isinstance(v, str):
-                                try:
-                                    coerced_vals.append(float(v.strip().removesuffix("%").strip()))
-                                    continue
-                                except ValueError:
-                                    pass
-                            coerced_vals.append(v)
-                        ds["values"] = coerced_vals
+                        ds["values"] = [_number(v) for v in ds["values"]]
 
         if kind == "badges" and isinstance(block.get("items"), list):
             block["items"] = [{"label": item} if isinstance(item, str) else item for item in block["items"]]
@@ -350,11 +370,7 @@ def normalize_canvas_input(data):
                     existing = state.setdefault(bid, {}).get("checked") or []
                     state[bid]["checked"] = list(dict.fromkeys([*existing, *checked]))
         elif kind == "table":
-            _alias(block, "columns", "headers")
-            cols = block.get("columns")
-            rows = block.get("rows")
-            if isinstance(cols, list) and cols and isinstance(rows, list):
-                block["rows"] = [[row.get(col, "") for col in cols] if isinstance(row, dict) else row for row in rows]
+            _table_rows(block)
         elif kind == "collection" and isinstance(block.get("items"), list):
             for item in block["items"]:
                 if not isinstance(item, dict):
@@ -430,16 +446,9 @@ def normalize_canvas_input(data):
             for axis in block["axes"]:
                 if isinstance(axis, dict):
                     _alias(axis, "label", "name", "title")
-                    if isinstance(axis.get("value"), str):
-                        try:
-                            axis["value"] = float(axis["value"].strip().removesuffix("%").strip())
-                        except ValueError:
-                            pass
-                    if isinstance(axis.get("max"), str):
-                        try:
-                            axis["max"] = float(axis["max"].strip().removesuffix("%").strip())
-                        except ValueError:
-                            pass
+                    for field in ("value", "max"):
+                        if field in axis:
+                            axis[field] = _number(axis[field])
                     val = axis.get("value")
                     if "max" not in axis and isinstance(val, (int, float)) and 0 <= val <= 100:
                         axis["max"] = 100
@@ -540,13 +549,15 @@ def normalize_canvas_input(data):
                 for pin in block[list_key]:
                     if isinstance(pin, dict):
                         _alias(pin, "label", "title", "name")
-                        _alias(pin, "lon", "lng")
+                        _alias(pin, "lat", "latitude")
+                        _alias(pin, "lon", "lng", "longitude")
         elif kind == "route" and isinstance(block.get("items"), list):
             for stop in block["items"]:
                 if isinstance(stop, dict):
                     _alias(stop, "title", "label", "name")
                     _alias(stop, "body", "detail", "description")
-                    _alias(stop, "lon", "lng")
+                    _alias(stop, "lat", "latitude")
+                    _alias(stop, "lon", "lng", "longitude")
         elif kind == "calendar" and isinstance(block.get("events"), list):
             for ev in block["events"]:
                 if isinstance(ev, dict):

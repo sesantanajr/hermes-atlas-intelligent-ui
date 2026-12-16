@@ -24,7 +24,7 @@ _SOURCES = {
 COMPONENTS = {
     "name": "atlas_components",
     "description": (
-        "77 blocks. Discover names with format=index. Get examples via types (up to 6) or search q/category."
+        "77 blocks. format=plan with q or types for shapes only, index for names. Use types for examples."
     ),
     "parameters": {
         "type": "object",
@@ -34,7 +34,7 @@ COMPONENTS = {
             "q": {"type": "string", "maxLength": 160, "description": "Search EN/PT."},
             "category": {"type": "string", "maxLength": 80,
                          "description": "text|layout|forms|controls|data|media|info|apps|planning."},
-            "format": {"type": "string", "enum": ["index", "compact", "json_schema"]},
+            "format": {"type": "string", "enum": ["index", "plan", "compact", "json_schema"]},
         },
     },
 }
@@ -103,13 +103,13 @@ UPDATE = {
 
 GET = {
     "name": "atlas_get",
-    "description": "Read a saved canvas with user state. Prefer view='outline' or `blocks`=[ids] to save tokens; 'text' for Markdown.",
+    "description": "Read canvas. Prefer blocks=[ids], view=changes (draft diff), outline or text.",
     "parameters": {
         "type": "object",
         "properties": {
             "id": _ID,
             "revision": {"type": "integer", "minimum": 1},
-            "view": {"type": "string", "enum": ["full", "outline", "text"]},
+            "view": {"type": "string", "enum": ["full", "outline", "text", "changes"]},
             "blocks": {"type": "array", "maxItems": 32, "items": _ID},
         },
         "required": ["id"],

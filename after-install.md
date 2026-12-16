@@ -1,4 +1,4 @@
-# Atlas Intelligent UI 1.6.0
+# Atlas Intelligent UI 1.7.0
 
 Canvases interativos completos (77 blocos validados: curadorias com pôsteres `2:3` automáticos, tabelas integrais sem cortes, gráficos com mira ao vivo, formulários, Gantt, Kanban, matrizes e orçamentos) nas respostas do Hermes Agent `v1.0+` e do Atlas UI, com 100% dos recursos ativos por padrão. / Full interactive round-trip canvases (77 validated blocks, 100% features active by default) in Hermes Agent `v1.0+` and Atlas UI replies.
 

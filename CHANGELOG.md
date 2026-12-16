@@ -3,6 +3,14 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.7.0] - 2026-12-16
+
+- O novo formato de consulta plan escolhe até três tipos em português ou inglês e devolve apenas os campos de cada bloco. Uma lista explícita aceita até seis nomes. Os 77 tipos e os formatos anteriores seguem disponíveis.
+- A leitura de alterações do rascunho pelo atlas_get devolve os identificadores afetados e um resumo curto. Não inclui o restante do documento nem consome o aviso de edição.
+- O roteamento diferencia mapas de calor, mapas mentais e mapas geográficos. Pedidos de JSON, CSV ou código puro podem dispensar o canvas. Pedidos limitados aos dados fornecidos dispensam a sugestão de busca online.
+- Séries com identificadores ausentes, matrizes, coordenadas e tabelas por chave aceitam variações comuns. Colunas incompatíveis geram uma mensagem de correção antes de perder valores.
+- Uma edição feita logo após a gravação sobrevive à sincronização atrasada. Falhas de notificação ou atualização da área de trabalho preservam a confirmação da revisão já salva.
+
 ## [1.6.0] - 2026-12-15
 
 - As sugestões visuais em português e inglês cobrem mais pedidos de análise, mapas, estudo, pesquisa e planejamento. Os 77 tipos continuam disponíveis. Pedidos de texto simples, voz e pesquisa offline são respeitados.

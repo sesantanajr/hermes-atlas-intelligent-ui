@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "77-block interactive UI canvases (charts, cards, maps, boards, Gantt, forms, quizzes) when visual exploration beats prose."
-version: 1.6.0
+version: 1.7.0
 author: sesantanajr
 license: MIT
 metadata:
@@ -15,7 +15,8 @@ Use `atlas_render` when visual curation, rankings, comparisons, planning, dashbo
 
 ## Fast Workflow
 
-For a list of names use `atlas_components(format="index")`. Ask for examples only for unfamiliar blocks.
+Use atlas_components(format="plan", q="short task") for up to three field signatures, or supply types for up to six. Use format="index" to browse names. Ask for examples only for unfamiliar blocks.
+Read unsaved edits with atlas_get(id, view="changes") before loading specific blocks. A saved revision with refresh_required=true is already committed. Refresh the workspace instead of retrying the save.
 Reuse verified facts already in the conversation. If current data is missing and the user permits research, fetch it once.
 
 1. **1–2 live searches max** (`web_pesquisar` or `pesquisa_profunda(..., modo="rapido")`) for 2025/2026+ releases, rankings, prices, or streaming availability — **never answer recent facts from memory and never scrape 10+ pages**. Official posters & covers auto-resolve inline server-side when `image_url` is omitted.

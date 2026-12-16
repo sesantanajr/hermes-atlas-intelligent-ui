@@ -572,11 +572,13 @@ class Store:
         return record
 
     def sync_after_save(self, record, previous_revision=None):
-        """Discard the inline draft and advance the open workspace if it was parked on *previous_revision*."""
+        """Discard superseded drafts but preserve edits made after the save committed."""
         canvas_id = record["id"]
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?", (canvas_id, self.scope))
+            db.execute("""DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?
+                          AND json_extract(payload, '$.base_revision') < ?""",
+                       (canvas_id, self.scope, record["revision"]))
             if previous_revision is not None:
                 row = db.execute("SELECT payload FROM documents WHERE owner=? AND kind='workspace' AND id='current'",
                                  (self.scope,)).fetchone()
