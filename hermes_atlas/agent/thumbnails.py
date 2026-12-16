@@ -1,4 +1,4 @@
-"""Automatic high-precision thumbnail resolution & sandbox-CSP-proof inline poster engine (v1.4.0).
+"""Automatic high-precision thumbnail resolution & sandbox-CSP-proof inline poster engine (v1.6.0).
 
 Four-stage pipeline designed for zero Wikimedia HTTP 429 throttling, cross-language (PT-BR <-> EN)
 accuracy on 2025/2026+ releases, dead-link self-healing, and 100% compatibility with strict sandboxed
@@ -20,7 +20,9 @@ iframe CSPs (``img-src data: blob:``):
 from __future__ import annotations
 
 import base64
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar, copy_context
+from time import monotonic
 from functools import lru_cache
 import io
 import json
@@ -30,8 +32,29 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
+# A slow image must not multiply a chat's wait by the number of posters.
+# All I/O in a production render shares a single budget, including self-healing.
+_POSTER_SECONDS = 3.5
+_UNTIL = ContextVar("atlas_poster_deadline", default=None)
+_WORKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="atlas-art")
+
+
+def _remaining(limit):
+    deadline = _UNTIL.get()
+    if deadline is None:
+        return limit
+    left = deadline - monotonic()
+    if left <= 0:
+        raise TimeoutError("poster budget exhausted")
+    return min(limit, left)
+
+
+def _submit(fn, *args, **kwargs):
+    return _WORKERS.submit(copy_context().run, fn, *args, **kwargs)
+
+
 _USER_AGENT = (
-    "HermesAtlasIntelligentUI/1.4.0 "
+    "HermesAtlasIntelligentUI/1.6.0 "
     "(https://github.com/sesantanajr/hermes-atlas-intelligent-ui; contact@portalatlas.app) "
     "Python-urllib/3.12"
 )
@@ -224,7 +247,7 @@ def _score_page(page: dict, *, hint: str, strict_media: bool, years: list[str], 
 def _fetch_json(url: str, opener=None, timeout: float = 1.8) -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     open_fn = opener or urllib.request.urlopen
-    with open_fn(req, timeout=timeout) as resp:
+    with open_fn(req, timeout=_remaining(timeout)) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
 
@@ -285,7 +308,7 @@ def _download_as_data_uri(url: str, *, opener=None) -> str | None:
     for target in candidates:
         req = urllib.request.Request(target, headers={"User-Agent": _USER_AGENT})
         try:
-            with open_fn(req, timeout=1.8) as resp:
+            with open_fn(req, timeout=_remaining(1.8)) as resp:
                 raw = resp.read(_MAX_RAW_DOWNLOAD_BYTES + 1)
         except Exception:
             continue
@@ -661,11 +684,10 @@ def _resolve_batch_production(entries: list[dict]) -> None:
 
     still_missing = [e for e in entries if not e.get("resolved_url")]
     if still_missing:
-        pool = ThreadPoolExecutor(max_workers=min(4, len(still_missing)))
         futs = [
             (
                 e,
-                pool.submit(
+                _submit(
                     _uncached_resolve,
                     e["clean"],
                     e["hint"],
@@ -677,19 +699,29 @@ def _resolve_batch_production(entries: list[dict]) -> None:
             )
             for e in still_missing
         ]
+        end = min(monotonic() + 1.5, _UNTIL.get() or float("inf"))
         try:
             for e, fut in futs:
                 try:
-                    url = fut.result(timeout=2.6)
+                    url = fut.result(timeout=max(0, end - monotonic()))
                     if url:
                         e["resolved_url"] = url
-                except (FuturesTimeoutError, Exception):
+                except Exception:
                     continue
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            for _, future in futs:
+                future.cancel()
 
 
-def enrich_canvas_thumbnails(
+def enrich_canvas_thumbnails(data, *, force=False, enabled=True, opener=None, inline_data_uri=True):
+    token = _UNTIL.set(monotonic() + _POSTER_SECONDS)
+    try:
+        return _enrich(data, force=force, enabled=enabled, opener=opener, inline_data_uri=inline_data_uri)
+    finally:
+        _UNTIL.reset(token)
+
+
+def _enrich(
     data: dict,
     *,
     force: bool = False,
@@ -810,7 +842,6 @@ def enrich_canvas_thumbnails(
         return data
 
     if inline_data_uri and os.environ.get("ATLAS_INLINE_THUMBNAILS", "1").strip() not in ("0", "false", "off"):
-        pool = ThreadPoolExecutor(max_workers=min(4, len(resolved_entries)))
 
         def _fetch_or_heal(entry: dict) -> tuple[str | None, str | None]:
             url = entry["resolved_url"]
@@ -819,7 +850,6 @@ def enrich_canvas_thumbnails(
                 return uri, url
             # Self-heal dead/hallucinated LLM trusted URLs by resolving the real official poster!
             if entry.get("pre_trusted_url"):
-                entry["target"]["image_url"] = None
                 fresh = _uncached_resolve(
                     entry["clean"],
                     entry["hint"],
@@ -834,22 +864,35 @@ def enrich_canvas_thumbnails(
                 return None, None
             return None, url
 
-        dl_futs = [(e, pool.submit(_fetch_or_heal, e)) for e in resolved_entries]
+        # Do not let a detached task touch a canvas which may already be saved.
+        downloads = {}
+        dl_futs = []
+        for entry in resolved_entries:
+            url = entry["resolved_url"]
+            # Trusted links may have different alternative titles for recovery.
+            key = (url, entry["clean"] if entry.get("pre_trusted_url") else "")
+            if key not in downloads:
+                downloads[key] = _submit(_fetch_or_heal, {k: v for k, v in entry.items() if k != "target"})
+            dl_futs.append((entry, downloads[key]))
+        end = min(monotonic() + 2.4, _UNTIL.get() or float("inf"))
         used_bytes = 0
         try:
             for e, fut in dl_futs:
                 data_uri, final_url = None, e.get("resolved_url")
                 try:
-                    data_uri, final_url = fut.result(timeout=2.4)
-                except (FuturesTimeoutError, Exception):
+                    data_uri, final_url = fut.result(timeout=max(0, end - monotonic()))
+                except Exception:
                     data_uri = None
                 if data_uri and used_bytes + len(data_uri) <= _MAX_CANVAS_INLINE_BYTES:
                     e["target"]["image_url"] = data_uri
                     used_bytes += len(data_uri)
                 elif final_url:
                     e["target"]["image_url"] = final_url
+                elif e.get("pre_trusted_url"):
+                    e["target"].pop("image_url", None)
         finally:
-            pool.shutdown(wait=False, cancel_futures=True)
+            for future in downloads.values():
+                future.cancel()
     else:
         for e in resolved_entries:
             e["target"]["image_url"] = e["resolved_url"]

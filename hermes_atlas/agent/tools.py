@@ -187,6 +187,16 @@ class Toolbox:
         if isinstance(args.get("types"), list):
             wanted += [name for name in args["types"] if isinstance(name, str) and name]
         wanted = list(dict.fromkeys(wanted))[:6]
+        if args.get("format") == "index":
+            query, category = args.get("q", ""), args.get("category", "")
+            if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:
+                raise ToolError("`q` and `category` must be short strings.")
+            selected = {m["type"] for m in catalog.search(query, category)}
+            if wanted:
+                selected.intersection_update(wanted)
+            groups = {g["id"]: [n for n in g["types"] if n in selected] for g in catalog.categories()}
+            return {"count": len(selected), "types": {k: v for k, v in groups.items() if v},
+                    "next": "Use types=[...] for examples of unfamiliar blocks only."}
         if wanted:
             fmt = args.get("format") or "compact"
             if fmt not in ("compact", "json_schema"):
@@ -205,7 +215,7 @@ class Toolbox:
             result = {"blocks": blocks}
             if unknown:
                 result["unknown"] = unknown
-                result["hint"] = "Call atlas_components() for valid types."
+                result["hint"] = "Call atlas_components(format='index') for valid types."
             return result
         query, category = args.get("q", ""), args.get("category", "")
         if not isinstance(query, str) or not isinstance(category, str) or len(query) > 160 or len(category) > 80:

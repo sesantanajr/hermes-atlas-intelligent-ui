@@ -1,7 +1,7 @@
 ---
 name: canvas
 description: "77-block interactive UI canvases (charts, cards, maps, boards, Gantt, forms, quizzes) when visual exploration beats prose."
-version: 1.4.0
+version: 1.6.0
 author: sesantanajr
 license: MIT
 metadata:
@@ -14,6 +14,9 @@ metadata:
 Use `atlas_render` when visual curation, rankings, comparisons, planning, dashboards, or interactive controls beat prose. Skip for short Q&A or raw code.
 
 ## Fast Workflow
+
+For a list of names use `atlas_components(format="index")`. Ask for examples only for unfamiliar blocks.
+Reuse verified facts already in the conversation. If current data is missing and the user permits research, fetch it once.
 
 1. **1–2 live searches max** (`web_pesquisar` or `pesquisa_profunda(..., modo="rapido")`) for 2025/2026+ releases, rankings, prices, or streaming availability — **never answer recent facts from memory and never scrape 10+ pages**. Official posters & covers auto-resolve inline server-side when `image_url` is omitted.
 2. **Core 20 shapes below render directly — do **not** call `atlas_components`** for them. For any of the full 77 block shapes (`gantt`, `matrix`, `tree`, `budget_planner`, `calculator`, `quiz`, `map`, `places`, `dashboard`, `decision_tree`, `heatmap`, etc.) open `skill_view(name="atlas-intelligent-ui:canvas", file_path="references/shapes.md")` or call `atlas_components(types=[...])`.

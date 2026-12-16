@@ -24,7 +24,7 @@ _SOURCES = {
 COMPONENTS = {
     "name": "atlas_components",
     "description": (
-        "Inspect specialized blocks among 77 types (`types=[...]` up to 6, or `q`/`category`); skip for blocks already shown in atlas_render."
+        "77 blocks. Discover names with format=index. Get examples via types (up to 6) or search q/category."
     ),
     "parameters": {
         "type": "object",
@@ -34,7 +34,7 @@ COMPONENTS = {
             "q": {"type": "string", "maxLength": 160, "description": "Search EN/PT."},
             "category": {"type": "string", "maxLength": 80,
                          "description": "text|layout|forms|controls|data|media|info|apps|planning."},
-            "format": {"type": "string", "enum": ["compact", "json_schema"]},
+            "format": {"type": "string", "enum": ["index", "compact", "json_schema"]},
         },
     },
 }
@@ -42,9 +42,8 @@ COMPONENTS = {
 RENDER = {
     "name": "atlas_render",
     "description": (
-        "Create canvas (curations/rankings: `table` + editorial `collection` showcase; "
-        "dashboards/plans: 3-6 diverse blocks, NEVER a lone table). "
-        "FAST: 1-3 searches max (posters auto-resolve), skip skill_view/atlas_components for: "
+        "Curations: table + editorial `collection` showcase. Dashboards: 3-6 diverse blocks, NEVER a lone table. "
+        "Reuse facts (1-3 searches max, posters auto-resolve), skip skill_view/atlas_components for: "
         "collection:{items:[{id,title,description,highlight?,badge?,metadata,source?}]}, metric:{value,detail?}, "
         "callout:{body}, comparison:{options:[{name,description,features}]}, donut|ranking:{items:[{label,value}]}, "
         "tabs:{items:[{id,title,body}]}, cards:{items:[{id,title,body,prompt?}]}, table:{columns,rows}. Cite `sources`; follow `present`."

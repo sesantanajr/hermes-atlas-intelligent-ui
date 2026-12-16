@@ -7,7 +7,7 @@
 **[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.4.0-0b7a5c)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.6.0-0b7a5c)
 ![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
 [![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Recursos: 100% ativos por padrão](https://img.shields.io/badge/recursos-100%25%20ativos%20por%20padr%C3%A3o-0284c7)
@@ -21,10 +21,10 @@
 
 Em chats comuns de IA, respostas ricas viram blocos longos de texto estático, capas externas quebradas ou tabelas cortadas ao meio. Sempre que você quer ajustar um número, marcar tarefas concluídas, repriorizar riscos ou simular um orçamento, precisa explicar tudo de novo por escrito.
 
-O **Atlas Intelligent UI** (`atlas-intelligent-ui` **`v1.4.0`**) eleva o **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** (`v0.21+` até o **`v1.0.0`**) e o ecossistema **Atlas (Portal Web + Atlas Desktop)** com uma **camada visual proativa, declarativa e bidirecional**:
+O **Atlas Intelligent UI 1.6.0** oferece 77 tipos de bloco para os chats compatíveis do Hermes e do Atlas. A seleção considera o pedido e as preferências de apresentação.
 
 1. **Você pergunta naturalmente** — *"Melhores filmes já lançados em 2026"*, *"Compare Claude vs GPT-5 vs Gemini"* ou *"Monte o painel da migração Microsoft 365 com indicadores, ritmo semanal, ondas, custos e riscos"*.
-2. **Busca ao vivo proativa + composição multiblocos completa** — um roteador de intenção de `< 0,15 ms` (`pre_llm_call`) identifica curadorias, rankings, comparações, roteiros, dashboards, simuladores e consultas atuais (`2025`–`2029`, *"já lançados"*, *"atuais"*), orientando o agente a **pesquisar na web ao vivo primeiro** e montar **canvases completos sem cortes** com **77 tipos de bloco** validados (zero HTML ou JavaScript gerado pelo modelo).
+2. **Seleção de blocos** — o plugin sugere uma composição curta. Para consultar os nomes disponíveis por categoria, use `atlas_components(format="index")`.
 3. **Pôsteres `2:3` automáticos embutidos + cartões editoriais** — o motor universal de capas em 4 estágios resolve pôsteres reais de filmes, séries, álbuns e livros (Wikimedia PT/EN + Apple iTunes BR/US + OpenLibrary + ponte SearXNG local + reparo de URLs quebradas) e embute miniaturas WebP/PNG `data:image/` verificadas (`0` tokens base64 enviados de volta ao LLM), garantindo imagens nítidas mesmo sob CSP `sandbox` estrito e em exportações offline.
 4. **Você interage e tudo volta ao agente** — edite células com clique duplo ou `Tab`, crie novas linhas com recálculo instantâneo, ajuste o progresso no Gantt (`0%`–`100%`), prenda notas pessoais em qualquer bloco, arraste cartões na matriz 2×2 e inspecione séries com mira interativa. Suas edições ficam em `live_state`, avisam o modelo na mensagem seguinte via `pre_llm_call` e são preservadas em `atlas_update` (`patch_block`).
 
@@ -39,7 +39,11 @@ flowchart LR
 
 ---
 
-## Novo na `v1.4.0`: Curadorias Editoriais Nível ChatGPT & 77 Blocos Integrais Sem Cortes
+## O que mudou na versão 1.6.0
+
+Pedidos de gráficos, mapas, estudo, fluxogramas e pesquisa recebem sugestões específicas. O agente pode reutilizar resultados já verificados. O modo de texto e os canais sem suporte a canvas continuam em texto. As capas compartilham um prazo de 3,5 segundos. O conteúdo principal continua disponível quando uma imagem demora.
+
+## Recursos da versão 1.4.0
 
 ![Curadoria de filmes de 2026 no Atlas Intelligent UI v1.4.0 com pôsteres 2:3 resolvidos automaticamente em 4 estágios, selos de plataforma, destaques comentados, pílula bfi.org.uk +3 e tabela de 15 linhas sem cortes](docs/screenshots/curation-2026-showcase.png)
 
@@ -67,7 +71,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Opcional) Instalar em outros perfis do Hermes — use sempre instalação real por perfil, nunca symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Atualizar instalações existentes para a v1.4.0
+# Atualizar instalações existentes para a v1.6.0
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 

@@ -1,16 +1,4 @@
-"""Zero-I/O visual & live-search intent classifier for ``pre_llm_call``.
-
-Standard library only (no pydantic, no SQLite, no HTTP stack) so importing this module during
-plugin registration adds <0.2 ms and zero memory overhead.
-
-When a user turn asks for a curation, ranking, recommendation list, side-by-side comparison,
-quantitative dashboard, roadmap/schedule/itinerary or interactive study/form tool on a canvas-capable
-surface, ``proactive_visual_note`` returns a compact (~350-520 chars) turn hint with:
-1. Live web-search grounding mandate whenever temporal/current-world cues (2025/2026/2027, releases,
-   streaming availability, prices, news) appear — preventing stale training-memory hallucinations.
-2. Topic-matched multi-block composition recipe + exact inline field shapes so the model calls
-   ``atlas_render`` in one shot without wasting a round-trip on ``atlas_components`` or ``skill_view``.
-"""
+"""Bilingual intent routing with a bounded, turn-specific hint and no network calls."""
 from __future__ import annotations
 
 import re
@@ -110,73 +98,100 @@ def extract_visible_user_text(raw_message: str) -> tuple[str, bool]:
     return visible.strip(), False
 
 
+_OPT_OUT = re.compile(
+    r"\b(?:sem (?:canvas|graficos?|blocos?|imagens?|interface visual)|(?:so|apenas|somente) (?:em )?(?:texto|markdown)"
+    r"|nao (?:use|utilize|crie|quero|gere) (?:um |o )?(?:canvas|graficos?|blocos?)"
+    r"|(?:plain |only |just )?text only|plain text|no (?:canvas|charts?)|without (?:a )?canvas|markdown only)\b"
+)
+_OFFLINE = re.compile(r"\b(?:sem (?:pesquis\w*|busca|internet|web)|nao (?:busque|pesquise|acesse)|offline|no web|do not search|provided data only)\b")
+_REQUEST = re.compile(r"\b(?:crie|gere|monte|faca|mostre|organize|compare|exiba|construa|desenhe|trace|quero|preciso|pesquise|create|build|make|show|display|design|plot|give me|render)\b")
+_FORMAT = re.compile(r"\b(?:canvas|atlas_render|blocos? (?:do )?atlas|interactive (?:view|canvas)|blocos? interativos?)\b")
+_SPECIAL = (
+    ("travel", r"\b(?:roteiro (?:de viagem|de \d+ dias|para)|itinerario|itinerary|pontos turisticos|viagem para)\b"),
+    ("study", r"\b(?:estudar|plano de estudos?|revisao para|aprendizado|study plan|practice questions|study guide)\b"),
+    ("research", r"\b(?:pesquis[ae]r?|investigue|levantamento|research|find sources|fontes sobre|analise de mercado)\b.{0,180}\b(?:fontes|artigos|opcoes|resultados|tendencias|estudos|dados|evidencias|sources|articles|trends|studies|data)\b"),
+    ("finance", r"\b(?:orcamento|planejamento financeiro|despesas mensais|budget|expenses)\b"),
+    ("data", r"\b(?:grafico[s]?|chart[s]?|plot|serie historica|tabela (?:interativa|dinamica|filtravel)|histograma|grafico de dispersao|dados por mes|data visualization)\b"),
+    ("workflow", r"\b(?:fluxograma|diagrama|flowchart|arvore de decisao|decision tree|process map|mapa mental)\b"),
+    ("spatial", r"\b(?:mapa (?:de |com |interativo)|localize no mapa|route map|map of|interactive map)\b"),
+    ("planning", r"\b(?:checklist|lista de tarefas|plano semanal|linha do tempo|project plan|schedule|timeline|action plan)\b"),
+    ("interactive", r"\b(?:formulario|questionario|calculadora|pesquisa de satisfacao|survey|interactive form|calculator|simulation)\b"),
+    ("curation", r"\b(?:recomende|sugira|recomendacoes|recommendations|best|compare)\b.{0,120}\b(?:produtos|compras|notebooks|celulares|smartphones|monitores|laptops|movies|books|places|restaurants)\b"),
+    ("comparison", r"\b(?:comparison|compare|comparacoes|comparando|melhor opcao|vantagens e desvantagens|which is better)\b"),
+)
+_SPECIAL = tuple((k, re.compile(rx)) for k, rx in _SPECIAL)
+_RECIPES = {
+    "curation": "table + collection (items: id,title,description,highlight,badge,metadata,source). Use original title for films. Omit missing images.",
+    "comparison": "comparison (options: name,description,features) + table for evidence + callout for trade-offs.",
+    "planning": "timeline or gantt for dates, kanban or checklist_group for tasks. Show dependencies when known.",
+    "dashboard": "metric + series or ranking + table. Show units and time ranges. Never estimate missing values.",
+    "interactive": "Choose form, calculator, poll, quiz or decision_tree. Provide clear labels and usable choices.",
+    "study": "glossary + flashcards + quiz with answer_id and explanation. Use the learner's level.",
+    "travel": "timeline + places or route + checklist. Only map verified coordinates.",
+    "research": "facts + comparison or table + bibliography. Distinguish findings from unknowns.",
+    "finance": "budget_planner (limit_cents and price_cents are integers) + donut or table. Keep currencies separate.",
+    "data": "series (labels, datasets with id,label,values) or chart + table. Use only supplied or verified values.",
+    "workflow": "diagram or decision_tree + steps_list. Keep branch labels short.",
+    "spatial": "map or places + cards or route. Use verified lat/lon only.",
+    "custom": "Use complementary blocks appropriate to the data. Inspect only unfamiliar types via atlas_components.",
+}
+
+
+def _requested_blocks(text):
+    # Only explicit canvas requests need the catalogue. Ordinary chat stays on the cheap path.
+    from ..catalog import entries
+    words = set(re.findall(r"[a-z][a-z0-9_]*", text))
+    matches = []
+    for item in entries():
+        kind = item["type"]
+        if kind in words:
+            matches.append(kind)
+    return sorted(matches, key=lambda kind: text.index(kind))[:6]
+
+
 def classify_visual_intent(raw_message: str, *, surface: str = "") -> dict | None:
-    """Return ``{"kind": str, "needs_live_search": bool, "note": str}`` or ``None``."""
-    surf = str(surface or "").strip().lower()
-    if surf in _NON_CANVAS_SURFACES:
+    if str(surface or "").strip().lower() in _NON_CANVAS_SURFACES:
         return None
     visible, skip = extract_visible_user_text(raw_message)
-    if skip or not visible or len(visible) < 6 or len(visible) > 4000:
+    if skip or not visible or _SKIP_MESSAGE_RE.search(visible):
         return None
-    if _SKIP_MESSAGE_RE.search(visible):
+    # Long attachment bodies must not hide a short request or spend time in unbounded regexes.
+    text = _fold(visible[:3200] + (" " + visible[-800:] if len(visible) > 4000 else visible[3200:]))
+    text = " ".join(text.split())
+    if _OPT_OUT.search(text) or _CODE_ONLY_RE.search(text):
         return None
-    folded = _fold(visible)
-    if _CODE_ONLY_RE.search(folded):
+    explicit = bool(_FORMAT.search(text))
+    if not explicit and re.match(r"^(?:como (?:usar|funciona|configurar)|o que (?:e|sao)|what is|how does)\b", text):
         return None
-
-    needs_live = bool(_TEMPORAL_OR_LIVE_RE.search(folded))
-
+    if re.search(r"\b(?:conserte|corrija|debug|fix|otimize|refatore|implemente|optimize|refactor)\b", text) and not re.search(
+        r"\b(?:mostre|exiba|apresente|render|show|display)\b.{0,32}\b(?:canvas|grafico|dashboard|chart)\b", text
+    ):
+        return None
     kind = ""
-    if _CURATION_MEDIA_RE.search(folded):
+    if _CURATION_MEDIA_RE.search(text):
         kind = "curation"
-    elif _PLANNING_RE.search(folded):
-        kind = "planning"
-    elif _DASHBOARD_RE.search(folded):
-        kind = "dashboard"
-    elif _INTERACTIVE_RE.search(folded):
-        kind = "interactive"
-    elif _COMPARISON_RE.search(folded):
+    elif _COMPARISON_RE.search(text):
         kind = "comparison"
-
+    else:
+        offline = bool(_OFFLINE.search(text))
+        kind = next((k for k, pat in _SPECIAL if not (offline and k == "research") and pat.search(text)), "")
+    if not kind:
+        for label, pattern in (("planning", _PLANNING_RE), ("dashboard", _DASHBOARD_RE), ("interactive", _INTERACTIVE_RE)):
+            if pattern.search(text):
+                kind = label
+                break
+    if explicit and (_REQUEST.search(text) or text.startswith(("canvas ", "atlas_render "))):
+        kind = kind or "custom"
     if not kind:
         return None
-
-    live_line = (
-        "1) LIVE SEARCH FIRST: run 1-2 fast web searches for verified current releases/dates/platforms/prices (never guess 2025/2026+ facts from memory).\n"
-        if needs_live
-        else ""
-    )
-
-    if kind == "curation":
-        recipe = (
-            "Compose an editorial Intelligent UI canvas via `atlas_render` (skip `atlas_components`; official posters auto-inline when `image_url` is omitted):\n"
-            "- Block 1 `table` (full overview ranking, 8-15 rows: e.g. `['#','Título','Gênero','Onde assistir']`).\n"
-            "- Block 2 `collection` (top 5-8 picks: `{items:[{id,title,description,highlight,badge,metadata:{'Gênero':...,'Título original':...},score?,source?:{title,url}}]}` — use `highlight` for 'Destaque: ...' or 'Excelente para quem gosta de ...', `badge` for streaming/platform, and include `'Título original'` when localized).\n"
-            "- Optional Block 3 `comparison` or `callout` + top-level `sources:[{title,url}]`. Follow `present` (`::atlas{...}` or `MEDIA:...` alone; 1-2 short intro sentences, no duplicate list in prose)."
-        )
-    elif kind == "comparison":
-        recipe = (
-            "Compose a multi-block comparison canvas via `atlas_render` (skip `atlas_components`):\n"
-            "- `callout` `{body,tone:'info'}` (clear winner/verdict by profile) + `comparison` `{options:[{name,description,features:[str]}]}` + `table` `{columns:[str],rows:[[str]]}` (specs/prices) + optional `radar` `{axes:[{label,value,max}]}` or `collection`. Include `sources:[{title,url}]`; follow `present`."
-        )
-    elif kind == "planning":
-        recipe = (
-            "Compose a multi-block planning canvas via `atlas_render` (skip `atlas_components`):\n"
-            "- Use 3-5 blocks among: `gantt` `{tasks:[{id,label,start:'YYYY-MM-DD',end?,progress?:0..100,group?,owner?,depends_on?:[id]}]}` | `timeline` `{items:[{id,title,body,when?,status?:'done'|'current'|'upcoming'}]}` | `kanban` `{columns:[{id,label}],tasks:[{id,label,column}]}` | `matrix` `{x_axis,y_axis,quadrants:[{id,label}],items:[{id,label,quadrant,detail?}]}` | `route` `{items:[{id,title,body,lat,lon}]}` | `places` `{places:[{id,label,lat,lon,address,category,detail?}]}` | `budget_planner` `{currency:'BRL'|'USD'|'EUR',limit_cents:int,items:[{id,label,price_cents:int,quantity?:int}]}` | `checklist_group` `{groups:[{id,label,tasks:[{id,label,detail?}]}]}`. Follow `present`."
-        )
-    elif kind == "dashboard":
-        recipe = (
-            "Compose a 3-6 block executive dashboard canvas via `atlas_render` (skip `atlas_components`):\n"
-            "- Pair KPI `metric` `{value,detail?}` or `gauge` `{value,min?,max?,unit?}` (`state:{id:{width:'half'}}`) + charts (`series` `{kind?:'line'|'bar'|'area',labels:[str],datasets:[{id,label,values:[num|null]}],unit?}`, `donut`|`ranking`|`treemap`|`funnel` `{items:[{label,value}],unit?}`, or `waterfall` `{items:[{label,value}],start?,unit?}`) + `table` + `callout`. Follow `present`."
-        )
-    else:  # interactive
-        recipe = (
-            "Compose an interactive canvas via `atlas_render` (skip `atlas_components`):\n"
-            "- Shapes: `quiz` `{question,options:[{id,label,detail?}],answer_id,explanation}` | `flashcards` `{items:[{id,question,answer}]}` | `calculator` `{operation:'sum'|'product'|'split'|'compound',inputs:[{label,value,min,max,step}],unit?}` | `form` `{fields:[{id,label,kind?:'text'|'number'|'select'|'date'|'textarea'|'checkbox'|'radio',options?:[str],required?:bool}]}` | `decision_tree` `{start:id,nodes:[{id,label,choices?:[{label,target:id}]}]}` | `poll` `{options:[{id,label,detail?}]}`. Follow `present`."
-        )
-
-    note = f"[Atlas Intelligent UI]\n{live_line}{recipe}"
-    return {"kind": kind, "needs_live_search": needs_live, "note": note}
+    live = bool(_TEMPORAL_OR_LIVE_RE.search(text) or re.search(r"\b(?:today|latest|atualizados?|current|this year|recent|prices?)\b", text))
+    live = live and not _OFFLINE.search(text)
+    requested = _requested_blocks(text) if explicit else []
+    recipe = ("Requested types: " + ", ".join(requested) + ". Respect the requested count.") if requested else _RECIPES[kind]
+    prefix = "LIVE SEARCH FIRST for missing current facts only. Reuse verified results and cite sources. " if live else ""
+    note = ("[Atlas Intelligent UI]\n" + prefix + "Use atlas_render once. " + recipe +
+            " Follow present. Keep the directive on its own line. No duplicate prose.")
+    return {"kind": "planning" if kind == "travel" else kind, "needs_live_search": live, "note": note}
 
 
 def proactive_visual_note(raw_message: str, *, surface: str = "") -> str:

@@ -3,6 +3,14 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-15
+
+- As sugestões visuais em português e inglês cobrem mais pedidos de análise, mapas, estudo, pesquisa e planejamento. Os 77 tipos continuam disponíveis. Pedidos de texto simples, voz e pesquisa offline são respeitados.
+- O modo `atlas_components(format="index")` lista os tipos por categoria. Os formatos anteriores permanecem disponíveis para consultar campos e exemplos.
+- Uma biblioteca indisponível deixa de interromper as sugestões visuais. Consultas sem alterações são reaproveitadas por até 30 segundos, com invalidação ao mudar de perfil ou atualizar o banco e seu WAL.
+- As capas usam um prazo compartilhado de 3,5 segundos, até quatro trabalhadores e deduplicação de downloads. Resultados tardios não alteram um canvas já salvo.
+- O manifesto, o pacote JavaScript, a extensão para o Desktop, o painel e o visualizador foram sincronizados. Os testes cobrem os 77 nomes de bloco, filtros de apresentação e lentidão das imagens.
+
 ## [1.4.0] - 2026-12-10
 
 Evolução completa de **Intelligent UI nível ChatGPT** com **100% dos recursos ativos por padrão**, roteamento visual e de pesquisa ao vivo proativo em `pre_llm_call` (`< 0,15 ms`), vitrine editorial multi-bloco (`table` panorâmica inteira + `collection` com pôsteres `2:3` reais, `highlight` editorial e pílula `badge` + citação compacta de fontes), motor universal de pôsteres/capas em 4 estágios (MediaWiki PT/EN + Apple iTunes BR/US + OpenLibrary + SearXNG local + auto-cura de URLs mortas) e renderização **100% inteira sem barras de rolagem internas ou cortes** nos **77 tipos de blocos** no Hermes e no Portal Atlas.
