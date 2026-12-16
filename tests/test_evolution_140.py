@@ -45,7 +45,7 @@ def make_host(surface: str = "", **kwargs) -> HostContext:
 
 
 def test_v140_enables_100_percent_of_features_by_default():
-    assert hermes_atlas.__version__ == "1.4.0"
+    assert hermes_atlas.__version__ == "1.6.0"
     cfg = settings_mod.Settings(None)
     assert cfg.context_hints is True
     assert cfg.resources_tool is True

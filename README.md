@@ -7,7 +7,7 @@
 **🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[🧩 77 Blocks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.4.0-0b7a5c)
+![Version](https://img.shields.io/badge/version-1.6.0-0b7a5c)
 ![Catalogue](https://img.shields.io/badge/catalogue-77%20blocks-0f766e)
 [![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
 ![Features: 100% on by default](https://img.shields.io/badge/features-100%25%20on%20by%20default-0284c7)
@@ -21,10 +21,10 @@
 
 In standard AI chats, complex answers collapse into walls of static prose, broken external poster URLs, or truncated tables. Whenever you tweak a number, tick off completed steps, reprioritise risks, or test a budget scenario, you have to re-explain your edits in text.
 
-**Atlas Intelligent UI** (`atlas-intelligent-ui` **`v1.4.0`**) upgrades **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** (`v0.21+` through **`v1.0.0`**) and the **Atlas ecosystem (Web Portal + Atlas Desktop)** with a **proactive, declarative, bidirectional visual canvas layer**:
+**Atlas Intelligent UI 1.6.0** offers 77 block types for compatible Hermes and Atlas chats. The agent selects blocks according to the request and presentation settings.
 
 1. **Ask naturally** — *"Best 2026 movies released so far"*, *"Compare Claude vs GPT-5 vs Gemini"*, or *"Build a Q4 Microsoft 365 rollout dashboard with KPIs, weekly pace vs. target, wave schedule, department costs, and cutover risks"*.
-2. **Proactive live search & multi-block composition** — a `< 0.15 ms` pure-stdlib intent router (`pre_llm_call`) detects curations, comparisons, plans, dashboards, calculators, and time-sensitive queries (`2025`–`2029`, *"latest"*, *"released so far"*), steering the agent to **search live first** and compose **complete, unclipped multi-block canvases** out of **77 validated block types** (zero model-written HTML or JavaScript).
+2. **Block selection** — the plugin suggests a concise layout. Use `atlas_components(format="index")` to discover block names by category.
 3. **Auto-resolved inline `2:3` posters & editorial cards** — the 4-stage artwork engine resolves real movie, series, album, and book covers (Wikimedia PT/EN + Apple iTunes BR/US + OpenLibrary + local SearXNG bridge + dead-URL healing) and inlines verified WebP/PNG `data:image/` thumbnails (`0` base64 tokens sent back to the LLM) so artwork renders crisp inside strict `sandbox` frames and offline HTML exports.
 4. **Interact & sync back automatically** — double-click or `Tab` through table cells, append rows while totals recalculate live, slide Gantt task progress (`0%`–`100%`), pin personal notes to any block, drag cards across a 2×2 matrix, and inspect series charts with an interactive hover crosshair. Your edits persist in `live_state`, notify the agent on your next message via `pre_llm_call`, and merge cleanly across `atlas_update` (`patch_block`).
 
@@ -39,7 +39,11 @@ flowchart LR
 
 ---
 
-## New in `v1.4.0`: ChatGPT-Grade Editorial Curations & Unclipped Whole Blocks
+## Changes in 1.6.0
+
+Charts, maps, study guides, workflows and research receive targeted suggestions. The agent can reuse verified results. Text mode and text-only channels keep their existing presentation. Posters share a 3.5 second budget so a slow image can be omitted while the content remains available.
+
+## Features introduced in 1.4.0
 
 ![ChatGPT-grade 2026 movie curation in Atlas Intelligent UI v1.4.0 with 4-stage auto-resolved 2:3 posters, streaming badges, editorial highlights, bfi.org.uk +3 source badge, and an unclipped 15-row ranking table](docs/screenshots/curation-2026-showcase-en.png)
 
@@ -67,7 +71,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Optional) Install on additional Hermes profiles — always use a real install per profile, never symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Update existing installations to v1.4.0
+# Update existing installations to v1.6.0
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 
