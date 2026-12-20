@@ -192,7 +192,14 @@ class Store:
         if current != expected_token:
             raise ValueError("O rascunho foi alterado em outra aba.")
 
-    def save(self, canvas, expected_revision=None, dedup_key=None, *, expected_draft_token=None, consume_draft=False):
+    def _open_token(self, workspace, canvas_id, revision):
+        canvas = workspace.get("canvas")
+        if isinstance(canvas, dict) and canvas.get("id") == canvas_id and workspace.get("revision") == revision:
+            return self._workspace_token(canvas)
+        return "absent"
+
+    def save(self, canvas, expected_revision=None, dedup_key=None, *, expected_draft_token=None,
+             expected_open_token=None, consume_draft=False):
         """Append an immutable revision of a validated ``Canvas`` (any object with ``id``, ``title``
         and ``model_dump_json``; the schema package is deliberately not imported here)."""
         data, payload = validated_payload(canvas)
@@ -206,6 +213,12 @@ class Store:
             if expected_revision is not None and revision - 1 != expected_revision:
                 raise ValueError("Este canvas mudou em outra janela. Abra a última versão antes de salvar.")
             self._check_draft(db, canvas.id, expected_draft_token)
+            if expected_open_token is not None:
+                row = db.execute("SELECT payload FROM documents WHERE owner=? AND kind='workspace' AND id='current'",
+                                 (self.scope,)).fetchone()
+                current = self._open_token(json.loads(row[0]) if row else {}, canvas.id, expected_revision)
+                if current != expected_open_token:
+                    raise ValueError("O rascunho foi alterado em outra aba.")
             if consume_draft:
                 db.execute("DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?", (canvas.id, self.scope))
             updated = datetime.now(timezone.utc).isoformat()
@@ -568,16 +581,19 @@ class Store:
             return None
         base = compact_stored_canvas(record["canvas"])
         draft = self.draft(record["id"])
+        workspace = self.doc("workspace", "current") or {}
+        open_token = self._open_token(workspace, record["id"], record["revision"])
         if snapshot is not None:
             snapshot["expected_draft_token"] = draft["token"] if draft else "absent"
+            snapshot["expected_open_token"] = open_token
         if draft and draft.get("base_revision") == record["revision"]:
+            if open_token != "absent" and workspace.get("draft_token") == draft["token"]:
+                return {"canvas": compact_stored_canvas(workspace["canvas"]), "updated": "open in the Atlas workspace", "source": "workspace"}
             draft_canvas = compact_stored_canvas(draft["canvas"])
             if draft_canvas != base:
                 return {"canvas": draft_canvas, "updated": draft["updated"], "source": "draft"}
-        workspace = self.doc("workspace", "current") or {}
         open_canvas = workspace.get("canvas")
-        if (isinstance(open_canvas, dict) and open_canvas.get("id") == record["id"]
-                and workspace.get("revision") == record["revision"]):
+        if open_token != "absent":
             compact_open = compact_stored_canvas(open_canvas)
             if compact_open != base:
                 return {"canvas": compact_open, "updated": "open in the Atlas workspace", "source": "workspace"}
@@ -592,7 +608,7 @@ class Store:
                 return {**record, "canvas": live["canvas"]}
         return record
 
-    def sync_after_save(self, record, previous_revision=None):
+    def sync_after_save(self, record, previous_revision=None, *, expected_open_token=None):
         """Discard superseded drafts but preserve edits made after the save committed."""
         canvas_id = record["id"]
         with closing(self.connect()) as db, db:
@@ -608,6 +624,9 @@ class Store:
                     open_canvas = ws.get("canvas")
                     if (isinstance(open_canvas, dict) and open_canvas.get("id") == canvas_id
                             and ws.get("revision") == previous_revision):
+                        if expected_open_token is not None and self._open_token(ws, canvas_id, previous_revision) != expected_open_token:
+                            return
+                        ws.pop("draft_token", None)
                         ws["canvas"] = record["canvas"]
                         ws["revision"] = record["revision"]
                         self.put("workspace", "current", ws, db)

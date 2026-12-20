@@ -1,6 +1,8 @@
 import React from "react";
 import { BarChart3, ChevronRight, GraduationCap, ListChecks, Sigma } from "lucide-react";
 import cameraPhoto from "../blocks/camera.webp";
+import type { Canvas } from "../types";
+import { StudioStart } from "./StudioStart";
 import { gallery } from "../blocks/examples";
 import { msg, t } from "../i18n";
 import type { HostKind } from "../host/context";
@@ -88,12 +90,16 @@ export function HomeView({
   host,
   useStarter,
   openExample,
+  openSample,
+  browse,
 }: {
   ready: boolean;
   submitting: boolean;
   host: HostKind;
   useStarter: (prompt: string) => void;
   openExample: (index: number) => void;
+  openSample: (sample: Canvas) => void;
+  browse: () => void;
 }) {
   return (
     <div className="welcome">
@@ -103,6 +109,7 @@ export function HomeView({
           ? t("Peça ao Hermes em qualquer conversa: o canvas aparece dentro da resposta e fica guardado aqui.")
           : t("Peça algo visual ao Hermes. O canvas fica guardado na sua biblioteca e continua interativo.")}
       </p>
+      <StudioStart open={openSample} disabled={!ready || submitting} browse={browse} />
       <div className="suggestions">
         {starters.map((starter) => (
           <button

@@ -123,10 +123,10 @@ async function desktop() {
   await writeFile("desktop/plugin.js", script);
 }
 
-async function viewer() {
+async function viewer(gallery = false) {
   const result = await build({
     ...common,
-    entryPoints: ["src/host/viewer.tsx"],
+    entryPoints: [gallery ? "harness/gallery.tsx" : "src/host/viewer.tsx"],
     format: "iife",
     outfile: "viewer.js",
     write: false,
@@ -165,10 +165,19 @@ async function viewer() {
 </body>
 </html>
 `;
+  if (gallery) {
+    await mkdir("work", { recursive: true });
+    await writeFile("work/atlas-gallery.html", page
+      .replace("__ATLAS_EXPORT_LANG__", "pt-BR")
+      .replace("__ATLAS_EXPORT_TITLE__", "Atlas · Galeria de blocos")
+      .replace("__ATLAS_EXPORT_DATA__", "{}"));
+    return;
+  }
   await mkdir("hermes_atlas/assets", { recursive: true });
   await writeFile("hermes_atlas/assets/viewer.html", page);
 }
 
 const started = Date.now();
-await Promise.all([dashboard(), desktop(), viewer()]);
+if (process.argv.includes("--gallery")) await viewer(true);
+else await Promise.all([dashboard(), desktop(), viewer()]);
 console.log(`bundles built in ${((Date.now() - started) / 1000).toFixed(1)}s`);

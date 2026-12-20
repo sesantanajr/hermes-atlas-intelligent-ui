@@ -35,6 +35,8 @@ def check():
         return result
 
     catalogue = json.loads((root / "hermes_atlas/catalog.json").read_text(encoding="utf8"))
+    assert len(catalogue) == 80
+    assert call("resources")
     assert call("components", format="index")["count"] == len(catalogue)
     hints = invoke_hook("pre_llm_call", session_id=session, user_message="Monte uma tabela dinâmica com os dados fornecidos", platform="desktop")
     assert any("pivot" in str(hint) for hint in hints), hints
@@ -49,10 +51,12 @@ def check():
         assert read["status"] == 200, str(read)[:300]
         canvas = read["body"]["canvas"]
         assert [b["type"] for b in canvas["blocks"]] == [b["type"] for b in blocks]
+        validated = rpc({"method": "POST", "path": "/validate", "body": canvas}, session_id=session)
+        assert validated["status"] == 200 and validated["body"]["canvas"]["id"] == cid
         first = blocks[0]["id"]
         canvas["state"] = {first: {"note": "from Desktop"}}
         draft = rpc({"method": "PUT", "path": f"/canvases/{cid}/draft",
-                     "body": {"canvas": canvas, "base_revision": 1}}, session_id=session)
+                     "body": {"canvas": canvas, "base_revision": 1, "expected_token": "absent"}}, session_id=session)
         assert draft["status"] == 200, str(draft)[:300]
         assert first in call("get", id=cid, view="changes")["changed_blocks"]
         saved = call("update", id=cid, expected_revision=1, operations=[{"op": "set", "field": "title", "text": "Reviewed"}])
@@ -61,6 +65,7 @@ def check():
         assert check["body"]["canvas"]["state"][first]["note"] == "from Desktop"
         assert call("get", id=cid, view="text")["text"]
         assert call("export", id=cid, format="html")
+        assert rpc({"path": f"/canvases/{cid}/draft"}, session_id=session)["body"] is None
     call("list")
     try:
         from hermes_cli.desktop_plugin_halves import reconcile_desktop_halves

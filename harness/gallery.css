@@ -1,0 +1,214 @@
+body {
+  margin: 0;
+}
+.atlas-app.gallery {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  background: var(--atlas-bg);
+  min-height: 100vh;
+  align-items: start;
+}
+.gallery > aside {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100vh;
+  overflow: auto;
+  padding: 26px 18px;
+  background: var(--atlas-surface);
+  border-right: 1px solid var(--atlas-line);
+}
+.gallery .gal-brand,
+.gallery .gal-search,
+.gallery .gal-foot,
+.gallery > :is(main, dialog) > header,
+.gallery > aside > nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gallery .gal-brand {
+  padding: 0 6px;
+}
+.gallery .gal-brand > span {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--atlas-accent);
+  color: var(--atlas-on-accent);
+}
+.gallery .gal-brand > b,
+.gallery .gal-brand b {
+  font-size: 19px;
+  line-height: 1.14;
+  letter-spacing: -0.5px;
+}
+.gallery .gal-brand small,
+.gallery > aside > nav > small,
+.gallery .gal-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  font-weight: 650;
+  text-transform: uppercase;
+  color: var(--atlas-muted);
+}
+.gallery .gal-brand .icon-button {
+  margin-left: auto;
+}
+.gallery .gal-search {
+  position: relative;
+}
+.gallery .gal-search svg {
+  position: absolute;
+  left: 12px;
+  color: var(--atlas-muted);
+}
+.gallery .gal-search input {
+  width: 100%;
+  padding-left: 36px;
+  background: var(--atlas-bg);
+}
+.gallery > aside > nav {
+  display: grid;
+  gap: 4px;
+}
+.gallery > aside > nav > small {
+  margin: 18px 12px 6px;
+}
+.gallery > aside > nav button {
+  background: transparent;
+  text-align: left;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--atlas-text);
+  cursor: pointer;
+}
+.gallery > aside > nav button:hover {
+  background: var(--atlas-surface-2);
+}
+.gallery > aside > nav button[aria-current] {
+  background: var(--atlas-accent-soft);
+  color: var(--atlas-accent-text);
+  font-weight: 600;
+}
+.gallery > aside > nav button small {
+  color: var(--atlas-muted);
+  font-size: 12px;
+  margin-left: auto;
+}
+.gallery .gal-foot {
+  margin-top: auto;
+  padding: 8px 12px;
+  color: var(--atlas-muted);
+  font-size: 13px;
+}
+.gallery .gal-foot svg {
+  color: var(--atlas-positive);
+}
+.gallery > main {
+  width: 100%;
+  min-width: 0;
+  max-width: 1140px;
+  padding: 36px clamp(24px, 4vw, 72px);
+  margin-inline: auto;
+}
+.gallery > :is(main, dialog) > header {
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 0 0 24px;
+}
+.gallery > main > header {
+  padding: 26px 28px;
+  border-radius: 20px;
+  border: 1px solid var(--atlas-line);
+  background:
+    radial-gradient(ellipse at 92% 0%, var(--atlas-accent-soft), transparent 68%), var(--atlas-surface);
+}
+.gallery > :is(main, dialog) > header > div {
+  flex: 1 1 310px;
+}
+.gallery > :is(main, dialog) > header h1 {
+  font-size: clamp(25px, 3vw, 36px);
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+  margin: 0.24em 0;
+}
+.gallery .gal-label {
+  color: var(--atlas-accent-text);
+}
+.gallery > :is(main, dialog) > header p,
+.gallery > main > footer,
+.gallery dialog p {
+  max-width: 56ch;
+  color: var(--atlas-muted);
+  line-height: 1.6;
+}
+.gallery > main > footer {
+  font-size: 13px;
+  margin-top: 26px;
+}
+.gallery .gal-switch {
+  display: none;
+}
+.gallery .gal-found:focus {
+  outline: 2px solid var(--atlas-accent);
+  outline-offset: 3px;
+}
+.gallery dialog {
+  background: var(--atlas-surface);
+  color: var(--atlas-text);
+  width: min(92vw, 570px);
+  border: 1px solid var(--atlas-line);
+  padding: 22px;
+  border-radius: 18px;
+}
+.gallery dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.gallery dialog textarea {
+  width: 100%;
+  margin-top: 12px;
+}
+@media (max-width: 780px) {
+  .atlas-app.gallery {
+    display: block;
+  }
+  .gallery > aside {
+    position: static;
+    height: auto;
+    padding: 16px;
+    gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--atlas-line);
+  }
+  .gallery .gal-foot,
+  .gallery > aside > nav:not(.gal-results) {
+    display: none;
+  }
+  .gallery .gal-switch {
+    display: block;
+    width: 100%;
+  }
+  .gallery .gal-results {
+    max-height: 32vh;
+    overflow: auto;
+  }
+  .gallery > main {
+    padding: 16px 12px 28px;
+  }
+  .gallery > main > header {
+    padding: 18px;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+}

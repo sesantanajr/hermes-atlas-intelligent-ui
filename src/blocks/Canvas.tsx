@@ -461,16 +461,20 @@ export function moveBlock<T>(blocks: T[], from: number, to: number): T[] {
  * handed back as a new canvas (state, edits, notes, order).
  */
 export function Canvas({
+  presenting = false,
+  onManage,
   canvas,
   onChange,
   onAction,
 }: {
+  presenting?: boolean;
+  onManage?: (block: Block, operation: "edit" | "delete" | "duplicate") => void;
   canvas: CanvasData;
   onChange?: (canvas: CanvasData) => void;
   onAction?: (text: string) => void;
 }) {
   const preview = useContext(PreviewContext);
-  const editable = !!onChange && !preview;
+  const editable = !!onChange && !preview && !presenting;
   const grid = useRef<HTMLDivElement>(null);
   const [grabbed, setGrabbed] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -549,7 +553,7 @@ export function Canvas({
   };
   return (
     <>
-      {editable && canvas.blocks.length >= 4 && (
+      {editable && (canvas.blocks.length >= 4 || blockFilter.length > 0) && (
         <div className="canvas-toolbar" data-export-skip>
           <label className="canvas-filter">
             <Search size={15} aria-hidden="true" />
@@ -593,7 +597,9 @@ export function Canvas({
       )}
       <div className="canvas-grid" ref={grid}>
         {visibleEntries.map(({ block, index }) => {
-          const state = canvas.state?.[block.id] || {};
+          const state: Interaction = presenting
+            ? { ...canvas.state?.[block.id], width: "full", collapsed: false }
+            : canvas.state?.[block.id] || {};
           const half = state.width === "half" || (state.width !== "full" && block.type === "metric");
           const table = editable ? blockTable(block, state) : null;
           const hasNote = !!state.note?.trim();
@@ -605,6 +611,7 @@ export function Canvas({
               half={half}
               collapsed={!!state.collapsed}
               hasNote={hasNote}
+              onManage={onManage ? (op) => onManage(block, op) : undefined}
               onMove={(delta) => reorder(index, index + delta)}
               onWidth={() => setState(block, { width: half ? "full" : "half" })}
               onCollapse={() => setState(block, { collapsed: !state.collapsed })}

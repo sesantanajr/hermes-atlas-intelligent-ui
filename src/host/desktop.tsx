@@ -42,6 +42,10 @@ function useAtom<T>(atom: sdk.Atom<T> | undefined, fallback: T): T {
 }
 
 const epoch = () => sdk.gatewayActivationEpoch?.() ?? 0;
+function routeIdentity() {
+  const state = sdk.host?.state;
+  return JSON.stringify([state?.connectionId?.get(), state?.focusedSessionProfile?.get() || state?.profile?.get()]);
+}
 
 /**
  * Re-render on every activation of a gateway route, same-profile source swaps included, on hosts
@@ -60,7 +64,7 @@ export const RPC_METHOD = `plugin.${PLUGIN_ID}.http`;
  * launched with, so on Atlas IA, Atlas Code and every other secondary profile the RPC door is the
  * only one that works. Older Hermes releases (no plugin RPC) answer -32601 and keep `ctx.rest`.
  */
-let rpcProbe: { epoch: number; available: boolean } | null = null;
+let rpcProbe: { epoch: number; route: string; available: boolean } | null = null;
 export function resetRpcProbe() {
   rpcProbe = null;
 }
@@ -74,7 +78,8 @@ async function viaRpc(
   startedAt: number,
 ): Promise<{ answered: true; value: unknown } | { answered: false }> {
   const request = sdk.host?.request;
-  const known = rpcProbe && rpcProbe.epoch === startedAt ? rpcProbe.available : null;
+  const route = routeIdentity();
+  const known = rpcProbe && rpcProbe.epoch === startedAt && rpcProbe.route === route ? rpcProbe.available : null;
   if (!request || known === false) return { answered: false };
   const [bare, query = ""] = path.split("?");
   let answer: unknown;
@@ -88,7 +93,7 @@ async function viaRpc(
     });
   } catch (error) {
     if (known !== true && unknownMethod(error)) {
-      rpcProbe = { epoch: startedAt, available: false };
+      rpcProbe = { epoch: startedAt, route, available: false };
       return { answered: false };
     }
     throw hostError(error);
@@ -96,10 +101,10 @@ async function viaRpc(
   const reply = answer as { status?: unknown; body?: unknown } | null;
   if (!reply || typeof reply.status !== "number") {
     // Not our bridge answering (a host double, a gateway that ignores the method): keep REST.
-    rpcProbe = { epoch: startedAt, available: false };
+    rpcProbe = { epoch: startedAt, route, available: false };
     return { answered: false };
   }
-  rpcProbe = { epoch: startedAt, available: true };
+  rpcProbe = { epoch: startedAt, route, available: true };
   if (reply.status >= 400) {
     const detail =
       reply.body && typeof (reply.body as { detail?: unknown }).detail === "string"
@@ -120,8 +125,9 @@ async function viaRpc(
  * page that can rebuild itself on the new connection.
  */
 function restTransport(ctx: Context, startedAt: number, onStale?: () => void): Transport {
+  const route = routeIdentity();
   const replaced = () => {
-    if (epoch() === startedAt) return false;
+    if (epoch() === startedAt && routeIdentity() === route) return false;
     onStale?.();
     return true;
   };
@@ -129,8 +135,8 @@ function restTransport(ctx: Context, startedAt: number, onStale?: () => void): T
     if (replaced()) throw new Error(t("A conexão do Desktop mudou. Reabra o Atlas."));
     const scope = new Headers(init?.headers).get("X-Atlas-Workspace");
     const rpc = await viaRpc(path, init, scope, startedAt);
+    if (replaced()) throw new Error(t("Resposta descartada porque a conexão mudou."));
     if (rpc.answered) {
-      if (replaced()) throw new Error(t("Resposta descartada porque a conexão mudou."));
       return rpc.value;
     }
     // ctx.rest sets no headers: the workspace check travels as a query parameter instead.
@@ -225,13 +231,24 @@ function DesktopAtlas({ ctx }: { ctx: Context }) {
   );
 }
 
-const clients = new WeakMap<Context, { api: Api; startedAt: number }>();
+// The gateway epoch can stay the same while the focused profile changes.
+function useInlineRoute() {
+  useActivation();
+  const state = sdk.host?.state;
+  useAtom(state?.profile, "");
+  useAtom(state?.focusedSessionProfile, "");
+  useAtom(state?.connectionId, null);
+  return JSON.stringify([epoch(), routeIdentity()]);
+}
+
+const clients = new WeakMap<Context, { api: Api; startedAt: number; route: string }>();
 function inlineApi(ctx: Context): Api {
   const startedAt = epoch();
   const known = clients.get(ctx);
-  if (known && known.startedAt === startedAt) return known.api;
+  const route = routeIdentity();
+  if (known && known.startedAt === startedAt && known.route === route) return known.api;
   const api = createClient(restTransport(ctx, startedAt)).request;
-  clients.set(ctx, { api, startedAt });
+  clients.set(ctx, { api, startedAt, route });
   return api;
 }
 
@@ -241,7 +258,7 @@ function DirectiveCanvas({
   sessionId,
   streaming,
 }: sdk.TranscriptDirectiveProps & { ctx: Context }) {
-  useActivation(); // a new route activation hands the card a client on the new connection
+  const route = useInlineRoute();
   const id = attrs.id ?? "";
   const valid = CANVAS_ID.test(id);
   const api = inlineApi(ctx);
@@ -254,7 +271,7 @@ function DirectiveCanvas({
   const revision = /^[1-9]\d{0,8}$/.test(attrs.rev ?? "") ? Number(attrs.rev) : undefined;
   return (
     <InlineCanvas
-      key={`${id}:${revision ?? "latest"}`}
+      key={`${route}:${id}:${revision ?? "latest"}`}
       canvasId={id}
       revision={revision}
       api={api}
@@ -290,7 +307,7 @@ function FileCanvas({
   sessionId,
   fallback,
 }: sdk.ToolMediaRendererProps & { ctx: Context }) {
-  useActivation();
+  const route = useInlineRoute();
   const target = canvasOfResult(result);
   const api = inlineApi(ctx);
   const host = useMemo(() => desktopHost(ctx, sessionId ?? null), [ctx, sessionId]);
@@ -301,7 +318,7 @@ function FileCanvas({
   if (!target) return <>{fallback}</>;
   return (
     <InlineCanvas
-      key={`${target.id}:${target.revision ?? "latest"}`}
+      key={`${route}:${target.id}:${target.revision ?? "latest"}`}
       canvasId={target.id}
       revision={target.revision}
       api={api}

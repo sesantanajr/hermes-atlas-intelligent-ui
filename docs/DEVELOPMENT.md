@@ -115,3 +115,11 @@ login próprio. As variáveis que o app independente entende estão em
 2. `npm run build`, `python -m pytest`, `npm test`.
 3. Commit, tag `vX.Y.Z` e push. Quem instalou pelo Git atualiza com
    `hermes plugins update atlas-intelligent-ui`.
+
+## Galeria sem servidor
+
+Rode `npm ci` e `npm run gallery` para gerar `work/atlas-gallery.html`. O arquivo usa o mesmo renderizador do plugin. O teste opcional `python tests/check_gallery.py` abre os 80 tipos no navegador sem rede, valida os dez arquivos JSON, testa a busca e verifica a largura da página em telas estreitas. Em um ambiente de desenvolvimento com as dependências do Atlas, instale `playwright` e rode `python -m playwright install chromium`. Quem já usa Google Chrome pode definir `ATLAS_BROWSER=chrome`.
+
+## Integração com o Hermes 1.0
+
+O fluxo [hermes-1.yml](../.github/workflows/hermes-1.yml) usa cada tag do Hermes em um diretório temporário. O teste `tests/check_hermes.py` cria canvases e exportações. Ele exige um perfil descartável, com o arquivo vazio `.atlas-test` e as variáveis `HERMES_HOME` e `ATLAS_TEST_HOME` apontando para o mesmo diretório. Consulte [o escopo dos testes](COMPATIBILITY.md).

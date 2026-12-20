@@ -220,6 +220,7 @@ def export_canvas(id: Identifier, store: DB, format: Literal['html', 'markdown',
 
 
 class Workspace(Strict):
+    draft_token: DraftToken | None = None
     chat_id: Identifier | None = None
     canvas: Canvas | None = None
     revision: int = Field(0, ge=0)
@@ -232,6 +233,8 @@ class Workspace(Strict):
 
     def content(self):
         data = self.model_dump(mode='json', exclude={'workspace_token', 'expected_workspace_token'})
+        if not self.draft_token or not self.canvas or not self.revision:
+            data.pop('draft_token', None)
         if isinstance(data.get('canvas'), dict):
             data['canvas'] = compact_stored_canvas(data['canvas'])
         return data

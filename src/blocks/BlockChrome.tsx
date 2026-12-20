@@ -35,6 +35,7 @@ export type BlockToolsProps = {
   onWidth: () => void;
   onCollapse: () => void;
   onNote?: () => void;
+  onManage?: (operation: "edit" | "delete" | "duplicate") => void;
   onCsv?: () => void;
   onAsk?: () => void;
   onDragHandle: (active: boolean) => void;
@@ -51,6 +52,7 @@ export function BlockTools({
   onWidth,
   onCollapse,
   onNote,
+  onManage,
   onCsv,
   onAsk,
   onDragHandle,
@@ -142,6 +144,11 @@ export function BlockTools({
             <button role="menuitem" disabled={index >= count - 1} onClick={run(() => onMove(1))}>
               <ArrowDown size={15} /> {t("Mover para baixo")}
             </button>
+            {onManage && <>
+              <button role="menuitem" onClick={run(() => onManage("edit"))}>{t("Editar bloco")}</button>
+              <button role="menuitem" disabled={count >= 32} onClick={run(() => onManage("duplicate"))}>{t("Duplicar bloco")}</button>
+              <button role="menuitem" disabled={count <= 1} onClick={run(() => onManage("delete"))}>{t("Remover bloco")}</button>
+            </>}
             {onNote && (
               <button role="menuitem" onClick={run(onNote)}>
                 <StickyNote size={15} /> {noteLabel}

@@ -29,6 +29,7 @@ import type {
   Canvas as CanvasData,
   ChatSummary,
   Conversation,
+  Draft,
   ExportedFile,
   Record as CanvasRecord,
   Run,
@@ -169,10 +170,7 @@ export function App({
   const canvas = workspace.canvas;
   const busy = submitting || !!(run && !terminal.has(run.status));
   activeRunRef.current = !!(run && !terminal.has(run.status));
-  const messages = useMemo(
-    () => conversationMessages(current?.messages ?? []),
-    [current?.messages],
-  );
+  const messages = useMemo(() => conversationMessages(current?.messages ?? []), [current?.messages]);
   const liveText = useMemo(() => {
     if (!run || terminal.has(run.status)) return "";
     const fence = /^```atlas[ \t]*\r?\n/m.exec(run.text);
@@ -195,7 +193,12 @@ export function App({
     const record = r.artifact;
     if (record) {
       setCanvasOnly(false);
-      setWorkspace((w) => ({ ...w, canvas: record.canvas, revision: record.revision }));
+      setWorkspace((w) => ({
+        ...w,
+        canvas: record.canvas,
+        revision: record.revision,
+        draft_token: undefined,
+      }));
       resetHistory(record.canvas);
     }
     if (r.warning) setNotice(r.warning);
@@ -222,11 +225,19 @@ export function App({
     const ticket = ++canvasLoad.current;
     try {
       const encoded = encodeURIComponent(id);
-      const r = await api<CanvasRecord>(
-        `/canvases/${encoded}${revision ? `?revision=${revision}` : ""}`,
-      );
+      const r = await api<CanvasRecord>(`/canvases/${encoded}${revision ? `?revision=${revision}` : ""}`);
+      // Only the latest view can inherit edits from an inline card.
+      const draft = revision
+        ? null
+        : await api<Draft | null>("/canvases/" + encoded + "/draft").catch(() => null);
       if (!mounted.current || ticket !== canvasLoad.current) return;
-      setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
+      const latest = draft?.base_revision === r.revision && draft.canvas?.id === id ? draft : null;
+      setWorkspace((w) => ({
+        ...w,
+        canvas: latest?.canvas ?? r.canvas,
+        revision: r.revision,
+        draft_token: latest?.token,
+      }));
       setCanvasOnly(compact);
       setBaselineCanvas(r.canvas);
       setPast([]);
@@ -356,14 +367,11 @@ export function App({
     const scopeAtStart = scope.current;
     const poll = async () => {
       const ticket = navigation.current;
-      const stillCurrent = () =>
-        alive && ticket === navigation.current && scope.current === scopeAtStart;
+      const stillCurrent = () => alive && ticket === navigation.current && scope.current === scopeAtStart;
       let finished = false;
       try {
         const path =
-          "/runs/" +
-          encodeURIComponent(run.id) +
-          (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
+          "/runs/" + encodeURIComponent(run.id) + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
         const r = await api<Run | { id: string; unchanged: true; cursor: string }>(path);
         if (!stillCurrent()) return;
         if (r.id !== run.id) throw new Error(t("A execução recebida tem outra identificação."));
@@ -396,9 +404,7 @@ export function App({
         failures++;
         const detail = e instanceof Error ? e.message : String(e);
         setPollFailure((previous) =>
-          previous?.id === run.id && previous.detail === detail
-            ? previous
-            : { id: run.id, detail },
+          previous?.id === run.id && previous.detail === detail ? previous : { id: run.id, detail },
         );
       } finally {
         if (alive && !finished) {
@@ -441,16 +447,26 @@ export function App({
     setFuture([]);
     setWorkspace((w) => ({ ...w, canvas: next }));
   };
-  const openExample = (i: number) => {
+  const openSample = (example: CanvasData, confirmed = false) => {
+    if (canvas && !confirmed) {
+      setConfirmAction({
+        message: t("Trocar o canvas aberto pelo exemplo? Salve antes as alterações que quiser manter."),
+        confirmLabel: t("Abrir exemplo"),
+        run: async () => openSample(example, true),
+      });
+      return;
+    }
+    canvasLoad.current++;
     setNotice("");
     setCanvasOnly(compact);
     const sample: CanvasData = {
-      ...structuredClone(examples[i]),
+      ...structuredClone(example),
       id: "canvas-" + crypto.randomUUID().replaceAll("-", ""),
     };
     setWorkspace((w) => ({
       ...w,
       canvas: sample,
+      draft_token: undefined,
       revision: 0,
     }));
     resetHistory(sample);
@@ -464,16 +480,14 @@ export function App({
     setCurrent(null);
     setRun(null);
     composer.select(scope.current, null);
-    setWorkspace((w) => ({ ...w, chat_id: null, canvas: null, revision: 0 }));
+    setWorkspace((w) => ({ ...w, chat_id: null, canvas: null, revision: 0, draft_token: undefined }));
     resetHistory(null);
     setView("home");
     setError("");
   };
   function withinMessageLimit() {
     if (Array.from(draft.trim()).length <= messageLimit) return true;
-    setError(
-      t("A mensagem excede o limite de 12.000 caracteres. Reduza o texto antes de enviar."),
-    );
+    setError(t("A mensagem excede o limite de 12.000 caracteres. Reduza o texto antes de enviar."));
     promptElement.current?.focus();
     return false;
   }
@@ -509,9 +523,7 @@ export function App({
       await refreshLists();
     } catch (e) {
       fail(e);
-      setNotice(
-        t("O pedido está no editor. Reenviar com o mesmo conteúdo consulta a mesma execução."),
-      );
+      setNotice(t("O pedido está no editor. Reenviar com o mesmo conteúdo consulta a mesma execução."));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -544,9 +556,7 @@ export function App({
       await native.send(message.join("\n\n"));
       if (mounted.current && key === composer.key.current) {
         composer.clear();
-        setNotice(
-          t("Mensagem enviada à sessão ativa do Desktop. Acompanhe a resposta no chat nativo."),
-        );
+        setNotice(t("Mensagem enviada à sessão ativa do Desktop. Acompanhe a resposta no chat nativo."));
       }
     } catch (e) {
       fail(e);
@@ -572,20 +582,42 @@ export function App({
   };
   const save = async () => {
     if (!canvas) return;
+    const ticket = canvasLoad.current;
+    const active = () => mounted.current && ticket === canvasLoad.current;
     try {
       const r = await api<CanvasRecord>(
-        `/canvases?expected_revision=${workspace.revision}`,
+        "/canvases?expected_revision=" +
+          workspace.revision +
+          "&expected_draft_token=" +
+          (workspace.draft_token ?? "absent"),
         canvas,
       );
-      setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
+      if (!active()) return;
+      let applied = false;
+      let unchanged = false;
+      setWorkspace((w) => {
+        if (w.canvas?.id !== r.id || w.revision !== workspace.revision) return w;
+        applied = true;
+        unchanged = w.canvas === canvas;
+        return {
+          ...w,
+          canvas: unchanged ? r.canvas : w.canvas,
+          revision: r.revision,
+          draft_token: undefined,
+        };
+      });
+      if (!applied) return;
       setBaselineCanvas(r.canvas);
-      setPast([]);
-      setFuture([]);
+      if (unchanged) {
+        setPast([]);
+        setFuture([]);
+      }
       setNotice(t("Versão salva com suas interações."));
-      setVersions(await api<Summary[]>(`/canvases/${encodeURIComponent(r.id)}/versions`));
+      const list = await api<Summary[]>("/canvases/" + encodeURIComponent(r.id) + "/versions");
+      if (active()) setVersions(list);
       await refreshLists();
     } catch (e) {
-      fail(e);
+      if (active()) fail(e);
     }
   };
   const copy = async (text: string) => {
@@ -622,17 +654,16 @@ export function App({
   };
   const removeCanvas = (target: { id: string; title: string }) => {
     setConfirmAction({
-      message: t(
-        'Excluir "{title}" e todas as suas versões da biblioteca? Não é possível desfazer.',
-        { title: target.title },
-      ),
+      message: t('Excluir "{title}" e todas as suas versões da biblioteca? Não é possível desfazer.', {
+        title: target.title,
+      }),
       confirmLabel: t("Excluir"),
       danger: true,
       run: async () => {
         try {
           await api(`/canvases/${encodeURIComponent(target.id)}`, {}, "DELETE");
           if (canvas?.id === target.id) {
-            setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }));
+            setWorkspace((w) => ({ ...w, canvas: null, revision: 0, draft_token: undefined }));
             resetHistory(null);
           }
           setNotice(t("Canvas excluído da biblioteca."));
@@ -687,7 +718,7 @@ export function App({
       const r = await api<CanvasRecord>("/canvases", raw);
       setCanvasOnly(compact);
       resetHistory(r.canvas);
-      setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision }));
+      setWorkspace((w) => ({ ...w, canvas: r.canvas, revision: r.revision, draft_token: undefined }));
       await refreshLists();
     } catch (e) {
       fail(e);
@@ -709,12 +740,20 @@ export function App({
     sample: CanvasData["blocks"][number],
     interaction?: NonNullable<CanvasData["state"]>[string],
   ) => {
-    const block = { ...structuredClone(sample), id: "b-" + crypto.randomUUID() };
+    addBlocks([sample], interaction);
+  };
+  const addBlocks = (
+    samples: CanvasData["blocks"],
+    interaction?: NonNullable<CanvasData["state"]>[string],
+  ) => {
+    if (!loaded || busy || !samples.length || samples.length + (canvas?.blocks.length ?? 0) > 32) return;
+    const blocks = samples.map((b) => ({ ...structuredClone(b), id: "b-" + crypto.randomUUID() }));
+    const block = blocks[0];
     const state = interaction
       ? { ...canvas?.state, [block.id]: structuredClone(interaction) }
       : canvas?.state;
     if (canvas) {
-      setCanvas({ ...canvas, state, blocks: [...canvas.blocks, block] });
+      setCanvas({ ...canvas, state, blocks: [...canvas.blocks, ...blocks] });
     } else {
       const created: CanvasData = {
         schema_version: "1.0",
@@ -722,17 +761,22 @@ export function App({
         title: t("Meu canvas"),
         description: t("Exemplos do catálogo Atlas com dados ilustrativos."),
         state,
-        blocks: [block],
+        blocks,
       };
       setWorkspace((w) => ({
         ...w,
         revision: 0,
+        draft_token: undefined,
         canvas: created,
       }));
       resetHistory(created);
     }
     setCanvasOnly(compact);
-    setNotice(t("Bloco adicionado ao canvas: {title}", { title: block.title }));
+    setNotice(
+      blocks.length === 1
+        ? t("Bloco adicionado ao canvas: {title}", { title: block.title })
+        : t("{n} blocos adicionados ao canvas.", { n: blocks.length }),
+    );
   };
 
   return (
@@ -744,11 +788,7 @@ export function App({
       style={height ? ({ "--atlas-height": height + "px" } as React.CSSProperties) : undefined}
     >
       {narrow && sidebar && (
-        <div
-          className="sidebar-backdrop"
-          aria-hidden="true"
-          onClick={() => setSidebar(false)}
-        />
+        <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setSidebar(false)} />
       )}
       <Sidebar
         view={view}
@@ -799,11 +839,7 @@ export function App({
               >
                 {confirmAction.confirmLabel}
               </button>
-              <button
-                type="button"
-                className="btn small ghost"
-                onClick={() => setConfirmAction(null)}
-              >
+              <button type="button" className="btn small ghost" onClick={() => setConfirmAction(null)}>
                 {t("Cancelar")}
               </button>
             </div>
@@ -875,7 +911,9 @@ export function App({
             {view === "catalog" && (
               <React.Suspense fallback={<p role="status">{t("Carregando catálogo…")}</p>}>
                 <BlockCatalog
-                  disabled={busy || (canvas?.blocks.length ?? 0) >= 32}
+                  disabled={!loaded || busy || (canvas?.blocks.length ?? 0) >= 32}
+                  remaining={32 - (canvas?.blocks.length ?? 0)}
+                  onCombine={(blocks) => addBlocks(blocks)}
                   onAdd={addBlock}
                 />
               </React.Suspense>
@@ -889,7 +927,9 @@ export function App({
                   setDraft(prompt);
                   promptElement.current?.focus();
                 }}
-                openExample={openExample}
+                openExample={(i) => openSample(examples[i])}
+                openSample={openSample}
+                browse={() => go("catalog")}
               />
             )}
             {view === "chat" && (
@@ -904,13 +944,10 @@ export function App({
                 scroller={scroller}
                 onScroll={() => {
                   const el = scroller.current;
-                  if (el)
-                    followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                  if (el) followBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
                 }}
                 rename={(title) => void rename(title)}
-                exportChat={() =>
-                  current && download("atlas-conversa.json", { ...current, messages })
-                }
+                exportChat={() => current && download("atlas-conversa.json", { ...current, messages })}
                 remove={remove}
                 copy={(text) => void copy(text)}
                 reuse={setDraft}
@@ -939,9 +976,7 @@ export function App({
                   setWorkspace((w) => ({ ...w, locale: value }));
                   setLocale(detectLocale(value));
                 }}
-                recheck={() =>
-                  void api<Status>("/status?force=true").then(setStatus).catch(fail)
-                }
+                recheck={() => void api<Status>("/status?force=true").then(setStatus).catch(fail)}
               />
             )}
             {(view === "home" || view === "chat") && (
@@ -976,6 +1011,7 @@ export function App({
           </div>
           {canvas && (
             <CanvasPane
+              api={api}
               key={canvas.id}
               canvas={canvas}
               baseCanvas={baselineCanvas ?? canvas}
@@ -1004,7 +1040,7 @@ export function App({
               save={() => void save()}
               close={() => {
                 canvasLoad.current++;
-                setWorkspace((w) => ({ ...w, canvas: null, revision: 0 }));
+                setWorkspace((w) => ({ ...w, canvas: null, revision: 0, draft_token: undefined }));
                 resetHistory(null);
               }}
               remove={() => removeCanvas({ id: canvas.id, title: canvas.title })}

@@ -20,7 +20,7 @@
   overflow: visible;
   overflow-x: clip;
 }
-.atlas-app .atlas-block:has([aria-expanded="true"]) {
+.atlas-app .atlas-block:has(> .block-tools .block-menu-wrap > [aria-expanded="true"]) {
   overflow: visible;
   z-index: 12;
 }
@@ -364,7 +364,7 @@
   background: var(--atlas-surface-2);
   overflow: visible;
 }
-.atlas-app.atlas-inline:has([aria-expanded="true"]) {
+.atlas-app.atlas-inline:has(.atlas-menu) {
   overflow: visible;
   z-index: 12;
 }

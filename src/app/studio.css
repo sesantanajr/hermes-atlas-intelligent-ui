@@ -1,0 +1,276 @@
+.atlas-shell .at-canvas-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.atlas-shell .at-canvas-heading .canvas-eyebrow {
+  margin-inline-end: auto;
+}
+.atlas-shell .at-studio {
+  width: min(640px, 95vw);
+  max-height: 90dvh;
+  padding: 0;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--atlas-menu-shadow);
+}
+.atlas-shell .at-studio::backdrop {
+  background: var(--atlas-overlay);
+  backdrop-filter: blur(5px);
+}
+.atlas-shell .at-studio :is(header, footer) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.atlas-shell .at-editor {
+  padding: clamp(16px, 3vw, 26px);
+  display: grid;
+  gap: 18px;
+}
+.atlas-shell .at-editor :is(fieldset, label) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.atlas-shell .at-editor fieldset {
+  gap: 16px;
+}
+.atlas-shell .at-editor .at-check {
+  display: flex;
+  align-items: center;
+}
+.atlas-shell .at-editor :is(input:not([type="checkbox"]), textarea),
+.atlas-shell .at-stage select {
+  color: var(--text);
+  line-height: 1.5;
+  font-weight: 400;
+  background: var(--atlas-surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  width: 100%;
+  font-size: 14px;
+}
+.atlas-shell .at-editor .at-code {
+  font: 13px/1.55 var(--atlas-mono);
+  tab-size: 2;
+  resize: vertical;
+}
+.atlas-shell .at-editor footer {
+  justify-content: flex-end;
+}
+.atlas-shell .at-editor [role="alert"] {
+  white-space: pre-line;
+  color: var(--atlas-danger);
+}
+.atlas-shell .at-presentation {
+  width: min(1150px, 97vw);
+  height: 90dvh;
+  background: var(--atlas-bg);
+}
+.atlas-shell .at-stage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.atlas-shell .at-stage :is(header, footer) {
+  padding: 12px 20px;
+  background: var(--surface);
+}
+.atlas-shell .at-stage header {
+  border-bottom: 1px solid var(--line);
+}
+.atlas-shell .at-stage footer {
+  border-top: 1px solid var(--line);
+  justify-content: center;
+}
+.atlas-shell .at-stage select {
+  max-width: 28rem;
+  min-width: 0;
+}
+.atlas-shell .at-stage-body {
+  overflow: auto;
+  padding: clamp(12px, 3vw, 34px);
+  display: grid;
+  align-items: safe center;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+}
+.atlas-shell .at-stage-body .canvas-grid {
+  min-width: 0;
+  width: min(100%, 940px);
+  margin: auto;
+}
+.atlas-shell .at-stage-body .atlas-block {
+  padding: clamp(15px, 3vw, 36px);
+  border-radius: 20px;
+}
+.atlas-shell .at-stage-body .atlas-block > h3 {
+  font-size: clamp(20px, 2.6vw, 32px);
+  margin-bottom: 1em;
+  letter-spacing: -0.025em;
+}
+.atlas-shell .at-stage-body .atlas-block.metric > strong {
+  font-size: clamp(36px, 6vw, 84px);
+}
+
+.atlas-shell .welcome {
+  container: welcome / inline-size;
+}
+.atlas-shell .at-start {
+  margin-top: 22px;
+  padding: clamp(14px, 3cqw, 28px);
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 44%);
+  gap: 4%;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--green) 15%, var(--line));
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      ellipse at 95% 0%,
+      color-mix(in srgb, var(--atlas-series-1) 13%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(120deg, var(--surface), color-mix(in srgb, var(--green) 6%, var(--surface)));
+  box-shadow: var(--atlas-shadow-sm);
+}
+.atlas-shell .at-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  color: var(--green);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 650;
+}
+.atlas-shell .at-start h2 {
+  margin: 12px 0 6px;
+  font-size: clamp(22px, 3.2cqw, 30px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.atlas-shell .at-start p {
+  color: var(--muted);
+  max-width: 43ch;
+}
+.atlas-shell .at-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.atlas-shell .at-chart {
+  background: var(--surface);
+  color: var(--muted);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: var(--atlas-shadow);
+  font-size: 12px;
+}
+.atlas-shell .at-chart strong {
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  margin-right: 0.2em;
+}
+.atlas-shell .at-chart span {
+  color: var(--atlas-series-1);
+  float: right;
+  font-weight: 600;
+}
+.atlas-shell .at-chart > svg {
+  display: block;
+  color: var(--green);
+  width: 100%;
+  max-height: 150px;
+  margin: 7px auto 0;
+}
+.atlas-shell .at-weeks {
+  display: flex;
+  justify-content: space-between;
+  gap: 1px;
+}
+.atlas-shell .at-weeks button {
+  padding: 5px 0;
+  flex: 1;
+  border-radius: 7px;
+  min-width: 0;
+  font-size: 11px;
+}
+.atlas-shell .at-weeks button:hover {
+  background: var(--atlas-surface-2);
+}
+.atlas-shell .at-weeks button[aria-pressed="true"] {
+  background: var(--atlas-accent-soft);
+  color: var(--green);
+  font-weight: 700;
+}
+.atlas-shell .welcome .suggestions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+.atlas-shell .welcome .suggestions button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.atlas-shell .suggestions button:nth-child(2) span {
+  color: var(--atlas-series-1);
+  background: var(--atlas-positive-soft);
+}
+.atlas-shell .suggestions button:nth-child(3) span {
+  color: var(--atlas-series-3);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.atlas-shell .suggestions button:nth-child(4) span {
+  color: var(--atlas-series-2);
+  background: var(--atlas-warning-soft);
+}
+@container welcome (max-width:760px) {
+  .atlas-shell .welcome .suggestions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container welcome (max-width:620px) {
+  .atlas-shell .at-start {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .atlas-shell .at-chart {
+    min-width: 0;
+  }
+  .atlas-shell .at-chart > svg {
+    max-height: 132px;
+  }
+  .atlas-shell .welcome .suggestions button {
+    padding: 12px;
+    font-size: 13px;
+  }
+}
+@container welcome (max-width:370px) {
+  .atlas-shell .welcome .suggestions small {
+    display: none;
+  }
+  .atlas-shell .at-start-actions .btn {
+    width: 100%;
+  }
+  .atlas-shell .at-chart span {
+    display: block;
+    float: none;
+  }
+}
+.atlas-app .at-stage-body .atlas-block.w-full {
+  grid-column: 1/-1;
+}

@@ -5,6 +5,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as
 
 ## [2.0.0] - 2026-12-20
 
+- Galeria local com as nove categorias, busca global e exportação de JSON importável. Gere a página com `npm run gallery`.
+- Estúdio com modelo de sete blocos, seleção em lote, edição validada de dados e metadados, duplicação, exclusão com confirmação e modo de apresentação.
+- O Desktop reinicializa o estado ao mudar de conexão ou perfil. O estúdio acompanha rascunhos da conversa e preserva edições feitas durante uma gravação.
+- Nova matriz de integração das versões oficiais 1.0.0 a 1.0.7 do Hermes Agent.
 - Catálogo com 80 blocos. Tabela dinâmica, gráfico antes/depois e matriz de decisão compartilham os dados da tela com CSV, Markdown e o agente.
 - O painel do Desktop passa por contêineres sem caixa ao medir a altura. Créditos a Apostol Apostolov pelas contribuições #10 e #12 sobre idioma e dimensionamento.
 - A versão para Desktop reutiliza trechos de CSS e o build exige o limite de 512 KiB.

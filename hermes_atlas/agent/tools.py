@@ -183,10 +183,10 @@ class Toolbox:
                     "present": (f"The canvas is saved. If the user is in Hermes Desktop or the Atlas chat, write this "
                                 f"line by itself to show it: {line} Otherwise summarise it in plain text.")}
 
-    def _after_update(self, store, record, kwargs, expected):
+    def _after_update(self, store, record, kwargs, expected, open_token=None):
         """A saved revision remains successful if its open workspace needs refreshing."""
         try:
-            store.sync_after_save(record, previous_revision=expected)
+            store.sync_after_save(record, previous_revision=expected, expected_open_token=open_token)
         except Exception as exc:
             logger.warning("Atlas workspace refresh unavailable after save (%s)", type(exc).__name__)
             return {**self._saved(store, record, kwargs, "updated"), "refresh_required": True}
@@ -267,7 +267,7 @@ class Toolbox:
     def _prepare(self, data, kwargs):
         from . import intent, thumbnails
         prepared = canvas_ops.normalize_canvas_input(data)
-        turn = kwargs.get("user_message") or kwargs.get("message")
+        turn = kwargs.get("user_message") or kwargs.get("message") or kwargs.get("user_task")
         if not self.settings.auto_thumbnails or (isinstance(turn, str) and intent.offline_requested(turn)):
             return prepared
         return thumbnails.enrich_canvas_thumbnails(prepared, inline_data_uri=self.settings.inline_thumbnails)
@@ -311,7 +311,7 @@ class Toolbox:
         patched = self._prepare(canvas_ops.apply_operations(base, args.get("operations")), kwargs)
         canvas = canvas_ops.validate(patched)
         record = _save(store, canvas, expected, consume_draft=True, **guards)
-        return self._after_update(store, record, kwargs, expected)
+        return self._after_update(store, record, kwargs, expected, guards.get("expected_open_token"))
 
     def get(self, args, **kwargs):
         canvas_id = _canvas_id(args.get("id"))

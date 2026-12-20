@@ -7,7 +7,7 @@ deste repositório (aba **Security → Report a vulnerability**). Não abra uma 
 
 ## O que o Atlas protege, e como
 
-**O modelo não executa código na sua tela.** Um canvas é JSON declarativo validado contra 77
+**O modelo não executa código na sua tela.** Um canvas é JSON declarativo validado contra 80
 tipos fechados: campos desconhecidos são recusados, não há HTML, script, fórmulas livres nem
 estilos arbitrários. O renderizador GFM próprio (`SafeMarkdown`) descarta HTML bruto e transforma
 imagens externas em rótulos de texto inertes. Fórmulas de calculadora são operações enumeradas,

@@ -7,6 +7,11 @@
  * A string is listed once, under the first file that shows it.
  */
 export const enBlocks: Record<string, string> = {
+  "Editar bloco": "Edit block",
+  "Inserir seleção ({n})": "Insert selection ({n})",
+  "Selecionar {label}": "Select {label}",
+  "Duplicar bloco": "Duplicate block",
+  "Remover bloco": "Remove block",
   "Tabela dinâmica": "Pivot table",
   "Antes e depois": "Before and after",
   "Matriz de decisão": "Decision matrix",

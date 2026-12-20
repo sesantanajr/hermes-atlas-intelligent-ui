@@ -1,4 +1,10 @@
-# Atualizar e Migrar (`1.4.0`)
+# Atualizar e migrar para a versão 2.0.0
+
+O nome `atlas-intelligent-ui` permanece o mesmo desde a 1.1. Os 77 tipos anteriores continuam aceitos. Um leitor anterior à 2.0 pode recusar um documento que use `pivot`, `dumbbell` ou `scorecard`. Para compartilhar com leitores antigos, exporte HTML ou Markdown. Faça uma cópia da biblioteca antes de mudar de versão.
+
+Para uma instalação do repositório oficial, `hermes plugins update atlas-intelligent-ui` acompanha a versão publicada na origem configurada. Confira a versão com `hermes plugins doctor atlas-intelligent-ui --ci`. Se estiver avaliando um pacote local, siga o guia incluído nele.
+
+## Histórico de migração da versão 1.4
 
 **Seus canvases continuam.** O formato de canvas (`schema_version` 1.0) e todos os **77 tipos de bloco** são retrocompatíveis. Desde a `1.1`, o nome do plugin no Hermes é **`atlas-intelligent-ui`**.
 

@@ -283,6 +283,7 @@ describe("1.2.1 deep evolution — tabular, dates, SafeMarkdown, embed, workspac
     const sent: string[] = [];
     render(
       <CanvasPane
+        api={vi.fn()}
         canvas={edited}
         baseCanvas={base}
         revision={1}

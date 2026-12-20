@@ -2,26 +2,39 @@
 
 # Atlas Intelligent UI
 
-**Turn AI replies into ChatGPT-grade editorial curations, unclipped rankings, live dashboards, editable tables, schedules, and interactive mini-apps — with 100% of features active by default and automatic round-trip sync back to the agent.**
+**Build and edit dashboards, tables, timelines and mini-apps inside Hermes. The agent can read your canvas edits and carry on from there.**
 
-**🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[🧩 77 Blocks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** · **[📋 Changelog](CHANGELOG.md)**
+**🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[80 blocks](skills/canvas/references/shapes.md)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.7.0-0b7a5c)
-![Catalogue](https://img.shields.io/badge/catalogue-77%20blocks-0f766e)
-[![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
-![Features: 100% on by default](https://img.shields.io/badge/features-100%25%20on%20by%20default-0284c7)
-![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
+![Version](https://img.shields.io/badge/version-2.0.0-0b7a5c)
+![Catalogue](https://img.shields.io/badge/catalogue-80%20blocks-0f766e)
+[![Hermes Agent 1.0.0–1.0.7](https://img.shields.io/badge/Hermes%20Agent-1.0.0%20to%201.0.7-1f2937)](docs/COMPATIBILITY.md)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none%20%28Hermes%20core%29-555)
 [![MIT Licence](https://img.shields.io/badge/licence-MIT-64748b)](LICENSE)
 
 ---
 
+## Try Atlas 2.0
+
+To explore all 80 blocks offline, run `npm ci` followed by `npm run gallery` in the source checkout. Open `work/atlas-gallery.html` and download a category as JSON to import it into the Atlas library. The gallery uses Portuguese sample data.
+
+Open **Atlas → Discover → Open template**. The sample covers eight weeks of fictional production data. Compare deliveries with targets, transpose the pivot table, adjust decision weights and tick a task. Save a revision, choose **Present** and navigate all seven blocks with the arrow keys.
+
+- Select **Combine blocks**, then search by name or type. Selections keep their order across searches. Each canvas holds up to 32 blocks.
+- Edit, duplicate or remove a block from its menu. The JSON editor validates changes before applying them. Use undo to recover earlier local edits.
+- Group repeated entries with `pivot`, compare two measurements with `dumbbell` or rank alternatives with `scorecard`. Table exports respect your choices.
+- Opening the latest revision in the library picks up the inline draft. If another window changed the draft, export your work as JSON before reopening the latest version.
+
+All 80 types are available when Atlas is enabled. Hermes controls plugin and Desktop activation. See the [tested versions and limits](docs/COMPATIBILITY.md) and [block shapes](skills/canvas/references/shapes.md).
+
+![Atlas 2.0 template and live chart in Portuguese](docs/screenshots/studio-2.png)
+
 ## What does Atlas Intelligent UI do?
 
 In standard AI chats, complex answers collapse into walls of static prose, broken external poster URLs, or truncated tables. Whenever you tweak a number, tick off completed steps, reprioritise risks, or test a budget scenario, you have to re-explain your edits in text.
 
-**Atlas Intelligent UI 1.7.0** offers 77 block types for compatible Hermes and Atlas chats. The agent selects blocks according to the request and presentation settings.
+**Atlas Intelligent UI 2.0.0** offers 80 block types for compatible Hermes and Atlas chats. The agent selects blocks according to the request and presentation settings.
 
 1. **Ask naturally** — *"Best 2026 movies released so far"*, *"Compare Claude vs GPT-5 vs Gemini"*, or *"Build a Q4 Microsoft 365 rollout dashboard with KPIs, weekly pace vs. target, wave schedule, department costs, and cutover risks"*.
 2. **Block selection** — the plugin suggests a concise layout. Use `atlas_components(format="index")` to discover block names by category.
@@ -32,7 +45,7 @@ In standard AI chats, complex answers collapse into walls of static prose, broke
 flowchart LR
   U["You ask in chat"] --> H["pre_llm_call Hook<br/>(Proactive Intent + Live Search + Draft Diffs)"]
   H --> A["Hermes Agent v1.0"]
-  A -- "atlas_render / atlas_update (77 Blocks + 4-Stage Inline Posters)" --> C["Unclipped Interactive Canvas"]
+  A -- "atlas_render / atlas_update (80 Blocks + 4-Stage Inline Posters)" --> C["Unclipped Interactive Canvas"]
   C -- "Edits, notes, table cells, progress & selections" --> S[("SQLite WAL Library + Live Draft")]
   S -- "Compact diff + atlas_get (0 base64 tokens)" --> H
 ```
@@ -68,7 +81,7 @@ Charts, maps, study guides, workflows and research receive targeted suggestions.
 
 ## Quick Install & Updating
 
-Requires **Hermes Agent `0.21.0+`** (fully validated on **Hermes Agent `v1.0.0`**). All UI bundles ship pre-built in Git — zero `npm` or extra Python packages required.
+The manifest requires Hermes Agent `0.21.0` or later. Integration tests cover `1.0.0` through `1.0.7`. The interfaces ship prebuilt and require no Node installation to run.
 
 ```sh
 # Install directly from GitHub (or Hermes Plugin Catalog)
@@ -77,7 +90,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Optional) Install on additional Hermes profiles — always use a real install per profile, never symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Update existing installations to v1.7.0
+# Update from the configured source once 2.0.0 is published there
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 
@@ -94,9 +107,9 @@ hermes atlas doctor --live
 
 ## Real Product Showcase Across Surfaces
 
-### 1. Hermes Web Dashboard, Desktop Page & 77-Block Catalogue
+### 1. Hermes Web Dashboard, Desktop Page & 80-Block Catalogue
 
-One React codebase adapts natively to every host's theme tokens — light or dark, English or Portuguese — showing live connection status, recent chats, the saved library, and an interactive 77-block catalogue:
+One React codebase adapts natively to every host's theme tokens — light or dark, English or Portuguese — showing live connection status, recent chats, the saved library, and an interactive 80-block catalogue:
 
 | Hermes Web Dashboard (light theme, English, `v1.4.0`) | Hermes Desktop `/atlas` Page (dark theme, `v1.4.0`) |
 | --- | --- |
@@ -131,9 +144,9 @@ In framed chat clients, `::atlas{…}` mounts a sandboxed `iframe` (`sandbox="al
 
 ---
 
-## The 9 Categories & 77 Block Types
+## The 9 Categories & 80 Block Types
 
-The **21 blocks marked with `*`** carry full bidirectional user state read by `atlas_get` and summarised automatically in plain language. Browse schemas and examples in the **[English 77-Block Catalogue Wiki](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue)** and [`skills/canvas/references/shapes.md`](skills/canvas/references/shapes.md).
+Blocks marked with `*` retain choices for the agent. See the [current catalogue reference](skills/canvas/references/shapes.md).
 
 | Category | Count | Block types (`type`) |
 | --- | :---: | --- |
@@ -141,7 +154,7 @@ The **21 blocks marked with `*`** carry full bidirectional user state read by `a
 | **Layout & organisation** (`layout`) | 7 | `tabs`, `accordion`, `cards`, `columns`, `carousel`, `steps_list`*, `table`* |
 | **Forms** (`forms`) | 8 | `form`*, `short_answer`*, `long_answer`*, `number_input`*, `date_picker`*, `date_range`*, `single_choice`*, `multi_choice`* |
 | **Interactive controls** (`controls`) | 10 | `checklist`*, `checklist_group`*, `flashcards`*, `toggle`*, `slider`*, `rating`*, `segmented`*, `poll`*, `quiz`*, `timer` |
-| **Data visualisation** (`data`) | 18 | `metric`, `chart`, `series`, `donut`, `pie`, `scatter`, `bubble`, `radar`, `heatmap`, `histogram`, `waterfall`, `funnel`, `gauge`, `progress`, `sparkline`, `ranking`, `treemap`, `dashboard` |
+| **Data visualisation** (`data`) | 21 | `metric`, `chart`, `series`, `donut`, `pie`, `scatter`, `bubble`, `radar`, `heatmap`, `histogram`, `waterfall`, `funnel`, `gauge`, `progress`, `sparkline`, `ranking`, `treemap`, `dashboard`, `pivot`*, `dumbbell`*, `scorecard`* |
 | **Media & visual** (`media`) | 5 | `image`, `gallery`, `video`, `audio`, `diagram` |
 | **Connected info** (`info`) | 10 | `map`, `places`, `route`, `product`*, `collection`*, `entity`, `bibliography`, `glossary`, `timeline`, `comparison` |
 | **Apps & documents** (`apps`) | 6 | `document`*, `code`, `calculator`*, `kanban`*, `decision_tree`*, `budget_planner`* |
@@ -189,7 +202,7 @@ The **21 blocks marked with `*`** carry full bidirectional user state read by `a
 
 | Tool | Purpose |
 | --- | --- |
-| `atlas_components` | Lists all 77 blocks, filters by category, searches bilingually with synonyms, or returns compact `shape` signatures (~93% smaller than raw JSON Schema) + examples for up to 6 types. |
+| `atlas_components` | Lists all 80 blocks, filters by category, searches bilingually with synonyms, or returns compact `shape` signatures (~93% smaller than raw JSON Schema) + examples for up to 6 types. |
 | `atlas_render` | Auto-enriches missing/broken `collection` & `entity` posters in 4 stages, normalises aliases, validates and stores revision `1` (up to 32 blocks), returning surface-aware delivery guidance. |
 | `atlas_update` | Applies up to 40 atomic operations (`patch_block`, `add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) while preserving live user drafts (`live_state`). |
 | `atlas_get` | Reads a canvas (`full`, `outline`, or `text`) merged with the user's current state (stripping inline base64 posters to `[inline-poster]` so `0` tokens are wasted). |
