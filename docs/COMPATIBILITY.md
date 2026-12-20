@@ -4,7 +4,7 @@ O Atlas 2.0.0 mantém o identificador `atlas-intelligent-ui`, o requisito declar
 
 ## Verificação da série 1.0
 
-Os testes locais usam o código oficial das tags do [Hermes Agent](https://github.com/NousResearch/hermes-agent/tags) em perfis descartáveis no Windows, com Python 3.14. Os oito testes utilizam o mesmo ambiente de dependências de núcleo da versão 1.0.7. A [matriz de integração](../.github/workflows/hermes-1.yml) configura cada tag separadamente em Linux.
+Os testes locais usam o código oficial das tags do [Hermes Agent](https://github.com/NousResearch/hermes-agent/tags) em perfis descartáveis no Windows, com Python 3.14. As oito primeiras tags usam o mesmo ambiente de dependências de núcleo da versão 1.0.7. A tag 1.0.8 também foi verificada em um ambiente separado com as dependências declaradas na própria tag. A [matriz de integração](../.github/workflows/hermes-1.yml) configura cada tag separadamente em Linux.
 
 | Tag | Commit do Hermes | Validação, diagnóstico e teste funcional |
 |---|---|---|
@@ -16,6 +16,7 @@ Os testes locais usam o código oficial das tags do [Hermes Agent](https://githu
 | [v1.0.5](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.5) | `e84079c3` | Passaram |
 | [v1.0.6](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6) | `bfc3c81c` | Passaram |
 | [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7) | `364f6582` | Passaram |
+| [v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) | `a6a70598` | Passaram |
 
 O comando `plugins validate` recebe o diretório instalado. O `plugins doctor` recebe o identificador. O [teste funcional](../tests/check_hermes.py) usa o registro real de ferramentas, o hook `pre_llm_call` e o RPC do plugin. Ele cria quatro canvases de 20 blocos, valida os documentos, grava interações, confere uma nova revisão e exporta HTML. Também verifica que o Hermes copiou o pacote do Desktop sem alterar os bytes. Os imports internos do host ficam restritos ao teste.
 

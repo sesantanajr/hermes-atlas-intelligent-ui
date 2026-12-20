@@ -2,6 +2,7 @@ name: Hermes 1.0 compatibility
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: [v1.0.0, v1.0.1, v1.0.2, v1.0.3, v1.0.4, v1.0.5, v1.0.6, v1.0.7]
+        tag: [v1.0.0, v1.0.1, v1.0.2, v1.0.3, v1.0.4, v1.0.5, v1.0.6, v1.0.7, v1.0.8]
     env:
       HERMES_HOME: ${{ github.workspace }}/hermes-home
       ATLAS_TEST_HOME: ${{ github.workspace }}/hermes-home

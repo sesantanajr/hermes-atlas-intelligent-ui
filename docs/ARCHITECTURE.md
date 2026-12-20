@@ -14,10 +14,10 @@ flowchart LR
     H --> S
   end
   subgraph Hosts["Interfaces"]
-    D["Extensão do Desktop<br/>desktop/plugin.js (494 KB)"]
-    B["Aba do dashboard<br/>dashboard/dist (379 KB)"]
+    D["Extensão do Desktop<br/>desktop/plugin.js (478 KiB)"]
+    B["Aba do dashboard<br/>dashboard/dist/index.js (403 KiB)"]
     A["App independente<br/>hermes atlas serve"]
-    V["Página exportada / Quadro<br/>viewer.html (593 KB)"]
+    V["Página exportada / Quadro<br/>viewer.html (605 KiB)"]
   end
   R["API do plugin<br/>/api/plugins/atlas-intelligent-ui"] --> S
   D -- "RPC / ctx.rest" --> R
@@ -35,7 +35,7 @@ flowchart LR
 | `skills/canvas/SKILL.md` + `references/shapes.md` | A skill `atlas-intelligent-ui:canvas` e a referência rápida com as assinaturas de todos os **80 blocos**. |
 | `hermes_atlas/` | O pacote Python (abaixo). |
 | `dashboard/manifest.json`, `dashboard/plugin_api.py`, `dashboard/dist/` | A aba **Atlas** do dashboard e as rotas `/api/plugins/atlas-intelligent-ui/…`, que servem também o Desktop. |
-| `desktop/plugin.js` | A extensão do Desktop e do Webapp: um único módulo ES (`494 KB`, abaixo do teto de `512 KiB`). |
+| `desktop/plugin.js` | A extensão do Desktop e do Webapp: um único módulo ES (`478 KiB`, abaixo do teto de `512 KiB`). |
 | `src/` | O código TypeScript/React de todas as interfaces. Os bundles gerados ficam versionados, então instalar pelo Git não exige Node. |
 
 ### O pacote `hermes_atlas`

@@ -6,7 +6,7 @@ reproduzem o carregamento do plugin pelo Hermes.
 
 ```sh
 npm ci
-python -m pip install pydantic fastapi httpx uvicorn Pillow pytest
+python -m pip install pydantic fastapi httpx uvicorn Pillow pytest PyYAML
 ```
 
 ## Compilar
@@ -17,8 +17,8 @@ npm run build
 
 Roda, em ordem: `tsc`, o catálogo (`hermes_atlas/catalog.json` a partir de
 `src/blocks/catalogData.ts`), o app independente (Vite, em `hermes_atlas/static/`), os bundles do
-Hermes (`scripts/build.mjs`: `dashboard/dist/` `379 KB`, `desktop/plugin.js` `494 KB` e
-`hermes_atlas/assets/viewer.html` `593 KB`) e as verificações dos bundles (`scripts/check-bundles.mjs`).
+Hermes (`scripts/build.mjs`: `dashboard/dist/index.js` `403 KiB`, `desktop/plugin.js` `478 KiB` e
+`hermes_atlas/assets/viewer.html` `605 KiB`) e as verificações dos bundles (`scripts/check-bundles.mjs`).
 
 **Os arquivos gerados são versionados**, porque `hermes plugins install` clona o repositório e não
 compila nada. Rode `npm run build` antes de cada commit que mexe em `src/`; o CI falha se os

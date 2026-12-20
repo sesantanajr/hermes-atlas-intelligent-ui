@@ -7,9 +7,10 @@
 **🇺🇸 English** · **[🇧🇷 Ler em Português](README.pt-BR.md)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[80 blocks](skills/canvas/references/shapes.md)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
+[![Hermes 1.0.x](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/hermes-1.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/hermes-1.yml)
 ![Version](https://img.shields.io/badge/version-2.0.0-0b7a5c)
 ![Catalogue](https://img.shields.io/badge/catalogue-80%20blocks-0f766e)
-[![Hermes Agent 1.0.0–1.0.7](https://img.shields.io/badge/Hermes%20Agent-1.0.0%20to%201.0.7-1f2937)](docs/COMPATIBILITY.md)
+[![Hermes Agent 1.0.0–1.0.8](https://img.shields.io/badge/Hermes%20Agent-1.0.0%20to%201.0.8-1f2937)](docs/COMPATIBILITY.md)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none%20%28Hermes%20core%29-555)
 [![MIT Licence](https://img.shields.io/badge/licence-MIT-64748b)](LICENSE)
 
@@ -17,7 +18,9 @@
 
 ## Try Atlas 2.0
 
-To explore all 80 blocks offline, run `npm ci` followed by `npm run gallery` in the source checkout. Open `work/atlas-gallery.html` and download a category as JSON to import it into the Atlas library. The gallery uses Portuguese sample data.
+**[Download the interactive 80-block gallery](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/releases/download/v2.0.0/Atlas-2.0.0-Galeria.html)** · [Release 2.0.0 and downloads](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/releases/tag/v2.0.0)
+
+Open the downloaded HTML in a browser. This Portuguese gallery works offline and exports JSON for the Atlas library.
 
 Open **Atlas → Discover → Open template**. The sample covers eight weeks of fictional production data. Compare deliveries with targets, transpose the pivot table, adjust decision weights and tick a task. Save a revision, choose **Present** and navigate all seven blocks with the arrow keys.
 
@@ -81,7 +84,7 @@ Charts, maps, study guides, workflows and research receive targeted suggestions.
 
 ## Quick Install & Updating
 
-The manifest requires Hermes Agent `0.21.0` or later. Integration tests cover `1.0.0` through `1.0.7`. The interfaces ship prebuilt and require no Node installation to run.
+The manifest requires Hermes Agent `0.21.0` or later. Integration tests cover `1.0.0` through `1.0.8`. The interfaces ship prebuilt and require no Node installation to run.
 
 ```sh
 # Install directly from GitHub (or Hermes Plugin Catalog)
@@ -90,7 +93,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Optional) Install on additional Hermes profiles — always use a real install per profile, never symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Update from the configured source once 2.0.0 is published there
+# Update from the configured source
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 
@@ -244,7 +247,7 @@ hermes plugins config atlas-intelligent-ui
 - **No self-updating code & no credential-file reads:** Never fetches executable code and never reads `.env` or `auth.json` files. Inside Hermes, settings and keys are read exclusively through `agent.secret_scope.get_secret` and Hermes's authenticated Desktop/Dashboard transports.
 - **Stored data & writes:** Canvases, revisions (`256 KB` prose cap, up to `768 KB` with validated inline posters), live user drafts (`live_state`), and session bindings live per profile in SQLite (`WAL`) under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db`. `atlas_export` writes `.html`, `.md`, or `.json` files under `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/` (retaining the 60 most recent files).
 - **Reads outside plugin data:** `atlas_resources` (disableable via `resources_tool: false`) reads local disk, memory, swap, CPU count, load averages, and uptime (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `os.statvfs`). `hermes atlas doctor` reads `config.yaml` and sibling profile `plugin.yaml` / `.install-metadata.json` files strictly read-only.
-- **Hermes surfaces & user-gated actions:** Registers 7 tools (`atlas_*`), 1 `pre_llm_call` hook (proactive visual/freshness routing + one-shot user-edit diffs), `/atlas`, `hermes atlas`, a Desktop renderer + `/atlas` route (`desktop/plugin.js`, `494 KB`), a Web Dashboard tab + `/api/plugins/atlas-intelligent-ui/` routes, and an allowlisted in-process Gateway RPC handler (`plugin.atlas-intelligent-ui.http`). Canvas buttons and forms never execute code or auto-send chat messages — they stage plain text in your composer for review.
+- **Hermes surfaces & user-gated actions:** Registers 7 tools (`atlas_*`), 1 `pre_llm_call` hook (proactive visual/freshness routing + one-shot user-edit diffs), `/atlas`, `hermes atlas`, a Desktop renderer + `/atlas` route (`desktop/plugin.js`, `478 KiB`), a Web Dashboard tab + `/api/plugins/atlas-intelligent-ui/` routes, and an allowlisted in-process Gateway RPC handler (`plugin.atlas-intelligent-ui.http`). Canvas buttons and forms never execute code or auto-send chat messages — they stage plain text in your composer for review.
 - **Optional standalone server:** Owner-run `hermes atlas serve` starts a loopback-only (`127.0.0.1`) FastAPI web app protected by a per-start 256-bit random access token.
 
 ---
@@ -258,7 +261,7 @@ hermes plugins config atlas-intelligent-ui
 | [Installation & Quick Start](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Installation-and-Quick-Start) | [Instalação e Início Rápido](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Instalacao-e-Inicio-Rapido) | [Tools (`TOOLS.md`)](docs/TOOLS.md) |
 | [Surfaces: Hermes & Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Surfaces-Hermes-and-Atlas) | [Superfícies: Hermes e Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Superficies-Hermes-e-Atlas) | [Security (`SECURITY.md`)](docs/SECURITY.md) |
 | [Interactivity & Exports](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Interactivity-and-Exports) | [Interatividade e Exportação](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Interatividade-e-Exportacao) | [Migration & Upgrades (`MIGRATION.md`)](docs/MIGRATION.md) |
-| [Complete 77-Block Catalogue](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue) | [Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos) | [Development (`DEVELOPMENT.md`)](docs/DEVELOPMENT.md) |
+| [Complete 80-Block Catalogue](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-80-Block-Catalogue) | [Catálogo dos 80 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-80-Blocos) | [Development (`DEVELOPMENT.md`)](docs/DEVELOPMENT.md) |
 | [Tools, Commands & Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Tools-Commands-and-Configuration) | [Ferramentas, Comandos e Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Ferramentas-Comandos-e-Configuracao) | [Changelog (`CHANGELOG.md`)](CHANGELOG.md) |
 | [Architecture, Security & Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Architecture-Security-and-Development) | [Arquitetura, Segurança e Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Arquitetura-Seguranca-e-Desenvolvimento) | [MIT Licence (`LICENSE`)](LICENSE) |
 
