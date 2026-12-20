@@ -122,7 +122,7 @@ export function blockTable(block: Block, state: Interaction = {}): Tabular | nul
   const values = state.values ?? {};
   if (isAnalyticsBlock(block)) {
     try {
-      return dataFor(block);
+      return dataFor(block, values.period, values);
     } catch {
       return null;
     }

@@ -2,26 +2,42 @@
 
 # Atlas Intelligent UI
 
-**Transforme respostas de IA em curadorias editoriais nível ChatGPT, rankings completos sem cortes, painéis vivos, tabelas editáveis, cronogramas e mini-apps interativos — com 100% dos recursos ativados por padrão e sincronia automática de volta para o agente.**
+**Crie e edite painéis, tabelas, cronogramas e miniaplicativos dentro do Hermes. O agente consegue ler as mudanças do canvas e continuar o trabalho.**
 
-**[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[🧩 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** · **[📋 Changelog](CHANGELOG.md)**
+**[🇺🇸 Read in English](README.md)** · **🇧🇷 Português** · **[📖 Wiki (PT-BR)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki)** · **[📘 Wiki (English)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Overview-and-How-It-Works)** · **[80 blocos](skills/canvas/references/shapes.md)** · **[📋 Changelog](CHANGELOG.md)**
 
 [![CI Checks](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/ci.yml)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.7.0-0b7a5c)
-![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-77%20blocos-0f766e)
-[![Hermes Agent >= 0.21 · v1.0.0](https://img.shields.io/badge/Hermes%20Agent-%E2%89%A5%200.21%20%C2%B7%20v1.0.0-1f2937)](https://github.com/NousResearch/hermes-agent)
-![Recursos: 100% ativos por padrão](https://img.shields.io/badge/recursos-100%25%20ativos%20por%20padr%C3%A3o-0284c7)
-![Hermes install scan: safe](https://img.shields.io/badge/Hermes%20install%20scan-safe-2ea44f)
+[![Hermes 1.0.x](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/hermes-1.yml/badge.svg)](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/actions/workflows/hermes-1.yml)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-2.0.0-0b7a5c)
+![Catálogo](https://img.shields.io/badge/cat%C3%A1logo-80%20blocos-0f766e)
+[![Hermes Agent 1.0.0–1.0.8](https://img.shields.io/badge/Hermes%20Agent-1.0.0%20to%201.0.8-1f2937)](docs/COMPATIBILITY.md)
 ![Dependências: nenhuma](https://img.shields.io/badge/depend%C3%AAncias-nenhuma%20%28Hermes%20core%29-555)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-64748b)](LICENSE)
 
 ---
 
+## Como experimentar o Atlas 2.0
+
+**[Baixar a galeria interativa dos 80 blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/releases/download/v2.0.0/Atlas-2.0.0-Galeria.html)** · [Versão 2.0.0 e arquivos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/releases/tag/v2.0.0)
+
+Abra o arquivo HTML no navegador. A galeria funciona sem servidor e exporta os exemplos em JSON para a biblioteca do Atlas.
+
+Abra **Atlas → Descobrir → Abrir modelo**. O exemplo usa oito semanas de dados fictícios. Compare as entregas com a meta, inverta os eixos da tabela, altere os pesos de decisão e marque uma tarefa. Salve uma versão e abra **Apresentar** para percorrer os sete blocos com as setas do teclado.
+
+- **Montagem**. Selecione **Combinar blocos** e pesquise por nome ou tipo. A seleção mantém a ordem entre buscas. Cada canvas comporta até 32 blocos.
+- **Edição**. Use o menu de cada bloco para editar dados, duplicar ou excluir. A aba JSON valida a estrutura antes de aplicar. O histórico permite desfazer mudanças locais.
+- **Análise**. `pivot` agrupa valores por linha e coluna. `dumbbell` mostra a diferença entre duas medições. `scorecard` recalcula a classificação conforme os pesos. Os controles também influenciam a tabela exportada.
+- **Continuidade**. Ao abrir a versão mais recente da biblioteca, o Atlas pode recuperar o rascunho da conversa. Se outra janela tiver alterado o rascunho, preserve o seu trabalho exportando JSON antes de reabrir a versão atual.
+
+Os 80 tipos estão disponíveis assim que o plugin é habilitado. Os controles do agente e da interface continuam sob responsabilidade do Hermes. Confira as [versões testadas e os limites](docs/COMPATIBILITY.md) e as [assinaturas dos blocos](skills/canvas/references/shapes.md).
+
+![Modelo interativo do Atlas 2.0 com metas e entregas semanais](docs/screenshots/studio-2.png)
+
 ## O que o Atlas Intelligent UI faz?
 
 Em chats comuns de IA, respostas ricas viram blocos longos de texto estático, capas externas quebradas ou tabelas cortadas ao meio. Sempre que você quer ajustar um número, marcar tarefas concluídas, repriorizar riscos ou simular um orçamento, precisa explicar tudo de novo por escrito.
 
-O **Atlas Intelligent UI 1.7.0** oferece 77 tipos de bloco para os chats compatíveis do Hermes e do Atlas. A seleção considera o pedido e as preferências de apresentação.
+O **Atlas Intelligent UI 2.0.0** oferece 80 tipos de bloco para os chats compatíveis do Hermes e do Atlas. A seleção considera o pedido e as preferências de apresentação.
 
 1. **Você pergunta naturalmente** — *"Melhores filmes já lançados em 2026"*, *"Compare Claude vs GPT-5 vs Gemini"* ou *"Monte o painel da migração Microsoft 365 com indicadores, ritmo semanal, ondas, custos e riscos"*.
 2. **Seleção de blocos** — o plugin sugere uma composição curta. Para consultar os nomes disponíveis por categoria, use `atlas_components(format="index")`.
@@ -32,7 +48,7 @@ O **Atlas Intelligent UI 1.7.0** oferece 77 tipos de bloco para os chats compat�
 flowchart LR
   U["Você pergunta no chat"] --> H["Gancho pre_llm_call<br/>(Intenção Visual + Busca ao Vivo + Diffs)"]
   H --> A["Hermes Agent v1.0"]
-  A -- "atlas_render / atlas_update (77 Blocos + Pôsteres 4 Estágios)" --> C["Canvas Interativo Integral"]
+  A -- "atlas_render / atlas_update (80 Blocos + Pôsteres 4 Estágios)" --> C["Canvas Interativo Integral"]
   C -- "Edições, notas, células, progresso e escolhas" --> S[("Biblioteca SQLite WAL + Rascunho Vivo")]
   S -- "Delta enxuto + atlas_get (0 tokens base64)" --> H
 ```
@@ -68,7 +84,7 @@ Pedidos de gráficos, mapas, estudo, fluxogramas e pesquisa recebem sugestões e
 
 ## Instalação Rápida e Atualização
 
-Requer **Hermes Agent `0.21.0+`** (validado integralmente no **Hermes Agent `v1.0.0`**). Todos os bundles já vêm compilados no repositório — zero `npm` ou pacotes Python extras para instalar.
+O mínimo declarado é o Hermes Agent `0.21.0`. A série `1.0.0` a `1.0.8` tem testes de integração. As interfaces vêm compiladas. Não é preciso instalar Node para usar o plugin.
 
 ```sh
 # Instalar diretamente pelo GitHub (ou Hermes Plugin Catalog)
@@ -77,7 +93,7 @@ hermes plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 # (Opcional) Instalar em outros perfis do Hermes — use sempre instalação real por perfil, nunca symlinks
 hermes -p atlas-ai plugins install sesantanajr/hermes-atlas-intelligent-ui --enable
 
-# Atualizar instalações existentes para a v1.7.0
+# Atualizar pela origem configurada
 hermes plugins update atlas-intelligent-ui
 hermes -p atlas-ai plugins update atlas-intelligent-ui
 
@@ -94,7 +110,7 @@ hermes atlas doctor --live
 
 ## Vitrine Real em Cada Superfície
 
-### 1. Hermes Desktop, Dashboard Web & Catálogo de 77 Blocos
+### 1. Hermes Desktop, Dashboard Web & Catálogo de 80 Blocos
 
 Um mesmo workspace React adapta-se às variáveis nativas de tema de cada host, conectado ao servidor do Hermes e exibindo biblioteca, histórico de conversas e catálogo interativo:
 
@@ -131,9 +147,9 @@ Nos clientes Atlas, a resposta do agente abre um quadro isolado (`iframe sandbox
 
 ---
 
-## Catálogo das 9 Categorias e 77 Blocos
+## Catálogo das 9 Categorias e 80 Blocos
 
-Os **21 blocos marcados com `*`** possuem estado interativo bidirecional lido por `atlas_get` e descrito automaticamente em linguagem natural. Veja esquemas e exemplos completos na **[Wiki: Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos)** e em [`skills/canvas/references/shapes.md`](skills/canvas/references/shapes.md).
+Os tipos marcados com `*` preservam escolhas para o agente. Veja a [referência atual do catálogo](skills/canvas/references/shapes.md).
 
 | Categoria | Qtd. | Tipos de bloco (`type`) |
 | --- | :---: | --- |
@@ -141,7 +157,7 @@ Os **21 blocos marcados com `*`** possuem estado interativo bidirecional lido po
 | **Layout e organização** (`layout`) | 7 | `tabs`, `accordion`, `cards`, `columns`, `carousel`, `steps_list`*, `table`* |
 | **Formulários** (`forms`) | 8 | `form`*, `short_answer`*, `long_answer`*, `number_input`*, `date_picker`*, `date_range`*, `single_choice`*, `multi_choice`* |
 | **Controles interativos** (`controls`) | 10 | `checklist`*, `checklist_group`*, `flashcards`*, `toggle`*, `slider`*, `rating`*, `segmented`*, `poll`*, `quiz`*, `timer` |
-| **Visualização de dados** (`data`) | 18 | `metric`, `chart`, `series`, `donut`, `pie`, `scatter`, `bubble`, `radar`, `heatmap`, `histogram`, `waterfall`, `funnel`, `gauge`, `progress`, `sparkline`, `ranking`, `treemap`, `dashboard` |
+| **Visualização de dados** (`data`) | 21 | `metric`, `chart`, `series`, `donut`, `pie`, `scatter`, `bubble`, `radar`, `heatmap`, `histogram`, `waterfall`, `funnel`, `gauge`, `progress`, `sparkline`, `ranking`, `treemap`, `dashboard`, `pivot`*, `dumbbell`*, `scorecard`* |
 | **Mídia e visual** (`media`) | 5 | `image`, `gallery`, `video`, `audio`, `diagram` |
 | **Informações conectadas** (`info`) | 10 | `map`, `places`, `route`, `product`*, `collection`*, `entity`, `bibliography`, `glossary`, `timeline`, `comparison` |
 | **Aplicações e documentos** (`apps`) | 6 | `document`*, `code`, `calculator`*, `kanban`*, `decision_tree`*, `budget_planner`* |
@@ -189,7 +205,7 @@ Os **21 blocos marcados com `*`** possuem estado interativo bidirecional lido po
 
 | Ferramenta | Finalidade |
 | --- | --- |
-| `atlas_components` | Lista os 77 blocos, filtra por categoria, busca em PT/EN por sinônimos ou devolve assinatura compacta `shape` (~93% menor que JSON Schema bruto) + exemplo de até 6 tipos. |
+| `atlas_components` | Lista os 80 blocos, filtra por categoria, busca em PT/EN por sinônimos ou devolve assinatura compacta `shape` (~93% menor que JSON Schema bruto) + exemplo de até 6 tipos. |
 | `atlas_render` | Resolve/cura automaticamente pôsteres `2:3` em `collection` e `entity` (4 estágios), normaliza aliases, valida e grava a revisão `1` (até 32 blocos), orientando como exibi-lo na superfície ativa. |
 | `atlas_update` | Aplica até 40 operações atômicas (`patch_block`, `add_block`, `replace_block`, `remove_block`, `move_block`, `set`, `set_sources`, `set_state`) preservando rascunhos ao vivo (`live_state`). |
 | `atlas_get` | Lê o canvas (`full`, `outline` ou `text`) fundido ao estado atual do usuário (trocando pôsteres base64 por `[inline-poster]` para gastar `0` tokens). |
@@ -231,7 +247,7 @@ hermes plugins config atlas-intelligent-ui
 - **Sem auto-atualização e sem leitura de arquivos de credenciais:** Nunca baixa código executável e nunca lê arquivos `.env` ou `auth.json`. Dentro do Hermes, chaves e configurações vêm exclusivamente por `agent.secret_scope.get_secret` e pelos transportes autenticados do próprio Hermes.
 - **Dados gravados:** Canvases, revisões (`256 KB` para prosa/dados puros, até `768 KB` com pôsteres inline validados), rascunhos vivos (`live_state`) e vínculos de sessão ficam isolados por perfil em SQLite (`WAL`) em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/atlas.db`. `atlas_export` grava `.html`, `.md` ou `.json` em `<HERMES_HOME>/plugin-data/atlas-intelligent-ui/exports/` (mantendo os 60 mais recentes).
 - **Leituras fora dos dados do plugin:** `atlas_resources` (desativável com `resources_tool: false`) lê disco, memória, swap, CPUs, carga e uptime locais (`/proc/meminfo`, `/proc/stat`, `/proc/uptime`, `os.statvfs`). `hermes atlas doctor` lê `config.yaml` e os arquivos `plugin.yaml` / `.install-metadata.json` dos perfis irmãos em modo estritamente somente-leitura.
-- **Superfícies Hermes e ações sob controle do usuário:** Registra 7 tools (`atlas_*`), 1 hook `pre_llm_call` (roteamento visual/atualidade + delta único de edições do usuário), `/atlas`, `hermes atlas`, extensão Desktop + rota `/atlas` (`desktop/plugin.js`, `494 KB`), aba no Dashboard Web + rotas `/api/plugins/atlas-intelligent-ui/` e handler RPC no Gateway (`plugin.atlas-intelligent-ui.http`, restrito às próprias rotas). Botões e formulários nunca executam código nem enviam mensagens sozinhos — apenas preparam texto puro na sua caixa de mensagem.
+- **Superfícies Hermes e ações sob controle do usuário:** Registra 7 tools (`atlas_*`), 1 hook `pre_llm_call` (roteamento visual/atualidade + delta único de edições do usuário), `/atlas`, `hermes atlas`, extensão Desktop + rota `/atlas` (`desktop/plugin.js`, `478 KiB`), aba no Dashboard Web + rotas `/api/plugins/atlas-intelligent-ui/` e handler RPC no Gateway (`plugin.atlas-intelligent-ui.http`, restrito às próprias rotas). Botões e formulários nunca executam código nem enviam mensagens sozinhos — apenas preparam texto puro na sua caixa de mensagem.
 - **Servidor local opcional:** `hermes atlas serve` inicia manualmente um servidor FastAPI restrito a loopback (`127.0.0.1`) protegido por token aleatório de 256 bits por inicialização.
 
 ---
@@ -245,7 +261,7 @@ hermes plugins config atlas-intelligent-ui
 | [Instalação e Início Rápido](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Instalacao-e-Inicio-Rapido) | [Installation & Quick Start](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Installation-and-Quick-Start) | [Ferramentas (`TOOLS.md`)](docs/TOOLS.md) |
 | [Superfícies: Hermes e Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Superficies-Hermes-e-Atlas) | [Surfaces: Hermes & Atlas](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Surfaces-Hermes-and-Atlas) | [Segurança (`SECURITY.md`)](docs/SECURITY.md) |
 | [Interatividade e Exportação](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Interatividade-e-Exportacao) | [Interactivity & Exports](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Interactivity-and-Exports) | [Atualização e Migração (`MIGRATION.md`)](docs/MIGRATION.md) |
-| [Catálogo dos 77 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-77-Blocos) | [Complete 77-Block Catalogue](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-77-Block-Catalogue) | [Desenvolvimento (`DEVELOPMENT.md`)](docs/DEVELOPMENT.md) |
+| [Catálogo dos 80 Blocos](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Catalogo-dos-80-Blocos) | [Complete 80-Block Catalogue](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-80-Block-Catalogue) | [Desenvolvimento (`DEVELOPMENT.md`)](docs/DEVELOPMENT.md) |
 | [Ferramentas, Comandos e Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Ferramentas-Comandos-e-Configuracao) | [Tools, Commands & Config](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Tools-Commands-and-Configuration) | [Changelog (`CHANGELOG.md`)](CHANGELOG.md) |
 | [Arquitetura, Segurança e Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/PT-Arquitetura-Seguranca-e-Desenvolvimento) | [Architecture, Security & Dev](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki/EN-Architecture-Security-and-Development) | [Licença MIT (`LICENSE`)](LICENSE) |
 

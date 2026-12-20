@@ -12,6 +12,9 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { CanvasStudio, duplicateBlock, type StudioMode } from "./CanvasStudio";
+import type { Api } from "../host/client";
+import { Pencil, Play } from "lucide-react";
 import { Canvas } from "../blocks/Canvas";
 import { downloadTextFile, exportPdf, exportPng, safeName } from "../blocks/exporters";
 import { canvasCsv } from "../blocks/tabular";
@@ -23,6 +26,7 @@ export type ExportFormat = "html" | "markdown" | "json";
 
 /** The open canvas: toolbar, version history, and the canvas itself or its JSON. */
 export function CanvasPane({
+  api,
   canvas,
   baseCanvas,
   revision,
@@ -46,6 +50,7 @@ export function CanvasPane({
   htmlExport,
   onError,
 }: {
+  api: Api;
   canvas: CanvasData;
   baseCanvas?: CanvasData;
   revision: number;
@@ -69,6 +74,7 @@ export function CanvasPane({
   htmlExport: boolean;
   onError?: (error: unknown) => void;
 }) {
+  const [panel, setPanel] = useState<StudioMode | null>(null);
   const [tab, setTab] = useState<"preview" | "json">("preview");
   const [menu, setMenu] = useState(false);
   const menuWrap = useRef<HTMLDivElement>(null);
@@ -123,6 +129,8 @@ export function CanvasPane({
         }
       }}
     >
+      {panel && <CanvasStudio api={api} panel={panel} canvas={canvas}
+        close={() => setPanel(null)} change={change} action={action} />}
       <div className="canvas-toolbar">
         <span>
           <LayoutGrid size={16} /> Canvas{" "}
@@ -233,8 +241,13 @@ export function CanvasPane({
         </div>
       </div>
       <div className="canvas-content" ref={sheet}>
-        <div className="canvas-eyebrow" data-export-skip>
-          {saving ? t("SALVANDO INTERAÇÕES") : t("SEU CANVAS INTERATIVO")}
+        <div className="at-canvas-heading" data-export-skip>
+          <div className="canvas-eyebrow">{saving ? t("SALVANDO INTERAÇÕES") : t("SEU CANVAS INTERATIVO")}</div>
+          <button className="icon-button" aria-label={t("Editar canvas")} title={t("Editar canvas")}
+            onClick={() => setPanel({ mode: "document" })}><Pencil size={15}/></button>
+          <button className="btn small ghost" onClick={() => setPanel({ mode: "present" })}>
+            <Play size={14}/>{t("Apresentar")}
+          </button>
         </div>
         <h2>{canvas.title}</h2>
         <p>{canvas.description}</p>
@@ -282,9 +295,15 @@ export function CanvasPane({
           </label>
         )}
         {tab === "preview" ? (
-          <Canvas canvas={canvas} onChange={change} onAction={action} />
+          <Canvas canvas={canvas} onChange={change} onAction={action} onManage={(block, mode) => {
+            if (mode === "duplicate") change(duplicateBlock(canvas, block, "b-" + crypto.randomUUID()));
+            else setPanel({ mode, block });
+          }} />
         ) : (
           <div className="json-view">
+            <button className="btn small" onClick={() => setPanel({ mode: "json" })}>
+              <Pencil size={15}/> {t("Editar JSON do canvas")}
+            </button>
             <button className="btn small" onClick={() => copy(JSON.stringify(canvas, null, 2))}>
               <Copy size={15} /> {t("Copiar")}
             </button>

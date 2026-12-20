@@ -121,8 +121,8 @@ describe("InlineCanvas", () => {
       "GET /canvases/canvas-trip": () => record(1),
       "GET /canvases/canvas-trip/draft": () => null,
       "PUT /canvases/canvas-trip/draft": () => ({ token: "t-1" }),
-      "DELETE /canvases/canvas-trip/draft": () => null,
-      "POST /canvases\\?expected_revision=1": (call) => record(2, call.data as Canvas),
+      "DELETE /canvases/canvas-trip/draft\\?expected_token=absent": () => null,
+      "POST /canvases\\?expected_revision=1&expected_draft_token=absent": (call) => record(2, call.data as Canvas),
     });
     await show(api);
     fireEvent.click(screen.getByRole("checkbox", { name: "Passaporte" }));
@@ -164,6 +164,7 @@ describe("InlineCanvas", () => {
     await act(async () => void vi.advanceTimersByTime(800));
     await screen.findByText("Este canvas mudou em outra janela. Mostrando a versão atual.");
     await screen.findByText("v2");
+    expect(screen.getByRole("button", { name: "Baixar minha cópia local" })).toBeTruthy();
     expect(calls.filter((c) => c.path === "/canvases/canvas-trip").length).toBe(2);
   });
 
@@ -232,7 +233,7 @@ describe("InlineCanvas", () => {
       "GET /canvases/canvas-trip\\?revision=2": () => record(2, ticked(trip, 0)),
       "GET /canvases/canvas-trip": () => record(2, ticked(trip, 0)),
       "GET /canvases/canvas-trip/draft": () => null,
-      "POST /canvases\\?expected_revision=1": (call) => record(2, call.data as Canvas),
+      "POST /canvases\\?expected_revision=1&expected_draft_token=absent": (call) => record(2, call.data as Canvas),
     });
     await show(api, { revision: 1 });
     fireEvent.click(screen.getByRole("checkbox", { name: "Passaporte" }));
@@ -273,7 +274,7 @@ describe("InlineCanvas", () => {
     expect(puts).toHaveLength(1);
     await act(async () => puts[0].finish("t-1"));
     await waitFor(() => expect(puts).toHaveLength(2));
-    expect(puts.map((put) => put.token)).toEqual([undefined, "t-1"]);
+    expect(puts.map((put) => put.token)).toEqual(["absent", "t-1"]);
     await act(async () => puts[1].finish("t-2"));
     expect(screen.queryByText(/mudou em outra janela/)).toBeNull();
   });
@@ -287,7 +288,7 @@ describe("InlineCanvas", () => {
         new Promise((resolve) => {
           finish = () => resolve({ token: "t-1" });
         }),
-      "DELETE /canvases/canvas-trip/draft": () => new ApiError("Servidor indisponível.", 503),
+      "DELETE /canvases/canvas-trip/draft\\?expected_token=t-1": () => new ApiError("Servidor indisponível.", 503),
     });
     await show(api);
     const passport = () => screen.getByRole("checkbox", { name: "Passaporte" }) as HTMLInputElement;
@@ -326,7 +327,7 @@ describe("InlineCanvas", () => {
     expect(writes()).toHaveLength(1);
     finish();
     await waitFor(() => expect(writes()).toHaveLength(2));
-    expect(tokens).toEqual([undefined, "t-1"]);
+    expect(tokens).toEqual(["absent", "t-1"]);
     expect(writes()[1].data).toMatchObject({
       canvas: { state: { todo: { checked: expect.arrayContaining([0, 1]) } } },
     });

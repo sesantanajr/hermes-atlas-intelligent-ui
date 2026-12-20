@@ -1,0 +1,162 @@
+.atlas-app .ana-table-wrap .at-pivot {
+  border-spacing: 3px;
+  border-collapse: separate;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-app .at-pivot :is(th, td) {
+  border: 0;
+  border-radius: 7px;
+  padding: 0.75em;
+  white-space: nowrap;
+}
+.atlas-app .at-pivot tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+.atlas-app :is(.at-pairs, .at-scores) {
+  display: grid;
+  gap: 1.15rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-app .at-key,
+.atlas-app .at-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 0.75em;
+  row-gap: 0.15em;
+}
+.atlas-app .at-line b {
+  margin-inline-end: auto;
+}
+.atlas-app .at-line span,
+.atlas-app .at-key {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+.atlas-app .at-line strong {
+  min-width: 3em;
+  text-align: end;
+  color: var(--atlas-accent-text);
+}
+.atlas-app .at-track {
+  position: relative;
+  margin: 0.75rem 6px 0.3rem;
+  height: 3px;
+  background: var(--line);
+}
+.atlas-app .at-track div {
+  background: var(--green);
+  position: absolute;
+  height: 100%;
+}
+.atlas-app .at-track i,
+.atlas-app .at-key span:before {
+  display: inline-block;
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: var(--surface);
+  border: 2px solid var(--green);
+  border-radius: 50%;
+}
+.atlas-app .at-track i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.atlas-app .at-key span:before {
+  margin-inline-end: 0.4em;
+}
+.atlas-app .at-track i:last-child,
+.atlas-app .at-key span:last-child:before {
+  background: var(--green);
+}
+.atlas-app .at-weight {
+  background: var(--surface2, var(--atlas-surface-2));
+  padding: 1em;
+  border-radius: var(--atlas-radius);
+}
+.atlas-app .at-weight label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 45% 1.5em;
+  gap: 0.8em;
+  align-items: center;
+  margin-top: 0.75em;
+  overflow-wrap: anywhere;
+}
+.atlas-app .at-weight input {
+  width: 100%;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.atlas-app .at-weight b {
+  text-align: end;
+}
+.atlas-app .at-rank + .at-rank {
+  margin-top: 0.85rem;
+}
+.atlas-app .at-rank > div:last-child {
+  margin-top: 0.4em;
+  background: var(--line);
+  border-radius: 1rem;
+  height: 0.65em;
+  overflow: hidden;
+}
+.atlas-app .at-rank i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-app .at-rank i {
+    transition: width 0.2s ease;
+  }
+}
+
+.atlas-app .at-pivot-wrap {
+  container: at-pivot / inline-size;
+}
+@container at-pivot (max-width:420px) {
+  .atlas-app .at-pivot-wrap .at-pivot thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .atlas-app .at-pivot-wrap .at-pivot,
+  .atlas-app .at-pivot-wrap .at-pivot tbody {
+    display: block;
+  }
+  .atlas-app .at-pivot-wrap .at-pivot tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(60px, 100%), 1fr));
+    gap: 4px;
+    margin-bottom: 0.75em;
+  }
+  .atlas-app .at-pivot-wrap .at-pivot tbody th {
+    grid-column: 1/-1;
+    position: static;
+    padding: 0.45em 0;
+    white-space: normal;
+    background: transparent;
+  }
+  .atlas-app .at-pivot-wrap .at-pivot td {
+    padding: 0.5em 0.15em;
+    text-align: center;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .atlas-app .at-pivot-wrap .at-pivot td:before {
+    content: attr(data-column);
+    display: block;
+    font-weight: 600;
+    font-size: 0.95em;
+    margin-bottom: 0.25em;
+  }
+}

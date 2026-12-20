@@ -105,6 +105,16 @@ afterEach(() => {
 });
 
 describe("Hermes Desktop extension", () => {
+  it("remounts a card on a profile change even without a gateway epoch", async () => {
+    setHost({ epochApi: false });
+    const { ctx, contributions, requests } = desktop(library);
+    plugin.register(ctx);
+    render(<>{directive(contributions)!.render({ attrs: { id: "canvas-plan" }, source: "", streaming: false })}</>);
+    const reads = () => requests.filter((r) => r.path === "/canvases/canvas-plan/draft").length;
+    await waitFor(() => expect(reads()).toBe(1));
+    act(() => state.profile.set("second"));
+    await waitFor(() => expect(reads()).toBe(2));
+  });
   it("is the module the Desktop loader expects", () => {
     expect(plugin.id).toBe("atlas-intelligent-ui"); // the folder name under desktop-plugins/
     expect(plugin.name).toBe("Hermes Atlas");

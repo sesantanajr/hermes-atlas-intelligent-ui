@@ -120,6 +120,9 @@ _STOP = {'com', 'dos', 'das', 'para', 'por', 'uma', 'campo', 'grafico', 'control
 _GENERIC_KINDS = {'text', 'map', 'code', 'quote', 'image', 'video', 'audio', 'cards', 'form', 'table',
                   'chart', 'series', 'tree', 'matrix', 'calendar', 'progress', 'heading', 'markdown', 'document'}
 _SYNONYMS = {
+    'pivot': {'dinamica', 'cruzada', 'crosstab', 'agrupar'},
+    'dumbbell': {'halteres', 'variacao', 'pareado', 'paired'},
+    'scorecard': {'pesos', 'ponderada', 'criterios', 'weighted'},
     'collection': {'catalogo', 'curadoria', 'filmes', 'filme', 'livros', 'produtos', 'recomendacoes', 'vitrine', 'movies', 'picks', 'thumbnails', 'miniaturas'},
     'gantt': {'cronograma', 'projeto', 'roadmap', 'sprint', 'prazo', 'prazos', 'schedule', 'milestone', 'marcos'},
     'calendar': {'agenda', 'calendario', 'eventos', 'feriados', 'reunioes', 'mensal', 'compromissos'},

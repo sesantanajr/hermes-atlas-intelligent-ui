@@ -90,7 +90,7 @@ def test_all_77_blocks_roundtrip_through_compact_serialization_and_compact_shape
         raw_schema_total += len(json.dumps(raw_schema, ensure_ascii=False, separators=(",", ":")))
         compact_shape_total += len(shape)
 
-    # All 77 shapes together should be at least 85% smaller than raw Pydantic JSON Schemas.
+    # All 80 shapes together should be at least 85% smaller than raw Pydantic JSON Schemas.
     assert compact_shape_total < raw_schema_total * 0.15
 
     # Querying the 6 heaviest blocks via atlas_components stays compact by default.

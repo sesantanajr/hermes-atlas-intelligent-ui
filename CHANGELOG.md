@@ -3,6 +3,18 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [2.0.0] - 2026-12-20
+
+- Galeria local com as nove categorias, busca global e exportação de JSON importável. Gere a página com `npm run gallery`.
+- Estúdio com modelo de sete blocos, seleção em lote, edição validada de dados e metadados, duplicação, exclusão com confirmação e modo de apresentação.
+- O Desktop reinicializa o estado ao mudar de conexão ou perfil. O estúdio acompanha rascunhos da conversa e preserva edições feitas durante uma gravação.
+- Nova matriz de integração das versões oficiais 1.0.0 a 1.0.8 do Hermes Agent.
+- Catálogo com 80 blocos. Tabela dinâmica, gráfico antes/depois e matriz de decisão compartilham os dados da tela com CSV, Markdown e o agente.
+- O painel do Desktop passa por contêineres sem caixa ao medir a altura. Créditos a Apostol Apostolov pelas contribuições #10 e #12 sobre idioma e dimensionamento.
+- A versão para Desktop reutiliza trechos de CSS e o build exige o limite de 512 KiB.
+- Proteção de rascunhos entre janelas, inclusive durante operações do agente. O protocolo RPC aceita o orçamento completo de miniaturas.
+- O diagnóstico também identifica junções de diretório no Windows.
+
 ## [1.7.0] - 2026-12-16
 
 - O novo formato de consulta plan escolhe até três tipos em português ou inglês e devolve apenas os campos de cada bloco. Uma lista explícita aceita até seis nomes. Os 77 tipos e os formatos anteriores seguem disponíveis.

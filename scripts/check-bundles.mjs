@@ -108,7 +108,7 @@ if (desktop) {
   if (existsSync("desktop/plugin.css")) fail("desktop/plugin.css exists, but the Desktop host never loads it: styles must be inlined");
   const bytes = size("desktop/plugin.js");
   if (bytes > OLD_SHELL_READ_LIMIT)
-    warn(
+    fail(
       `desktop/plugin.js is ${(bytes / 1024).toFixed(0)} KB: Hermes Desktop shells without the readPluginSource ` +
         "bridge read at most 512 KB of a plugin and refuse to load a larger one (runtime-loader.ts readPluginSourceText)",
     );

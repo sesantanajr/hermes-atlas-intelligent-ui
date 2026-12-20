@@ -143,6 +143,9 @@ _RECIPES = {
 
 
 _TARGETS = (
+    ("pivot", "data", r"tabela dinamica|tabela cruzada|pivot table|crosstab"),
+    ("dumbbell", "data", r"grafico de halteres|antes e depois|before and after|dumbbell chart"),
+    ("scorecard", "data", r"matriz de decisao(?: ponderada)?|pontuacao ponderada|weighted (?:decision matrix|scorecard)|decision matrix"),
     ("heatmap", "data", r"mapa de calor|heat ?map"),
     ("scatter", "data", r"(?:grafico de )?dispersao|scatter ?plot"),
     ("histogram", "data", r"histograma|histogram"),

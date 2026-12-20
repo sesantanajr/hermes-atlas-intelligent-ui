@@ -204,6 +204,7 @@ export type Status = {
   clients?: { desktop: boolean; dashboard: boolean; standalone: boolean };
 };
 export type Workspace = {
+  draft_token?: string;
   chat_id: string | null;
   canvas: Canvas | null;
   revision: number;

@@ -7,7 +7,7 @@ deste repositório (aba **Security → Report a vulnerability**). Não abra uma 
 
 ## O que o Atlas protege, e como
 
-**O modelo não executa código na sua tela.** Um canvas é JSON declarativo validado contra 77
+**O modelo não executa código na sua tela.** Um canvas é JSON declarativo validado contra 80
 tipos fechados: campos desconhecidos são recusados, não há HTML, script, fórmulas livres nem
 estilos arbitrários. O renderizador GFM próprio (`SafeMarkdown`) descarta HTML bruto e transforma
 imagens externas em rótulos de texto inertes. Fórmulas de calculadora são operações enumeradas,
@@ -46,7 +46,7 @@ acesso remoto use o Hermes (dashboard ou Webapp) ou um túnel SSH. Um gateway re
 biblioteca só para leitura (`?mode=ro`).
 
 **Instalação.** O repositório passa pela varredura de instalação do Hermes: nenhum binário,
-nenhum arquivo acima de 1 MiB, até 400 arquivos e 10 MB. A extensão do Desktop (`494 KB`, abaixo do
+nenhum arquivo acima de 1 MiB, até 400 arquivos e 10 MB. A extensão do Desktop (`478 KiB`, abaixo do
 teto de `512 KB`) obedece à análise de catálogo do Hermes (sem `eval`, sem `import()` dinâmico, sem
 injeção de script, sem acesso ao DOM do aplicativo). Lembre que, no Hermes Desktop, plugins não
 rodam isolados: instale apenas o que você revisou.

@@ -75,7 +75,7 @@ def _revision(value, name="revision"):
     return value
 
 
-def _save(store, canvas, expected):
+def _save(store, canvas, expected, **guards):
     """Save a revision, explaining a refusal to the model in its own terms (the store's messages
     are written for people, in Portuguese)."""
     from ..storage.store import CANVAS_LIMIT_BYTES, CANVAS_STORAGE_LIMIT_BYTES, inline_thumbnail_bytes
@@ -87,7 +87,7 @@ def _save(store, canvas, expected):
         raise ToolError(f"The canvas is {text_size // 1000} KB; the limit is {CANVAS_LIMIT_BYTES // 1000} KB. "
                         "Use fewer or smaller blocks, or split it into several canvases.")
     try:
-        return store.save(canvas, expected)
+        return store.save(canvas, expected, **guards)
     except ValueError as exc:
         raise ToolError("The canvas changed while you were editing it. "
                         "Read the latest revision with atlas_get, then retry.") from exc
@@ -183,10 +183,10 @@ class Toolbox:
                     "present": (f"The canvas is saved. If the user is in Hermes Desktop or the Atlas chat, write this "
                                 f"line by itself to show it: {line} Otherwise summarise it in plain text.")}
 
-    def _after_update(self, store, record, kwargs, expected):
+    def _after_update(self, store, record, kwargs, expected, open_token=None):
         """A saved revision remains successful if its open workspace needs refreshing."""
         try:
-            store.sync_after_save(record, previous_revision=expected)
+            store.sync_after_save(record, previous_revision=expected, expected_open_token=open_token)
         except Exception as exc:
             logger.warning("Atlas workspace refresh unavailable after save (%s)", type(exc).__name__)
             return {**self._saved(store, record, kwargs, "updated"), "refresh_required": True}
@@ -267,7 +267,7 @@ class Toolbox:
     def _prepare(self, data, kwargs):
         from . import intent, thumbnails
         prepared = canvas_ops.normalize_canvas_input(data)
-        turn = kwargs.get("user_message") or kwargs.get("message")
+        turn = kwargs.get("user_message") or kwargs.get("message") or kwargs.get("user_task")
         if not self.settings.auto_thumbnails or (isinstance(turn, str) and intent.offline_requested(turn)):
             return prepared
         return thumbnails.enrich_canvas_thumbnails(prepared, inline_data_uri=self.settings.inline_thumbnails)
@@ -305,12 +305,13 @@ class Toolbox:
         if current["revision"] != expected:
             raise ToolError(f"The canvas is now at revision {current['revision']}, not {expected}: the user or another "
                             "turn changed it. Read it again with atlas_get, then retry.")
-        live = store.live_state(current)
+        guards = {}
+        live = store.live_state(current, snapshot=guards)
         base = live["canvas"] if live else current["canvas"]
         patched = self._prepare(canvas_ops.apply_operations(base, args.get("operations")), kwargs)
         canvas = canvas_ops.validate(patched)
-        record = _save(store, canvas, expected)
-        return self._after_update(store, record, kwargs, expected)
+        record = _save(store, canvas, expected, consume_draft=True, **guards)
+        return self._after_update(store, record, kwargs, expected, guards.get("expected_open_token"))
 
     def get(self, args, **kwargs):
         canvas_id = _canvas_id(args.get("id"))

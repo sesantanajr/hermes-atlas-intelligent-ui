@@ -1,6 +1,8 @@
 import React from "react";
 import { BarChart3, ChevronRight, GraduationCap, ListChecks, Sigma } from "lucide-react";
 import cameraPhoto from "../blocks/camera.webp";
+import type { Canvas } from "../types";
+import { StudioStart } from "./StudioStart";
 import { gallery } from "../blocks/examples";
 import { msg, t } from "../i18n";
 import type { HostKind } from "../host/context";
@@ -29,6 +31,19 @@ const starters = [
     prompt: msg("Compare três opções de notebooks corporativos com especificações, notas e preços."),
   },
 ];
+
+/** The gallery caption is data from blocks/examples.ts, so translate it here at render time. */
+function exampleCaption(id: string, fallback: string) {
+  switch (id) {
+    case "demo-camera": return t("Por dentro da câmera");
+    case "demo-walk": return t("Caderno de campo");
+    case "demo-focus": return t("Planejamento visual");
+    case "demo-savings": return t("Simulação ao vivo");
+    case "demo-compare": return t("Comparação interativa");
+    case "demo-screening": return t("Catálogo com seleção");
+    default: return t(fallback);
+  }
+}
 
 function Thumbnail({ id, index }: { id: string; index: number }) {
   if (id === "demo-camera")
@@ -75,12 +90,16 @@ export function HomeView({
   host,
   useStarter,
   openExample,
+  openSample,
+  browse,
 }: {
   ready: boolean;
   submitting: boolean;
   host: HostKind;
   useStarter: (prompt: string) => void;
   openExample: (index: number) => void;
+  openSample: (sample: Canvas) => void;
+  browse: () => void;
 }) {
   return (
     <div className="welcome">
@@ -90,6 +109,7 @@ export function HomeView({
           ? t("Peça ao Hermes em qualquer conversa: o canvas aparece dentro da resposta e fica guardado aqui.")
           : t("Peça algo visual ao Hermes. O canvas fica guardado na sua biblioteca e continua interativo.")}
       </p>
+      <StudioStart open={openSample} disabled={!ready || submitting} browse={browse} />
       <div className="suggestions">
         {starters.map((starter) => (
           <button
@@ -118,7 +138,7 @@ export function HomeView({
               <Thumbnail id={example.id} index={index} />
             </div>
             <div className="example-caption">
-              <span>{caption}</span>
+              <span>{exampleCaption(example.id, caption)}</span>
               <ChevronRight size={17} />
             </div>
             <small>{t("Abrir e interagir")}</small>

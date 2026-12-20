@@ -15,7 +15,7 @@ const { version } = JSON.parse(readFileSync(here("./package.json"), "utf8"));
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   // ATLAS_STYLES is the Desktop extension's inlined stylesheet (scripts/build.mjs); empty here.
-  define: { __ATLAS_VERSION__: JSON.stringify(version), ATLAS_STYLES: JSON.stringify("") },
+  define: { __ATLAS_VERSION__: JSON.stringify(version), ATLAS_STYLES: JSON.stringify(""), ATLAS_CSS_PARTS: "[]" },
   // Hermes Desktop provides this module at runtime; the Desktop harness provides it in development.
   resolve: command === "serve" && !process.env.VITEST
     ? { alias: { "@hermes/plugin-sdk": here("./harness/desktop-sdk.ts") } }

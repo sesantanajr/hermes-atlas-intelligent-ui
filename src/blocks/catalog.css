@@ -182,3 +182,21 @@
     padding: 0.5rem;
   }
 }
+
+.atlas-app .block-catalog {container: blockpicker / inline-size}
+.atlas-app .at-batch {display:flex; align-items:center; flex-wrap:wrap; gap:.55rem; position:sticky; top:0; z-index:4; padding:.65rem; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--atlas-shadow); margin-bottom:1rem}
+.atlas-app .at-batch>div {flex:1 1 8rem; max-height:6.5rem; overflow:auto; display:flex; gap:4px; flex-wrap:wrap}
+.atlas-app .at-batch .chip {white-space:normal; color:var(--green); background:var(--atlas-accent-soft)}
+.atlas-app .catalog-section h2 {display:flex; align-items:center; gap:.65em; margin-bottom:.35em}
+.atlas-app .catalog-section h2:before {content:""; height:1em; width:.32em; border-radius:.2em; background:var(--group-color)}
+.atlas-app .catalog-item {container: catalogitem / inline-size}
+.atlas-app .catalog-item:has([aria-pressed=true].at-select) {border-color:var(--green); background:color-mix(in srgb,var(--green) 5%,var(--surface))}
+.atlas-app .catalog-row {gap:.65rem; padding:.85rem}
+.atlas-app .catalog-row>div {flex:1; min-width:0}
+.atlas-app .catalog-row button.at-select {min-height:1.9rem; width:1.9rem; padding:0; border-radius:9px; color:var(--group-color); background:color-mix(in srgb,var(--group-color) 8%,var(--surface)); border:0; font-weight:600}
+.atlas-app .catalog-row button.at-select[aria-pressed=true] {color:var(--atlas-on-accent); background:var(--atlas-accent)}
+@container catalogitem (max-width:390px) {.atlas-app .catalog-row button span {display:none}}
+@container blockpicker (max-width:590px) {
+ .atlas-app .catalog-item:has(.catalog-demo) {display:block}
+ .atlas-app .catalog-item:has(.catalog-demo)>.catalog-row {padding:.85rem; flex-direction:row; align-items:center}
+}

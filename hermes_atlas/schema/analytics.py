@@ -228,12 +228,79 @@ class Dashboard(QuantityBlock):
         return self
 
 
-AnalyticsBlocks = (Pie | Donut | Treemap | Funnel | Waterfall | Ranking | Scatter | Bubble |
+class Observation(Strict):
+    row: Label
+    column: Label
+    value: Value
+
+
+class Pivot(QuantityBlock):
+    type: Literal["pivot"]
+    entries: Annotated[list[Observation], Field(min_length=1, max_length=500)]
+
+    @model_validator(mode="after")
+    def bounded_grid(self):
+        if len({e.row for e in self.entries}) > 32 or len({e.column for e in self.entries}) > 32:
+            raise ValueError("Pivot supports up to 32 distinct labels per axis")
+        return self
+
+
+class Pair(Strict):
+    label: Label
+    before: Value
+    after: Value
+
+
+class Dumbbell(QuantityBlock):
+    type: Literal["dumbbell"]
+    before_label: Label
+    after_label: Label
+    items: Annotated[list[Pair], Field(min_length=1, max_length=32)]
+
+    @model_validator(mode="after")
+    def unique_labels(self):
+        distinct([self.before_label, self.after_label])
+        distinct([item.label for item in self.items])
+        return self
+
+
+class Criterion(Strict):
+    label: Label
+    weight: Annotated[int, Field(strict=True, ge=0, le=10)] = 5
+
+
+class Candidate(Strict):
+    label: Label
+    scores: Annotated[list[Annotated[Value, Field(ge=0, le=10)]], Field(min_length=1, max_length=8)]
+
+
+class Scorecard(Block):
+    type: Literal["scorecard"]
+    criteria: Annotated[list[Criterion], Field(min_length=1, max_length=8)]
+    options: Annotated[list[Candidate], Field(min_length=2, max_length=16)]
+
+    @model_validator(mode="after")
+    def aligned_scores(self):
+        distinct([c.label for c in self.criteria])
+        distinct([o.label for o in self.options])
+        if any(len(o.scores) != len(self.criteria) for o in self.options):
+            raise ValueError("Each option needs one score per criterion")
+        return self
+
+
+AnalyticsBlocks = (Pivot | Dumbbell | Scorecard | Pie | Donut | Treemap | Funnel | Waterfall | Ranking | Scatter | Bubble |
                    Radar | Heatmap | Histogram | Gauge | Progress | Sparkline | Dashboard)
 
 
 def validate_analytics_values(block: AnalyticsBlocks, values: dict[str, str]) -> None:
     allowed = {"view": {"chart", "table"}}
+    if isinstance(block, Pivot):
+        allowed.update(aggregate={"sum", "mean", "count"}, axes={"normal", "inverse"})
+    if isinstance(block, Dumbbell):
+        allowed["order"] = {"original", "gain", "loss"}
+    if isinstance(block, Scorecard):
+        for i in range(len(block.criteria)):
+            allowed[f"w{i}"] = {str(n) for n in range(11)}
     if isinstance(block, Dashboard):
         allowed["period"] = {period.id for period in block.periods}
     if isinstance(block, (Pie, Donut, Treemap)):

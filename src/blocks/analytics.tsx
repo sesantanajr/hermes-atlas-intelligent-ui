@@ -20,6 +20,7 @@ import {
   Waterfall,
 } from "./analyticsPlots";
 import { t } from "../i18n";
+import { AnalysisPlot, AnalysisControls } from "./AnalysisPlot";
 import "./analytics.css";
 
 export type { AnalyticsBlock } from "./analyticsData";
@@ -30,6 +31,9 @@ export const analyticsKinds = [
   "bubble",
   "radar",
   "heatmap",
+  "pivot",
+  "dumbbell",
+  "scorecard",
   "histogram",
   "waterfall",
   "funnel",
@@ -380,7 +384,7 @@ export function AnalyticsView({
     block.type === "dashboard"
       ? (block.periods.find((p) => p.id === values.period) ?? block.periods[0])
       : undefined;
-  const data = dataFor(block, period?.id);
+  const data = dataFor(block, period?.id, values);
   const set = (key: string, value: string) =>
     change({ values: { ...values, [key]: value } });
   const selection = selected
@@ -406,6 +410,7 @@ export function AnalyticsView({
       data-analytics={block.type}
     >
       <div className="ana-tools">
+        <AnalysisControls block={block} values={values} set={set} />
         {block.type === "dashboard" && (
           <label>
             {t("Período")}{" "}
@@ -445,6 +450,8 @@ export function AnalyticsView({
       </div>
       {table ? (
         <DataTable title={block.title} data={data} />
+      ) : block.type === "pivot" || block.type === "dumbbell" || block.type === "scorecard" ? (
+        <AnalysisPlot block={block} values={values} set={set} data={data} />
       ) : (
         <Visual
           block={block}

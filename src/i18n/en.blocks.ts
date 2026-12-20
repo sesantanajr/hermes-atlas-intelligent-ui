@@ -7,6 +7,23 @@
  * A string is listed once, under the first file that shows it.
  */
 export const enBlocks: Record<string, string> = {
+  "Editar bloco": "Edit block",
+  "Inserir seleção ({n})": "Insert selection ({n})",
+  "Selecionar {label}": "Select {label}",
+  "Duplicar bloco": "Duplicate block",
+  "Remover bloco": "Remove block",
+  "Tabela dinâmica": "Pivot table",
+  "Antes e depois": "Before and after",
+  "Matriz de decisão": "Decision matrix",
+  "Contagem": "Count",
+  "Nota ponderada": "Weighted score",
+  "Cálculo": "Calculation",
+  "Inverter eixos": "Swap axes",
+  "Ordenar variação": "Sort changes",
+  "Maior aumento": "Largest increase",
+  "Maior queda": "Largest decrease",
+  "Ajuste os pesos de 0 a 10": "Adjust weights from 0 to 10",
+  "Escolha ao menos um peso positivo.": "Set at least one positive weight.",
   // Canvas.tsx
   "{n} de {total} concluídos": "{n} of {total} completed",
   "Filtrar {title}": "Filter {title}",

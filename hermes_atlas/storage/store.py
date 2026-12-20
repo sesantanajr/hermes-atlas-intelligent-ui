@@ -86,6 +86,15 @@ def keep_private(path):
         pass
 
 
+def validated_payload(canvas):
+    data = compact_stored_canvas(json.loads(canvas.model_dump_json()))
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    raw_bytes = len(payload.encode())
+    if raw_bytes - inline_thumbnail_bytes(data) > CANVAS_LIMIT_BYTES or raw_bytes > CANVAS_STORAGE_LIMIT_BYTES:
+        raise ValueError("O canvas excede o limite de 256 KB.")
+    return data, payload
+
+
 class Store:
     def __init__(self, path=None):
         self.path = path or data_dir() / "atlas.db"
@@ -172,14 +181,28 @@ class Store:
         db.create_function("atlas_next_run_stamp", 1, _next_run_stamp)
         return db
 
-    def save(self, canvas, expected_revision=None, dedup_key=None):
+    def _check_draft(self, db, canvas_id, expected_token):
+        # None keeps the 1.x client contract. "absent" is a precondition for a first edit,
+        # distinct from an unconditional write. Called only under BEGIN IMMEDIATE.
+        if expected_token is None:
+            return
+        row = db.execute("SELECT payload FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?",
+                         (canvas_id, self.scope)).fetchone()
+        current = self._workspace_token(json.loads(row[0])["canvas"]) if row else "absent"
+        if current != expected_token:
+            raise ValueError("O rascunho foi alterado em outra aba.")
+
+    def _open_token(self, workspace, canvas_id, revision):
+        canvas = workspace.get("canvas")
+        if isinstance(canvas, dict) and canvas.get("id") == canvas_id and workspace.get("revision") == revision:
+            return self._workspace_token(canvas)
+        return "absent"
+
+    def save(self, canvas, expected_revision=None, dedup_key=None, *, expected_draft_token=None,
+             expected_open_token=None, consume_draft=False):
         """Append an immutable revision of a validated ``Canvas`` (any object with ``id``, ``title``
         and ``model_dump_json``; the schema package is deliberately not imported here)."""
-        data = compact_stored_canvas(json.loads(canvas.model_dump_json()))
-        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-        raw_bytes = len(payload.encode())
-        if raw_bytes - inline_thumbnail_bytes(data) > CANVAS_LIMIT_BYTES or raw_bytes > CANVAS_STORAGE_LIMIT_BYTES:
-            raise ValueError("O canvas excede o limite de 256 KB.")
+        data, payload = validated_payload(canvas)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if dedup_key:
@@ -189,6 +212,15 @@ class Store:
             revision = db.execute("SELECT COALESCE(MAX(revision),0)+1 FROM owned_canvases WHERE owner=? AND id=?", (self.scope, canvas.id)).fetchone()[0]
             if expected_revision is not None and revision - 1 != expected_revision:
                 raise ValueError("Este canvas mudou em outra janela. Abra a última versão antes de salvar.")
+            self._check_draft(db, canvas.id, expected_draft_token)
+            if expected_open_token is not None:
+                row = db.execute("SELECT payload FROM documents WHERE owner=? AND kind='workspace' AND id='current'",
+                                 (self.scope,)).fetchone()
+                current = self._open_token(json.loads(row[0]) if row else {}, canvas.id, expected_revision)
+                if current != expected_open_token:
+                    raise ValueError("O rascunho foi alterado em outra aba.")
+            if consume_draft:
+                db.execute("DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?", (canvas.id, self.scope))
             updated = datetime.now(timezone.utc).isoformat()
             db.execute("INSERT INTO owned_canvases VALUES (?,?,?,?,?,?)", (self.scope, canvas.id, revision, canvas.title, updated, payload))
             record = {"id": canvas.id, "revision": revision, "updated": updated, "canvas": data}
@@ -543,20 +575,25 @@ class Store:
         return pending
 
     # -- unsaved interaction state of one canvas (inline canvases autosave here) ----------------
-    def live_state(self, record):
+    def live_state(self, record, *, snapshot=None):
         """The user's unsaved state of *record*: an inline-canvas draft or the open Atlas workspace."""
         if not record:
             return None
         base = compact_stored_canvas(record["canvas"])
         draft = self.draft(record["id"])
+        workspace = self.doc("workspace", "current") or {}
+        open_token = self._open_token(workspace, record["id"], record["revision"])
+        if snapshot is not None:
+            snapshot["expected_draft_token"] = draft["token"] if draft else "absent"
+            snapshot["expected_open_token"] = open_token
         if draft and draft.get("base_revision") == record["revision"]:
+            if open_token != "absent" and workspace.get("draft_token") == draft["token"]:
+                return {"canvas": compact_stored_canvas(workspace["canvas"]), "updated": "open in the Atlas workspace", "source": "workspace"}
             draft_canvas = compact_stored_canvas(draft["canvas"])
             if draft_canvas != base:
                 return {"canvas": draft_canvas, "updated": draft["updated"], "source": "draft"}
-        workspace = self.doc("workspace", "current") or {}
         open_canvas = workspace.get("canvas")
-        if (isinstance(open_canvas, dict) and open_canvas.get("id") == record["id"]
-                and workspace.get("revision") == record["revision"]):
+        if open_token != "absent":
             compact_open = compact_stored_canvas(open_canvas)
             if compact_open != base:
                 return {"canvas": compact_open, "updated": "open in the Atlas workspace", "source": "workspace"}
@@ -571,7 +608,7 @@ class Store:
                 return {**record, "canvas": live["canvas"]}
         return record
 
-    def sync_after_save(self, record, previous_revision=None):
+    def sync_after_save(self, record, previous_revision=None, *, expected_open_token=None):
         """Discard superseded drafts but preserve edits made after the save committed."""
         canvas_id = record["id"]
         with closing(self.connect()) as db, db:
@@ -587,6 +624,9 @@ class Store:
                     open_canvas = ws.get("canvas")
                     if (isinstance(open_canvas, dict) and open_canvas.get("id") == canvas_id
                             and ws.get("revision") == previous_revision):
+                        if expected_open_token is not None and self._open_token(ws, canvas_id, previous_revision) != expected_open_token:
+                            return
+                        ws.pop("draft_token", None)
                         ws["canvas"] = record["canvas"]
                         ws["revision"] = record["revision"]
                         self.put("workspace", "current", ws, db)
@@ -599,27 +639,25 @@ class Store:
 
     def save_draft(self, canvas, base_revision, expected_token=None):
         """Keep the user's in-progress state of a saved canvas without creating a revision."""
-        value = compact_stored_canvas(json.loads(canvas.model_dump_json()))
-        raw_bytes = len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode())
-        if raw_bytes - inline_thumbnail_bytes(value) > CANVAS_LIMIT_BYTES or raw_bytes > CANVAS_STORAGE_LIMIT_BYTES:
-            raise ValueError("O canvas excede o limite de 256 KB.")
+        value, _ = validated_payload(canvas)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM owned_canvases WHERE owner=? AND id=? AND revision=?",
                               (self.scope, canvas.id, base_revision)).fetchone():
                 raise KeyError(canvas.id)
-            row = db.execute("SELECT payload FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?",
-                             (canvas.id, self.scope)).fetchone()
-            if row and expected_token is not None:
-                if self._workspace_token(json.loads(row[0])["canvas"]) != expected_token:
-                    raise ValueError("O rascunho foi alterado em outra aba.")
+            if db.execute("SELECT 1 FROM owned_canvases WHERE owner=? AND id=? AND revision>?",
+                          (self.scope, canvas.id, base_revision)).fetchone():
+                raise ValueError("Este canvas mudou em outra janela. Abra a última versão antes de salvar.")
+            self._check_draft(db, canvas.id, expected_token)
             record = {"id": canvas.id, "base_revision": base_revision, "canvas": value,
                       "updated": datetime.now(timezone.utc).isoformat()}
             self.put('canvas_draft', canvas.id, record, db)
         return {**record, "token": self._workspace_token(value)}
 
-    def discard_draft(self, canvas_id):
+    def discard_draft(self, canvas_id, expected_token=None):
         with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            self._check_draft(db, canvas_id, expected_token)
             db.execute("DELETE FROM documents WHERE kind='canvas_draft' AND id=? AND owner=?", (canvas_id, self.scope))
 
     def delete_canvas(self, canvas_id):

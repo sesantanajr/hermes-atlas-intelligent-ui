@@ -236,6 +236,9 @@ const groups: Group[] = [
         "Heatmap",
         "A matrix of values by row and column.",
       ],
+      pivot: ["Tabela dinâmica", "Pivot table", "Aggregate row and column observations by sum, count or mean, and swap axes."],
+      dumbbell: ["Antes e depois", "Before and after", "Compare paired measurements on a common scale and sort by change."],
+      scorecard: ["Matriz de decisão", "Decision matrix", "Rank options by adjustable weights. Give one 0–10 score per criterion."],
       histogram: [
         "Histograma",
         "Histogram",

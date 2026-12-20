@@ -91,7 +91,7 @@ def make_pre_llm_call(settings):
 
     def atlas_pre_llm_call(session_id="", **kwargs):
         notes = []
-        user_message = kwargs.get("user_message") or kwargs.get("message") or ""
+        user_message = kwargs.get("user_message") or kwargs.get("message") or kwargs.get("user_task") or ""
         try:
             if settings.context_hints:
                 ids = [s for s in (session_id, kwargs.get("conversation_id"), kwargs.get("parent_session_id"),

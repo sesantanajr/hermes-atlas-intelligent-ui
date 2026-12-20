@@ -19,16 +19,16 @@ Consulta o catálogo de blocos.
 | `q` | texto | Busca por nome ou finalidade, em português ou inglês (“linha do tempo”, “timeline”). |
 | `category` | texto | `text`, `layout`, `forms`, `controls`, `data`, `media`, `info`, `apps` ou `planning`. |
 
-Sem parâmetros, lista os 77 tipos agrupados por categoria, com uma frase de finalidade cada:
+Sem parâmetros, lista os 80 tipos agrupados por categoria, com uma frase de finalidade cada:
 
 ```json
-{ "success": true, "count": 77, "categories": [ … ],
+{ "success": true, "count": 80, "categories": [ … ],
   "next": "Call atlas_components(types=[...]) for compact shapes and examples." }
 ```
 
 ## `atlas_render`
 
-Cria um canvas, enriquece automaticamente capas/pôsteres `2:3` em blocos `collection` e `entity` (quando `auto_thumbnails` está ativo, padrão `true`), valida contra os 77 schemas Pydantic, salva a revisão `1` (até `256 KB` de texto/dados puros ou até `768 KB` quando há pôsteres `data:image/` inline) e diz ao modelo como mostrá-lo.
+Cria um canvas, enriquece automaticamente capas/pôsteres `2:3` em blocos `collection` e `entity` (quando `auto_thumbnails` está ativo, padrão `true`), valida contra os 80 schemas Pydantic, salva a revisão `1` (até `256 KB` de texto/dados puros ou até `768 KB` quando há pôsteres `data:image/` inline) e diz ao modelo como mostrá-lo.
 
 | Parâmetro | Tipo | |
 | --- | --- | --- |

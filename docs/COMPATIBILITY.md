@@ -1,20 +1,28 @@
 # Compatibilidade com o Hermes Agent
 
-O Atlas Intelligent UI `1.7.0` (id `atlas-intelligent-ui`) declara `requires_hermes: ">=0.21.0"`.
-As opções de consulta `plan` e `changes` requerem o plugin 1.7 ou posterior. A estrutura do documento,
-a diretiva `::atlas` e o catálogo de 77 tipos permanecem compatíveis com a versão 1.6.
-Pedidos offline dispensam a descoberta de capas se o host fornecer a mensagem da rodada à ferramenta.
-Em hosts que omitem a mensagem, use a configuração auto_thumbnails para controlar essas consultas.
-Tudo o que surgiu depois do `0.21.0` é detectado em tempo de execução: num Hermes mais antigo, o recurso
-correspondente simplesmente não aparece, e o resto funciona.
+O Atlas 2.0.0 mantém o identificador `atlas-intelligent-ui`, o requisito declarado `>=0.21.0` e o formato de canvas `1.0`. Os 80 tipos ficam disponíveis com a configuração padrão do plugin. O Hermes controla a habilitação por perfil e os controles de Agente e Desktop. Chats sem uma superfície visual usam texto ou um arquivo HTML.
 
-O contrato abaixo foi conferido no código-fonte do Hermes Agent `v0.23.3`–`v0.23.6` e validado em produção no **Hermes Agent `v1.0.0`**:
-`gateway/session_policy.py` (`source: gui` → superfície `desktop`), `hermes_cli/plugin_session.py`
-(`turn_client`), `hermes_cli/plugin_rpc.py` e `gateway/session_plugin_rpc.py` (RPC de plugins),
-`hermes_cli/web_server_plugin_profiles.py` (PLG-3), e com `hermes plugins validate`,
-`hermes plugins doctor --ci` e `hermes atlas doctor --live`. Na `1.4.0`, `desktop/plugin.js` permanece
-abaixo de **512 KiB** (`494 KB`), o que garante o carregamento inclusive em shells do Hermes Desktop
-sem a ponte `readPluginSource` (`runtime-loader.ts`), com 100% dos 77 blocos renderizados inteiros sem cortes.
+## Verificação da série 1.0
+
+Os testes locais usam o código oficial das tags do [Hermes Agent](https://github.com/NousResearch/hermes-agent/tags) em perfis descartáveis no Windows, com Python 3.14. As oito primeiras tags usam o mesmo ambiente de dependências de núcleo da versão 1.0.7. A tag 1.0.8 também foi verificada em um ambiente separado com as dependências declaradas na própria tag. A [matriz de integração](../.github/workflows/hermes-1.yml) configura cada tag separadamente em Linux.
+
+| Tag | Commit do Hermes | Validação, diagnóstico e teste funcional |
+|---|---|---|
+| [v1.0.0](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.0) | `2e0157dd` | Passaram |
+| [v1.0.1](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.1) | `1432f26b` | Passaram |
+| [v1.0.2](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.2) | `750c82d8` | Passaram |
+| [v1.0.3](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.3) | `0d114645` | Passaram |
+| [v1.0.4](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.4) | `3158e077` | Passaram |
+| [v1.0.5](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.5) | `e84079c3` | Passaram |
+| [v1.0.6](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6) | `bfc3c81c` | Passaram |
+| [v1.0.7](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.7) | `364f6582` | Passaram |
+| [v1.0.8](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8) | `a6a70598` | Passaram |
+
+O comando `plugins validate` recebe o diretório instalado. O `plugins doctor` recebe o identificador. O [teste funcional](../tests/check_hermes.py) usa o registro real de ferramentas, o hook `pre_llm_call` e o RPC do plugin. Ele cria quatro canvases de 20 blocos, valida os documentos, grava interações, confere uma nova revisão e exporta HTML. Também verifica que o Hermes copiou o pacote do Desktop sem alterar os bytes. Os imports internos do host ficam restritos ao teste.
+
+O pacote Desktop tem um teto de 512 KiB aplicado no build. O processo confere a reconstrução exata dos estilos. Os testes do navegador usam o aplicativo local, os simuladores de Dashboard e Desktop e o visualizador HTML. A resposta de um provedor de IA, o aplicativo nativo do Desktop e versões futuras do Hermes ficam fora desta verificação.
+
+## Instalações e perfis
 
 **Nome do plugin e atualizações em múltiplos perfis.** O Hermes deriva do campo `name` do `plugin.yaml`
 a pasta de instalação, a chave em `plugins.enabled`, as opções em `plugins.entries.<nome>`, o nome do
@@ -94,7 +102,7 @@ Usa o servidor de API do Hermes: `GET /v1/capabilities` (exige execuções com i
 persistente), `POST /v1/runs`, eventos SSE, parada, aprovação, esclarecimento e resolução de
 resultado desconhecido, e rotas `/p/<perfil>/v1` para perfis secundários.
 
-## Como foi verificado
+## Histórico de verificações das versões anteriores
 
 - **Contrato do host.** `tests/hermes_host.py` reproduz o carregamento do Hermes: importa o
   plugin como `hermes_plugins.atlas_intelligent_ui` por `spec_from_file_location`, sem o diretório

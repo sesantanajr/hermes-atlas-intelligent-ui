@@ -30,6 +30,9 @@ type Shapes = {
     columns: string[];
     values: (number | null)[][];
   };
+  pivot: Quantity & { entries: { row: string; column: string; value: number }[] };
+  dumbbell: Quantity & { before_label: string; after_label: string; items: { label: string; before: number; after: number }[] };
+  scorecard: { criteria: { label: string; weight?: number }[]; options: { label: string; scores: number[] }[] };
   histogram: Quantity & { samples: (number | null)[]; bins?: number };
   gauge: Quantity & { min?: number; max?: number; value: number };
   progress: Quantity & { completed: number; total: number };
@@ -154,7 +157,49 @@ export function treemap(items: Amount[], width = 480, height = 200): Tile[] {
 }
 
 export type TableData = { columns: string[]; rows: string[][] };
-export function dataFor(block: AnalyticsBlock, periodId?: string): TableData {
+type Values = Record<string, string>;
+export function pivotGrid(block: AnalyticsBlock<"pivot">, values: Values) {
+  const transpose = values.axes === "inverse";
+  const byRow = new Map<string, Map<string, { count: number; sum: number }>>();
+  const columns = new Set<string>();
+  for (const entry of block.entries) {
+    const row = transpose ? entry.column : entry.row;
+    const col = transpose ? entry.row : entry.column;
+    columns.add(col);
+    if (!byRow.has(row)) byRow.set(row, new Map());
+    const group = byRow.get(row)!;
+    const cell = group.get(col) ?? { count: 0, sum: 0 };
+    cell.sum += entry.value;
+    cell.count++;
+    group.set(col, cell);
+  }
+  const mode = values.aggregate ?? "sum";
+  const rows = [...byRow].map(([label, group]) => ({
+    label,
+    cells: [...columns].map((c) => {
+      const cell = group.get(c);
+      if (!cell) return null;
+      return mode === "mean" ? cell.sum / cell.count : mode === "count" ? cell.count : cell.sum;
+    }),
+  }));
+  return { columns: [...columns], rows, mode };
+}
+export function sortedPairs(block: AnalyticsBlock<"dumbbell">, values: Values) {
+  const pairs = block.items.map((p) => ({ ...p, delta: p.after - p.before }));
+  if (values.order === "gain" || values.order === "loss")
+    pairs.sort((a, b) => (values.order === "gain" ? b.delta - a.delta : a.delta - b.delta));
+  return pairs;
+}
+export function scoreOptions(block: AnalyticsBlock<"scorecard">, values: Values) {
+  const weights = block.criteria.map((c, i) => Number(values["w" + i] ?? c.weight ?? 5));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const options = block.options.map((o) => ({
+    ...o,
+    score: total ? o.scores.reduce((sum, n, i) => sum + n * weights[i], 0) / total : null,
+  }));
+  return { weights, options: options.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)) };
+}
+export function dataFor(block: AnalyticsBlock, periodId?: string, values: Values = {}): TableData {
   const unit = "unit" in block ? block.unit : "";
   const val = (n: number | null) => fmt(n, unit);
   switch (block.type) {
@@ -232,6 +277,25 @@ export function dataFor(block: AnalyticsBlock, periodId?: string): TableData {
         columns: [t("Linha"), ...block.columns],
         rows: block.rows.map((row, i) => [row, ...block.values[i].map(val)]),
       };
+    case "pivot": {
+      const { columns, rows, mode } = pivotGrid(block, values);
+      return {
+        columns: [mode === "mean" ? t("Média") : mode === "count" ? t("Contagem") : t("Soma"), ...columns],
+        rows: rows.map((r) => [r.label, ...r.cells.map((c) => c === null ? "—" : mode === "count" ? fmt(c) : val(c))]),
+      };
+    }
+    case "dumbbell":
+      return {
+        columns: [t("Categoria"), block.before_label, block.after_label, t("Variação")],
+        rows: sortedPairs(block, values).map((p) => [p.label, val(p.before), val(p.after), val(p.delta)]),
+      };
+    case "scorecard": {
+      const { weights, options } = scoreOptions(block, values);
+      return {
+        columns: [t("Opção"), ...block.criteria.map((c, i) => c.label + " ×" + weights[i]), t("Nota ponderada")],
+        rows: options.map((o) => [o.label, ...o.scores.map((s) => fmt(s)), o.score === null ? "—" : fmt(+o.score.toFixed(2))]),
+      };
+    }
     case "histogram":
       return {
         columns: [

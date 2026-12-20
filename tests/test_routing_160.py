@@ -12,16 +12,16 @@ from hermes_host import HostContext, registered
 def test_light_index_and_legacy_shapes_are_both_available():
     ctx, _ = registered(HostContext, surface="web")
     overview = ctx.call("atlas_components", {"format": "index"})
-    assert overview["count"] == 77
+    assert overview["count"] == 80
     assert {t for group in overview["types"].values() for t in group} == set(catalog.types())
     assert len(str(overview)) < len(str(ctx.call("atlas_components"))) / 8
-    assert ctx.call("atlas_components", {"format": "index", "category": "data"})["count"] < 77
+    assert ctx.call("atlas_components", {"format": "index", "category": "data"})["count"] < 80
     assert ctx.call("atlas_components", {"format": "index", "types": ["gantt", "gantt", "unknown"]})["count"] == 1
 
 
 def test_all_catalogue_types_reachable_by_explicit_request():
     kinds = catalog.types()
-    assert len(set(kinds)) == 77
+    assert len(set(kinds)) == 80
     for kind in kinds:
         result = intent.classify_visual_intent(f"Create a canvas with the {kind} block", surface="desktop")
         assert result and kind in result["note"] and "atlas_render" in result["note"]

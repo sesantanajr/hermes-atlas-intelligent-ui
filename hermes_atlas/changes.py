@@ -185,6 +185,14 @@ def _describe_block(old_block, block, was_raw, now_raw):
             trail = " -> ".join(_clip(by_id.get(p, p), 30) for p in nv["path"].split(","))
             lines.append(f"Decision tree {name}: {trail}")
             handled = True
+        elif kind == "scorecard":
+            weights = [f'{_clip(c.get("label"), 30)}={nv.get(f"w{i}", c.get("weight", 5))}'
+                       for i, c in enumerate(block.get("criteria") or [])]
+            lines.append(f'Weights on {name}: {", ".join(weights)}')
+            handled = True
+        elif kind == "pivot":
+            lines.append(f'Pivot {name}: {nv.get("aggregate", "sum")}, {nv.get("axes", "normal")} axes')
+            handled = True
         elif kind == "budget_planner":
             parts = [
                 f'{_clip(i.get("label", i.get("id")), 35)} x {nv[i["id"]]}'

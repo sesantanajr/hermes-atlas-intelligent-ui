@@ -95,8 +95,15 @@ const edge = (style: CSSStyleDeclaration) =>
 export function measureAvailableHeight(element: HTMLElement): number {
   const top = element.getBoundingClientRect().top;
   const chain: HTMLElement[] = [];
-  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement)
+  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+    // A route layer can be `display: contents` (Hermes Desktop's page surface): its rect is zero
+    // and never follows the measured element, so treating it as a bound collapses Atlas to the
+    // minimum height while the real pane below still has room.
+    const style = getComputedStyle(node);
+    const box = node.getBoundingClientRect();
+    if (style.display === "contents" || (box.width === 0 && box.height === 0)) continue;
     chain.push(node);
+  }
   const before = chain.map((node) => node.getBoundingClientRect().height);
   const { height, minHeight } = element.style;
   element.style.minHeight = "0px";

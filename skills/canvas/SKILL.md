@@ -1,7 +1,7 @@
 ---
 name: canvas
-description: "77-block interactive UI canvases (charts, cards, maps, boards, Gantt, forms, quizzes) when visual exploration beats prose."
-version: 1.7.0
+description: "80-block interactive UI canvases (charts, cards, maps, boards, Gantt, forms, quizzes) when visual exploration beats prose."
+version: 2.0.0
 author: sesantanajr
 license: MIT
 metadata:
@@ -19,8 +19,8 @@ Use atlas_components(format="plan", q="short task") for up to three field signat
 Read unsaved edits with atlas_get(id, view="changes") before loading specific blocks. A saved revision with refresh_required=true is already committed. Refresh the workspace instead of retrying the save.
 Reuse verified facts already in the conversation. If current data is missing and the user permits research, fetch it once.
 
-1. **1–2 live searches max** (`web_pesquisar` or `pesquisa_profunda(..., modo="rapido")`) for 2025/2026+ releases, rankings, prices, or streaming availability — **never answer recent facts from memory and never scrape 10+ pages**. Official posters & covers auto-resolve inline server-side when `image_url` is omitted.
-2. **Core 20 shapes below render directly — do **not** call `atlas_components`** for them. For any of the full 77 block shapes (`gantt`, `matrix`, `tree`, `budget_planner`, `calculator`, `quiz`, `map`, `places`, `dashboard`, `decision_tree`, `heatmap`, etc.) open `skill_view(name="atlas-intelligent-ui:canvas", file_path="references/shapes.md")` or call `atlas_components(types=[...])`.
+1. Use the person's language for all titles, labels, descriptions and captions. Never invent data, scores or sources. Respect offline requests. Use the host's available search tools only when needed.
+2. For known shapes do **not** call `atlas_components`. For the 80 shapes see references/shapes.md or atlas_components. Use pivot for repeated row/column observations, dumbbell for paired measurements, scorecard for weighted trade-offs. Show all assumptions.
 3. **Follow `present`:** `file` → `MEDIA:...` alone; `directive` → `::atlas{id="..." rev="1"}` alone; `text` → short 1–2 sentence editorial lead (**never repeat the canvas title or list items in prose**).
 
 ## Composition & Updates
@@ -57,9 +57,11 @@ form: {fields: [{id, label, kind?: "text"|"number"|"select"|"date"|"textarea"|"c
 
 ## Example
 
+Use the data supplied by the person. This example uses illustrative units.
+
 ```json
-{"canvas": {"title": "Melhores filmes de 2026", "blocks": [
-  {"type": "table", "id": "rank", "title": "Ranking 2026", "columns": ["#", "Filme", "Gênero", "Onde assistir"], "rows": [["1º", "A Odisseia", "Épico", "Cinemas / VOD"], ["2º", "Devoradores de Estrelas", "Ficção científica", "Prime Video"]]},
-  {"type": "collection", "id": "top", "title": "Os que mais recomendo", "items": [{"id": "f1", "title": "A Odisseia", "badge": "Cinemas", "description": "Épico de Christopher Nolan sobre o retorno de Odisseu.", "highlight": "Destaque: direção grandiosa em IMAX 70mm.", "metadata": {"Gênero": "Épico / Aventura", "Título original": "The Odyssey"}, "score": 94}]}
-], "sources": [{"title": "BFI Sight and Sound", "url": "https://www.bfi.org.uk"}]}}
+{"canvas":{"title":"Studio hours","blocks":[
+  {"id":"hours","type":"pivot","title":"Hours by team","unit":"h","entries":[{"row":"A","column":"Mon","value":5},{"row":"B","column":"Mon","value":3}]},
+  {"id":"change","type":"dumbbell","title":"Time per delivery","unit":"h","before_label":"May","after_label":"June","items":[{"label":"A","before":5,"after":3},{"label":"B","before":4,"after":6}]}
+]}}
 ```

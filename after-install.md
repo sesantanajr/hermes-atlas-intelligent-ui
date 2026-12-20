@@ -1,22 +1,15 @@
-# Atlas Intelligent UI 1.7.0
+# Atlas Intelligent UI 2.0.0
 
-Canvases interativos completos (77 blocos validados: curadorias com pôsteres `2:3` automáticos, tabelas integrais sem cortes, gráficos com mira ao vivo, formulários, Gantt, Kanban, matrizes e orçamentos) nas respostas do Hermes Agent `v1.0+` e do Atlas UI, com 100% dos recursos ativos por padrão. / Full interactive round-trip canvases (77 validated blocks, 100% features active by default) in Hermes Agent `v1.0+` and Atlas UI replies.
+**Português**
 
-1. Ligue o plugin, se ainda não ligou / Enable it if you have not yet:
-   `hermes plugins enable atlas-intelligent-ui`
-2. Múltiplos perfis? Instale em cada perfil sem usar symlinks / Multiple profiles? Install per profile (never symlink `plugins/`):
-   `hermes -p <perfil> plugins install sesantanajr/hermes-atlas-intelligent-ui --enable`
-3. Hermes Desktop ou Webapp: em **Capacidades → Plugins**, ligue as chaves **Agente** e
-   **Desktop** do Atlas Intelligent UI. / In **Capabilities → Plugins**, turn on both switches.
-4. Dashboard web: recarregue a página para ver a aba **Atlas**. / Reload to see the **Atlas** tab.
-5. Confira as 14 verificações / Run all 14 checks: `hermes atlas doctor --live`
+Os 80 blocos vêm habilitados no plugin. Em **Capacidades → Plugins**, confira os controles **Agente** e **Desktop** do Atlas. Recarregue o painel web. Se o plugin estiver desligado, use `hermes plugins enable atlas-intelligent-ui` no perfil escolhido.
 
-Tinha a 1.0 (`hermes-atlas`)? / Had 1.0 (`hermes-atlas`)? `hermes plugins remove hermes-atlas`,
-depois / then `hermes atlas migrate`: seus canvases vêm junto / your canvases come along.
+Abra **Atlas → Descobrir → Abrir modelo** e ajuste os pesos na matriz de decisão. Use **Combinar blocos** para criar outro canvas. Para conferir a instalação, rode `hermes plugins doctor atlas-intelligent-ui --ci` e `hermes atlas doctor`.
 
-Experimente / Try:
-- “Melhores filmes já lançados em 2026 com ranking completo e destaques recomendados.”
-- “Monte um painel do projeto com cronograma, custos e riscos.”
+**English**
 
-Opções / Settings: `hermes plugins config atlas-intelligent-ui` ·
-Documentação / Docs: https://github.com/sesantanajr/hermes-atlas-intelligent-ui · Wiki: https://github.com/sesantanajr/hermes-atlas-intelligent-ui/wiki
+All 80 blocks are enabled within Atlas. Check both **Agent** and **Desktop** under **Capabilities → Plugins**. Reload the web dashboard. If needed, run `hermes plugins enable atlas-intelligent-ui` in your chosen profile.
+
+Try **Atlas → Discover → Open template**. Change the decision weights, or choose **Combine blocks** to start a new canvas. Run `hermes plugins doctor atlas-intelligent-ui --ci` and `hermes atlas doctor` to check your installation.
+
+[Documentation](https://github.com/sesantanajr/hermes-atlas-intelligent-ui) · [Guia em português](https://github.com/sesantanajr/hermes-atlas-intelligent-ui/blob/main/README.pt-BR.md)
