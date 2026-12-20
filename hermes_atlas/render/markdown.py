@@ -12,6 +12,7 @@ import re
 
 _WORDS = {
     "pt": {
+        "sum": "Soma", "count": "Contagem", "mean": "Média", "option": "Opção", "score": "Nota",
         "sources": "Fontes", "result": "Resultado", "undefined": "indefinido", "done": "concluídos",
         "of": "de", "selected": "selecionado", "required": "obrigatório", "options": "opções",
         "answer": "Resposta", "your_answer": "Sua resposta", "correct": "correta", "incorrect": "incorreta",
@@ -26,6 +27,7 @@ _WORDS = {
         "note": "Nota", "added": "adicionado",
     },
     "en": {
+        "sum": "Sum", "count": "Count", "mean": "Average", "option": "Option", "score": "Score",
         "sources": "Sources", "result": "Result", "undefined": "undefined", "done": "done",
         "of": "of", "selected": "selected", "required": "required", "options": "options",
         "answer": "Answer", "your_answer": "Your answer", "correct": "correct", "incorrect": "incorrect",
@@ -373,6 +375,40 @@ def _block(w, block, state):
         rows = [[label] + [w.number(v) for v in (matrix[index] if index < len(matrix) else [])]
                 for index, label in enumerate(_strings(block, "rows"))]
         w.table([unit] + columns, rows)
+    elif kind == "pivot":
+        row_key, col_key = ("column", "row") if values.get("axes") == "inverse" else ("row", "column")
+        groups, rows, columns = {}, {}, {}
+        for e in _items(block, "entries"):
+            row, col = e.get(row_key), e.get(col_key)
+            rows[row] = columns[col] = None
+            groups.setdefault((row, col), []).append(e.get("value", 0))
+        mode = values.get("aggregate", "sum")
+        if mode not in {"sum", "mean", "count"}:
+            mode = "sum"
+
+        def aggregate(items):
+            if not items:
+                return "—"
+            if mode == "count":
+                return w.number(len(items))
+            return w.number(sum(items) / len(items) if mode == "mean" else sum(items), unit)
+
+        w.table([w.t(mode), *columns], [[r, *(aggregate(groups.get((r, c))) for c in columns)] for r in rows])
+    elif kind == "dumbbell":
+        pairs = _items(block, "items")
+        order = values.get("order")
+        if order in {"gain", "loss"}:
+            pairs = sorted(pairs, key=lambda p: p["after"] - p["before"], reverse=order == "gain")
+        w.table([unit, block["before_label"], block["after_label"], "Δ"],
+                [[p["label"], w.number(p["before"]), w.number(p["after"]), w.number(p["after"] - p["before"])] for p in pairs])
+    elif kind == "scorecard":
+        criteria = _items(block, "criteria")
+        weights = [int(values.get(f"w{i}", c.get("weight", 5))) for i, c in enumerate(criteria)]
+        total = sum(weights)
+        scored = [(sum(v * wt for v, wt in zip(o["scores"], weights, strict=True)), o) for o in _items(block, "options")]
+        w.table([w.t("option"), *(f'{c["label"]} ×{weights[i]}' for i, c in enumerate(criteria)), w.t("score")],
+                [[o["label"], *(w.number(v) for v in o["scores"]), w.number(points / total if total else None)]
+                 for points, o in sorted(scored, key=lambda pair: -pair[0])])
     elif kind == "histogram":
         samples = [s for s in block.get("samples", []) if isinstance(s, (int, float))]
         if samples:

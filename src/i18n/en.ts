@@ -5,6 +5,7 @@
  * ./en.blocks.ts, and the messages the server writes are in ./en.server.ts.
  */
 export const en: Record<string, string> = {
+  "Baixar minha cópia local": "Download my local copy",
   // Navigation and views
   "Catálogo de blocos": "Block catalogue",
   Biblioteca: "Library",
@@ -141,6 +142,12 @@ export const en: Record<string, string> = {
     "Ask Hermes for something visual. The canvas is kept in your library and stays interactive.",
   "Exemplos interativos": "Interactive examples",
   "Abrir e interagir": "Open and interact",
+  "Por dentro da câmera": "Inside the camera",
+  "Caderno de campo": "Field notebook",
+  "Planejamento visual": "Visual planning",
+  "Simulação ao vivo": "Live simulation",
+  "Comparação interativa": "Interactive comparison",
+  "Catálogo com seleção": "Curated catalogue",
   Calcular: "Calculate",
   "Crie uma calculadora para dividir uma conta.": "Create a calculator to split a bill.",
   "Explorar dados": "Explore data",

@@ -1,4 +1,4 @@
-# All 77 Inline Canvas Block Shapes
+# All 80 Inline Canvas Block Shapes
 
 Each block object requires `type`, `id`, and `title`, plus the fields below:
 
@@ -52,6 +52,9 @@ scatter: {x_label, y_label, points: [{label, x: num, y: num}]}
 bubble: {x_label, y_label, points: [{label, x: num, y: num, size: num}]}
 radar: {axes: [{label, value: num, max: num}]}
 heatmap: {rows: [str], columns: [str], values: [[num|null]], unit?}
+pivot: {unit?, entries:[{row, column, value:num}]}
+dumbbell: {unit?, before_label, after_label, items:[{label, before:num, after:num}]}
+scorecard: {criteria:[{label, weight?:0..10}](1..8), options:[{label, scores:[0..10](1..8)}](2..16)}
 histogram: {samples: [num|null], bins?: 1..24, unit?}
 gauge: {value: num, min?: num, max?: num, unit?}
 progress: {completed: num, total: num, unit?}

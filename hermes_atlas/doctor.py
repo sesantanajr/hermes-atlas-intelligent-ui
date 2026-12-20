@@ -263,19 +263,24 @@ def _git_head(repo):
     return ""
 
 
+def _linked_install(path):
+    # On Windows, directory junctions can also point outside the profile.
+    return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+
+
 def check_install_record():
     """1.2.1+: detect symlinked installs (which Hermes refuses to update) and ``.install-metadata.json`` drift."""
     from .runtime import profile_home
 
     home = profile_home()
     installed_dir = home / "plugins" / PLUGIN_NAME
-    if installed_dir.is_symlink():
+    if _linked_install(installed_dir):
         return WARN, "install record", (
             f"{installed_dir} is a symlink to {installed_dir.resolve()}, so Hermes refuses "
             f"`hermes plugins update {PLUGIN_NAME}` — replace the symlink with a real git install "
             f"(`hermes plugins install {REPOSITORY}`)"
         )
-    if ROOT.is_symlink():
+    if _linked_install(ROOT):
         return WARN, "install record", (
             f"{ROOT} is a symlink, so Hermes refuses `hermes plugins update {PLUGIN_NAME}` — "
             f"replace it with a real git install (`hermes plugins install {REPOSITORY}`)"
@@ -359,12 +364,12 @@ def check_sibling_profiles():
                 candidates.append((child.name, child / "plugins" / PLUGIN_NAME))
     except OSError:
         return OK, "profile fleet", "profiles directory unreadable"
-    installed = [(prof, path) for prof, path in candidates if path.is_symlink() or (path / "plugin.yaml").is_file()]
+    installed = [(prof, path) for prof, path in candidates if _linked_install(path) or (path / "plugin.yaml").is_file()]
     my_ver = __version__
     my_head = _git_head(ROOT)
     drifted = []
     for prof, path in installed:
-        if path.is_symlink():
+        if _linked_install(path):
             drifted.append(f"{prof} (symlink blocks `hermes plugins update`)")
             continue
         ver = manifest_field((path / "plugin.yaml").read_text(encoding="utf-8"), "version")

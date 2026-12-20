@@ -10,6 +10,23 @@ const canais = values(
 );
 export const analyticsSamples: AnalyticsBlock[] = [
   {
+    type: "pivot", id: "hours", title: "Horas por equipe", unit: "h",
+    entries: ["Design", "Produto", "Editorial"].flatMap((row, i) =>
+      ["S1", "S2", "S3", "S4"].map((column, j) => ({ row, column, value: [[12,18,24,9],[16,11,8,22],[8,16,20,14]][i][j] }))),
+  },
+  {
+    type: "dumbbell", id: "delivery", title: "Tempo por entrega", unit: "h", before_label: "T1", after_label: "T2",
+    items: [
+      { label: "Design", before: 36, after: 20 }, { label: "Editorial", before: 24, after: 30 },
+      { label: "QA", before: 18, after: 12 }, { label: "Web", before: 28, after: 16 },
+    ],
+  },
+  {
+    type: "scorecard", id: "choice", title: "Compare os espaços",
+    criteria: [{ label: "Acesso", weight: 6 }, { label: "Conforto", weight: 8 }, { label: "Custo-benefício", weight: 4 }],
+    options: [{ label: "Aurora", scores: [9,6,8] }, { label: "Porto", scores: [6,9,7] }, { label: "Casa 8", scores: [7,5,10] }],
+  },
+  {
     type: "pie",
     id: "canais",
     title: "Como os leitores chegam",

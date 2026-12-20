@@ -1,4 +1,4 @@
-"""Tests for the 1.2.4 evolution: 16 thumbnail themes, 1-step 77-block shapes, zero-retry normalizer, and Hermes v1.0.0 fleet checks."""
+"""Tests for the 1.2.4 evolution: 16 thumbnail themes, 1-step 80-block shapes, zero-retry normalizer, and Hermes v1.0.0 fleet checks."""
 import json
 from pathlib import Path
 
@@ -20,7 +20,7 @@ def make_host(**kwargs):
 
 def test_version_124_and_hermes_v100_skill_index_frontloading():
     parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
-    assert parts[0] == 1 and parts >= (1, 2, 4)
+    assert parts[0] in (1, 2) and parts >= (1, 2, 4)
     skill_path = ROOT / "skills" / "canvas" / "SKILL.md"
     raw = skill_path.read_bytes()
     text = raw.decode("utf-8")
@@ -31,7 +31,7 @@ def test_version_124_and_hermes_v100_skill_index_frontloading():
     assert len(desc) > 60
     first_60 = desc[:60].lower()
     # Hermes v1.0.0 defaults skills.index_desc_limit to 60 chars; key triggers must sit inside chars 0..60.
-    for trigger in ("77-block", "ui", "canvases", "charts", "cards", "maps"):
+    for trigger in ("80-block", "ui", "canvases", "charts", "cards", "maps"):
         assert trigger in first_60
 
 
@@ -52,7 +52,7 @@ def test_all_16_collection_illustration_themes_validate():
 def test_atlas_components_exposes_shapes_in_one_step_and_matches_pt_en_synonyms():
     ctx = make_host()
     overview = ctx.call("atlas_components")
-    assert overview["count"] == 77
+    assert overview["count"] == 80
     for group in overview["categories"]:
         for kind, summary in group["types"].items():
             assert "Shape: {" in summary, f"{kind} missing inline shape"

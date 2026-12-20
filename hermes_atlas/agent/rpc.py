@@ -27,11 +27,11 @@ _SEGMENT = r"[A-Za-z0-9_-]{1,64}"
 _RUN = r"[0-9a-fA-F-]{36}"
 # Every route of ``hermes_atlas/server/api.py``, and nothing else.
 PATHS = re.compile(
-    r"^/(?:status|components(?:/[a-z_]{1,64})?|clients/(?:desktop|dashboard|standalone)|workspace"
+    r"^/(?:status|validate|components(?:/[a-z_]{1,64})?|clients/(?:desktop|dashboard|standalone)|workspace"
     rf"|canvases(?:/{_SEGMENT}(?:/(?:versions|draft|text|export))?)?"
     rf"|conversations(?:/{_SEGMENT})?|runs(?:/{_RUN}(?:/(?:stop|approval|clarify|resolve-unknown))?)?|chat)$"
 )
-MAX_BODY = 600_000          # characters of JSON; the API refuses larger runs and canvases anyway
+MAX_BODY = 1_100_000  # UTF-8 bytes, including inline artwork and the workspace envelope
 
 
 class RpcRefused(ValueError):
@@ -68,7 +68,7 @@ def parse(params):
     encoded = None
     if body is not None:
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
-        if len(encoded) > MAX_BODY:
+        if len(encoded.encode('utf-8')) > MAX_BODY:
             raise RpcRefused("The request body is too large.")
     scope = params.get("scope")
     if scope is not None and (not isinstance(scope, str) or not re.fullmatch(r"[0-9a-f]{1,128}", scope)):

@@ -87,6 +87,23 @@ async function dashboard() {
   });
 }
 
+// A Desktop plugin must be a single module. Intern repeated CSS selectors and declarations
+// as plain text so even 512 KiB hosts load the full catalogue synchronously, without a fetch.
+function desktopStyles(css) {
+  const tokens = /\.atlas-app[ .:]?|var\(--[\w-]+\)|[-\w.]+:[-\w.]+|[.#-][a-z][\w-]{4,}/g;
+  const counts = new Map();
+  for (const word of css.match(tokens) ?? [])
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  const savings = (word) => counts.get(word) * (word.length - 2) - word.length - 3;
+  const parts = [...counts.keys()].filter((w) => savings(w) > 0)
+    .sort((a, b) => savings(b) - savings(a)).slice(0, 1024);
+  const symbols = new Map(parts.map((part, i) => [part, String.fromCharCode(0x400 + i)]));
+  const packed = css.replace(tokens, (word) => symbols.get(word) ?? word);
+  const original = packed.replace(/[\u0400-\u07ff]/g, (c) => parts[c.charCodeAt(0) - 0x400]);
+  if (original !== css) throw new Error("Desktop stylesheet dictionary failed a round trip");
+  return { ATLAS_STYLES: JSON.stringify(packed), ATLAS_CSS_PARTS: JSON.stringify(parts) };
+}
+
 async function desktop() {
   const options = {
     ...common,
@@ -99,7 +116,7 @@ async function desktop() {
   };
   // First pass only to collect the stylesheet; the second inlines it as a constant.
   const styles = (await build(options)).outputFiles.find((file) => file.path.endsWith(".css"))?.text ?? "";
-  const result = await build({ ...options, define: { ...common.define, ATLAS_STYLES: JSON.stringify(styles) } });
+  const result = await build({ ...options, define: { ...common.define, ...desktopStyles(styles) } });
   const script = result.outputFiles.find((file) => file.path.endsWith(".js")).text;
   await mkdir("desktop", { recursive: true });
   await rm("desktop/plugin.css", { force: true });

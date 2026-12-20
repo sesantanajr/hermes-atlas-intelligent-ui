@@ -75,7 +75,7 @@ def _revision(value, name="revision"):
     return value
 
 
-def _save(store, canvas, expected):
+def _save(store, canvas, expected, **guards):
     """Save a revision, explaining a refusal to the model in its own terms (the store's messages
     are written for people, in Portuguese)."""
     from ..storage.store import CANVAS_LIMIT_BYTES, CANVAS_STORAGE_LIMIT_BYTES, inline_thumbnail_bytes
@@ -87,7 +87,7 @@ def _save(store, canvas, expected):
         raise ToolError(f"The canvas is {text_size // 1000} KB; the limit is {CANVAS_LIMIT_BYTES // 1000} KB. "
                         "Use fewer or smaller blocks, or split it into several canvases.")
     try:
-        return store.save(canvas, expected)
+        return store.save(canvas, expected, **guards)
     except ValueError as exc:
         raise ToolError("The canvas changed while you were editing it. "
                         "Read the latest revision with atlas_get, then retry.") from exc
@@ -305,11 +305,12 @@ class Toolbox:
         if current["revision"] != expected:
             raise ToolError(f"The canvas is now at revision {current['revision']}, not {expected}: the user or another "
                             "turn changed it. Read it again with atlas_get, then retry.")
-        live = store.live_state(current)
+        guards = {}
+        live = store.live_state(current, snapshot=guards)
         base = live["canvas"] if live else current["canvas"]
         patched = self._prepare(canvas_ops.apply_operations(base, args.get("operations")), kwargs)
         canvas = canvas_ops.validate(patched)
-        record = _save(store, canvas, expected)
+        record = _save(store, canvas, expected, consume_draft=True, **guards)
         return self._after_update(store, record, kwargs, expected)
 
     def get(self, args, **kwargs):

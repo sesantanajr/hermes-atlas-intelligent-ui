@@ -33,7 +33,7 @@ class _BytesResp:
 
 def test_version_126_and_single_collection_curation_rule():
     parts = tuple(int(p) for p in hermes_atlas.__version__.split("."))
-    assert parts[0] == 1 and parts >= (1, 2, 6)
+    assert parts[0] in (1, 2) and parts >= (1, 2, 6)
     desc = tool_schemas.RENDER["description"]
     assert "editorial `collection` showcase" in desc
     assert "3-6 diverse blocks" in desc

@@ -91,6 +91,7 @@ export function InlineCanvas({
   const [record, setRecord] = useState<CanvasRecord | null>(null);
   const [canvas, setCanvas] = useState<CanvasData | null>(null);
   const [edited, setEdited] = useState(false);
+  const [recovery, setRecovery] = useState<CanvasData | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState(true);
@@ -176,7 +177,7 @@ export function InlineCanvas({
       try {
         const saved = await callApi<Draft>(
           `${path}/draft`,
-          { canvas: pending, base_revision: base.revision, expected_token: token.current },
+          { canvas: pending, base_revision: base.revision, expected_token: token.current ?? "absent" },
           "PUT",
         );
         token.current = saved.token;
@@ -184,13 +185,16 @@ export function InlineCanvas({
       } catch (error) {
         if (!alive.current) return;
         if (draftConflict(error)) {
-          // Another window changed the draft, or the revision is gone: show what the server has,
-          // and drop what this card had not written yet rather than lay it over theirs.
+          // Keep a downloadable copy even if the other window committed a newer revision.
+          setRecovery(latest.current ?? pending);
           clearTimeout(timer.current);
           latest.current = null;
           setNotice(t("Este canvas mudou em outra janela. Mostrando a versão atual."));
           void load();
-        } else setNotice(errorText(error));
+        } else {
+          latest.current ??= pending;
+          setNotice(errorText(error));
+        }
       } finally {
         if (alive.current) setSaving(false);
       }
@@ -242,7 +246,7 @@ export function InlineCanvas({
         const snapshot = shown.current ?? base.canvas;
         latest.current = null; // the change goes into this version, not into a draft
         const result = await client.current<CanvasRecord>(
-          `/canvases?expected_revision=${base.revision}`,
+          `/canvases?expected_revision=${base.revision}&expected_draft_token=${token.current ?? "absent"}`,
           snapshot,
         );
         token.current = undefined; // the server discarded the draft with the save
@@ -263,7 +267,10 @@ export function InlineCanvas({
       setNewer(0);
       setNotice(t("Versão {n} salva com suas alterações.", { n: saved.revision }));
     } catch (error) {
-      if (alive.current) setNotice(errorText(error));
+      if (alive.current) {
+        latest.current ??= shown.current;
+        setNotice(errorText(error));
+      }
     } finally {
       if (alive.current) setSaving(false);
     }
@@ -275,7 +282,7 @@ export function InlineCanvas({
     latest.current = null;
     try {
       await enqueue(async () => {
-        await client.current(`${path}/draft`, {}, "DELETE");
+        await client.current(`${path}/draft?expected_token=${token.current ?? "absent"}`, {}, "DELETE");
         token.current = undefined;
       });
     } catch (error) {
@@ -284,7 +291,7 @@ export function InlineCanvas({
         setNotice(t("Não foi possível descartar suas alterações. {detail}", { detail: errorText(error) }));
       return;
     }
-    if (!alive.current || !current.current) return;
+    if (!alive.current || !current.current || latest.current) return;
     showCanvas(current.current.canvas);
     setEdited(false);
     setNotice("");
@@ -300,6 +307,7 @@ export function InlineCanvas({
     try {
       if (latest.current) await flush();
       await queue.current;
+      if (latest.current) throw new Error("Unsaved draft");
       const revParam = edited ? "" : `&revision=${record.revision}`;
       const file = await api<ExportedFile>(
         `${path}/export?format=${format}${revParam}&locale=${encodeURIComponent(getLocale())}`,
@@ -445,6 +453,11 @@ export function InlineCanvas({
           )}
           <Canvas canvas={canvas} onChange={change} onAction={(text) => void action(text)} />
         </div>
+      )}
+      {recovery && (
+        <button className="btn small" onClick={() => downloadText(fileName + "-local.json", JSON.stringify(recovery, null, 2))}>
+          {t("Baixar minha cópia local")}
+        </button>
       )}
       {(notice || saving || edited || newer > 0) && (
         <footer className="inline-foot" role="status">

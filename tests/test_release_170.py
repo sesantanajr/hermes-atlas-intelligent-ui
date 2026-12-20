@@ -23,7 +23,7 @@ def test_plan_budget_and_catalogue_integrity():
         return host.call("atlas_components", kw)
 
     legacy = components()
-    assert legacy["count"] == 77
+    assert legacy["count"] == 80
     assert wire_size(tool_schemas.ALL) <= 4443
     for item in catalog.entries():
         key = item["type"]

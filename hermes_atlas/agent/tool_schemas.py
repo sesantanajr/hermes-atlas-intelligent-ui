@@ -24,7 +24,7 @@ _SOURCES = {
 COMPONENTS = {
     "name": "atlas_components",
     "description": (
-        "77 blocks. format=plan with q or types for shapes only, index for names. Use types for examples."
+        "80 blocks. format=plan with q or types for shapes only, index for names. Use types for examples."
     ),
     "parameters": {
         "type": "object",

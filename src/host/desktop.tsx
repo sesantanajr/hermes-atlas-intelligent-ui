@@ -25,6 +25,7 @@ import { declareFeatures, sayHello } from "./hello";
 import { InlineCanvas, announceCanvasChange } from "./InlineCanvas";
 
 declare const ATLAS_STYLES: string;
+declare const ATLAS_CSS_PARTS: string[];
 
 const PLUGIN_ID = "atlas-intelligent-ui";
 /** The Atlas tools whose result names a canvas page: their files become the live canvas. */
@@ -327,7 +328,7 @@ export default {
     setLocale(detectLocale());
     const style = document.createElement("style");
     style.dataset.atlasIntelligentUi = "true";
-    style.textContent = ATLAS_STYLES;
+    style.textContent = ATLAS_STYLES.replace(/[\u0400-\u07ff]/g, (c) => ATLAS_CSS_PARTS[c.charCodeAt(0) - 0x400]);
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
 

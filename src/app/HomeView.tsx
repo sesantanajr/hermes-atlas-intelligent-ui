@@ -30,6 +30,19 @@ const starters = [
   },
 ];
 
+/** The gallery caption is data from blocks/examples.ts, so translate it here at render time. */
+function exampleCaption(id: string, fallback: string) {
+  switch (id) {
+    case "demo-camera": return t("Por dentro da câmera");
+    case "demo-walk": return t("Caderno de campo");
+    case "demo-focus": return t("Planejamento visual");
+    case "demo-savings": return t("Simulação ao vivo");
+    case "demo-compare": return t("Comparação interativa");
+    case "demo-screening": return t("Catálogo com seleção");
+    default: return t(fallback);
+  }
+}
+
 function Thumbnail({ id, index }: { id: string; index: number }) {
   if (id === "demo-camera")
     return <img className="thumb-photo" src={cameraPhoto} alt="" loading="lazy" />;
@@ -118,7 +131,7 @@ export function HomeView({
               <Thumbnail id={example.id} index={index} />
             </div>
             <div className="example-caption">
-              <span>{caption}</span>
+              <span>{exampleCaption(example.id, caption)}</span>
               <ChevronRight size={17} />
             </div>
             <small>{t("Abrir e interagir")}</small>

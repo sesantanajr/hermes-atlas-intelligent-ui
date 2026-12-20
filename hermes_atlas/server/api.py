@@ -11,7 +11,7 @@ import json
 from typing import Annotated, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import Field
+from pydantic import Field, ValidationError
 from . import gateway, runs
 from .. import __version__, catalog, events
 from ..changes import describe_changes
@@ -20,7 +20,7 @@ from ..render import html as html_export
 from ..render import render_canvas
 from ..schema.base import Identifier, Label, Strict
 from ..schema.canvas import Canvas
-from ..storage.store import Store
+from ..storage.store import Store, validated_payload
 from .protocol import instructions_for
 
 
@@ -100,6 +100,20 @@ def preferred_locale():
     return {'pt': 'pt-BR', 'en': 'en'}.get(hermes_language(), 'auto')
 
 
+@router.post('/validate')
+def validate_edits(body: dict, store: DB):
+    """Validate a local edit without writing a revision, firing hooks or fetching artwork."""
+    try:
+        document = Canvas.model_validate(body)
+        canvas, _ = validated_payload(document)
+    except ValidationError as exc:
+        return {"issues": [{"field": ".".join(map(str, e["loc"]))[:180], "reason": e["msg"][:240]}
+                           for e in exc.errors(include_input=False, include_url=False)[:5]]}
+    except ValueError as exc:
+        raise HTTPException(413, str(exc)) from exc
+    return {"canvas": canvas}
+
+
 @router.get('/canvases')
 def canvases(store: DB, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), q: str = Query('', max_length=256)):
     return store.list(offset, limit, q)
@@ -118,13 +132,16 @@ def versions(id: Identifier, store: DB):
     return store.versions(id)
 
 
+DraftToken = Annotated[str, Field(pattern=r'^(absent|[0-9a-f]{64})$')]
+
+
 @router.post('/canvases')
-def save_canvas(canvas: Canvas, store: DB, expected_revision: int = Query(0, ge=0)):
+def save_canvas(canvas: Canvas, store: DB, expected_revision: int = Query(0, ge=0),
+                expected_draft_token: DraftToken | None = None):
     try:
-        record = store.save(canvas, expected_revision)
+        record = store.save(canvas, expected_revision, expected_draft_token=expected_draft_token, consume_draft=True)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
-    store.discard_draft(canvas.id)  # the in-progress state just became a revision
     events.canvas_saved(record, 'user')
     return record
 
@@ -140,7 +157,7 @@ def delete_canvas(id: Identifier, store: DB):
 class Draft(Strict):
     canvas: Canvas
     base_revision: int = Field(ge=1)
-    expected_token: str | None = Field(None, pattern=r'^[0-9a-f]{64}$')
+    expected_token: DraftToken | None = None
 
 
 @router.get('/canvases/{id}/draft')
@@ -162,8 +179,11 @@ def save_draft(id: Identifier, body: Draft, store: DB):
 
 
 @router.delete('/canvases/{id}/draft')
-def discard_draft(id: Identifier, store: DB):
-    store.discard_draft(id)
+def discard_draft(id: Identifier, store: DB, expected_token: DraftToken | None = None):
+    try:
+        store.discard_draft(id, expected_token)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     return {'discarded': True}
 
 

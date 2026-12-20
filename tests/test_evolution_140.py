@@ -45,7 +45,7 @@ def make_host(surface: str = "", **kwargs) -> HostContext:
 
 
 def test_v140_enables_100_percent_of_features_by_default():
-    assert hermes_atlas.__version__ == "1.7.0"
+    assert hermes_atlas.__version__ == "2.0.0"
     cfg = settings_mod.Settings(None)
     assert cfg.context_hints is True
     assert cfg.resources_tool is True
@@ -63,7 +63,7 @@ def test_references_shapes_md_covers_all_77_block_types():
         if (m := re.match(r"^([a-z][a-z0-9_]*):\s*\{", line.strip()))
     }
     expected = set(catalog.types())
-    assert len(expected) == 77
+    assert len(expected) == 80
     assert documented == expected, f"Missing or extra block shapes: {expected ^ documented}"
 
 
@@ -263,7 +263,15 @@ def test_doctor_warns_on_symlinked_profile_plugins_and_metadata_drift(isolated_h
     # Profile 1: symlinked plugin directory (blocks `hermes -p atlas-ai plugins update`)
     prof_ai = isolated_hermes_home / "profiles" / "atlas-ai" / "plugins"
     prof_ai.mkdir(parents=True, exist_ok=True)
-    (prof_ai / doctor.PLUGIN_NAME).symlink_to(default_plugin)
+    link = prof_ai / doctor.PLUGIN_NAME
+    try:
+        link.symlink_to(default_plugin, target_is_directory=True)
+    except OSError as exc:
+        # Unprivileged Windows runners can exercise the same checks via an NTFS junction.
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        import _winapi
+        _winapi.CreateJunction(str(default_plugin), str(link))
 
     # Profile 2: real checkout, but stale .install-metadata.json
     prof_code = isolated_hermes_home / "profiles" / "atlas-code" / "plugins" / doctor.PLUGIN_NAME

@@ -26,7 +26,7 @@ def client(tmp_path, monkeypatch):
 def test_catalog_matches_every_validated_discriminator_and_example():
     items = entries()
     registry = TypeAdapter(Component).json_schema()["discriminator"]["mapping"]
-    assert len(items) == 77
+    assert len(items) == 80
     assert {item["type"] for item in items} == set(registry)
     assert len(registry) == len(items)
     assert len({item["category"] for item in items}) == 9
