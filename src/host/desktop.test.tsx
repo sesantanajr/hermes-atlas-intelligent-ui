@@ -391,7 +391,114 @@ describe("Hermes Desktop extension", () => {
     await screen.findByRole("heading", { name: "Plano da semana" });
     expect(requests).toEqual([]); // ctx.rest, refused by Hermes on secondary profiles, was never needed
     const reads = rpcCalls.filter((call) => call.method === RPC_METHOD).map((call) => call.params);
-    expect(reads).toContainEqual({ method: "GET", path: "/canvases/canvas-plan", query: "revision=2", body: undefined });
+    expect(reads).toContainEqual({
+      method: "GET",
+      path: "/canvases/canvas-plan",
+      query: "revision=2",
+      body: undefined,
+      profile: "default",
+    });
+  });
+
+  it("loads a MEDIA canvas from the focused session's profile, not the active gateway's", async () => {
+    // The Desktop window can show a Talker session while its gateway connection still answers
+    // for the launch profile. A plugin RPC without `profile` would read the launch library and
+    // report the Talker canvas as missing.
+    state.profile.set("talker");
+    const rpcCalls: Record<string, unknown>[] = [];
+    host.request = async (method: string, params?: unknown) => {
+      if (method !== RPC_METHOD) return { ok: true };
+      const p = params as Record<string, unknown>;
+      rpcCalls.push(p);
+      if (p.profile !== "talker") return { status: 404, body: { detail: "Canvas não encontrado." } };
+      const path = String(p.path) + (p.query ? `?${p.query}` : "");
+      return { status: 200, body: library(path) };
+    };
+    const { ctx, contributions, requests } = desktop(library);
+    plugin.register(ctx);
+    const media = contributions.find((c) => c.area === "transcript.toolMedia")!.data as {
+      render: (props: unknown) => React.ReactNode;
+    };
+    render(
+      <>
+        {media.render({
+          file: { path: "/x/plano-v2.html", name: "plano-v2.html", kind: "file", mime: "text/html", resolveUrl: async () => "" },
+          toolName: "atlas_render", toolCallId: "c1", args: {}, sessionId: "session-1",
+          result: { success: true, id: "canvas-plan", revision: 2 }, fallback: <p>card</p>,
+        })}
+      </>,
+    );
+    await screen.findByRole("heading", { name: "Plano da semana" });
+    expect(screen.queryByText("Este canvas não está mais na biblioteca do Atlas.")).toBeNull();
+    expect(requests).toEqual([]);
+    expect(rpcCalls).toContainEqual(
+      expect.objectContaining({
+        method: "GET",
+        path: "/canvases/canvas-plan",
+        query: "revision=2",
+        profile: "talker",
+      }),
+    );
+  });
+
+  it("draws a directive canvas from the focused session's profile, not the active gateway's", async () => {
+    state.profile.set("talker");
+    const rpcCalls: Record<string, unknown>[] = [];
+    host.request = async (method: string, params?: unknown) => {
+      if (method !== RPC_METHOD) return { ok: true };
+      const p = params as Record<string, unknown>;
+      rpcCalls.push(p);
+      if (p.profile !== "talker") return { status: 404, body: { detail: "Canvas não encontrado." } };
+      const path = String(p.path) + (p.query ? `?${p.query}` : "");
+      return { status: 200, body: library(path) };
+    };
+    const { ctx, contributions, requests } = desktop(library);
+    plugin.register(ctx);
+    render(
+      <>
+        {directive(contributions)!.render({
+          attrs: { id: "canvas-plan", rev: "2" }, source: '::atlas{id="canvas-plan" rev="2"}',
+          streaming: false, sessionId: "session-1",
+        })}
+      </>,
+    );
+    await screen.findByRole("heading", { name: "Plano da semana" });
+    expect(screen.queryByText("Este canvas não está mais na biblioteca do Atlas.")).toBeNull();
+    expect(requests).toEqual([]);
+    expect(rpcCalls).toContainEqual(
+      expect.objectContaining({
+        method: "GET",
+        path: "/canvases/canvas-plan",
+        query: "revision=2",
+        profile: "talker",
+      }),
+    );
+  });
+
+  it("sends the Atlas page's requests to the focused profile through plugin RPC", async () => {
+    state.profile.set("talker");
+    const rpcCalls: Record<string, unknown>[] = [];
+    host.request = async (method: string, params?: unknown) => {
+      if (method !== RPC_METHOD) return { ok: true };
+      const p = params as Record<string, unknown>;
+      rpcCalls.push(p);
+      if (p.profile !== "talker") return { status: 404, body: { detail: "Plugin not found" } };
+      const path = String(p.path) + (p.query ? `?${p.query}` : "");
+      return { status: 200, body: workspace(path) };
+    };
+    const harness = desktop(workspace);
+    plugin.register(harness.ctx);
+    const entry = harness.contributions.find((c) => c.id === "page")!;
+    render(<>{entry.render!()}</>);
+    await waitFor(() =>
+      expect(
+        rpcCalls.filter((p) => String(p.path).startsWith("/workspace")).length,
+      ).toBe(1),
+    );
+    expect(harness.requests).toEqual([]);
+    expect(rpcCalls).toContainEqual(
+      expect.objectContaining({ path: "/workspace", profile: "talker" }),
+    );
   });
 
   it("keeps ctx.rest on a Hermes without plugin RPC", async () => {

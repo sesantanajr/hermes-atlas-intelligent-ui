@@ -78,6 +78,8 @@ async function viaRpc(
   startedAt: number,
 ): Promise<{ answered: true; value: unknown } | { answered: false }> {
   const request = sdk.host?.request;
+  const state = sdk.host?.state;
+  const profile = state?.focusedSessionProfile?.get() || state?.profile?.get();
   const route = routeIdentity();
   const known = rpcProbe && rpcProbe.epoch === startedAt && rpcProbe.route === route ? rpcProbe.available : null;
   if (!request || known === false) return { answered: false };
@@ -90,6 +92,8 @@ async function viaRpc(
       query,
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       ...(scope ? { scope } : {}),
+      // A shared gateway otherwise handles plugin RPC in its own profile.
+      ...(profile ? { profile } : {}),
     });
   } catch (error) {
     if (known !== true && unknownMethod(error)) {
